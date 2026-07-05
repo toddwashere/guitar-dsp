@@ -52,3 +52,9 @@ button[title*="Open" i][title*="Editor" i],
 div.fixed.right-5.transition-all {
   display: none !important;
 }
+
+/* Hide the synced presenter cursor overlay (large pointer bottom-right).
+ * Toggle in UI re-enables via localStorage; this keeps the show clean. */
+ph-cursor-fill {
+  display: none !important;
+}

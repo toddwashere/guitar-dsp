@@ -53,8 +53,8 @@ class: text-center
 # Live performances rock
 
 <v-clicks>
-<div>
-Leverage technology in a creative way
+<div class="text-6xl">
+💡 Leverage technology in a creative way
 </div>
 </v-clicks>
 
@@ -258,7 +258,7 @@ flowchart LR
 <div
   v-motion
   :initial="{ opacity: 0, y: 12 }"
-  :enter="{ opacity: 1, y: 0, transition: { delay: 4000, duration: 600 } }"
+  :enter="{ opacity: 1, y: 0, transition: { delay: 1000, duration: 600 } }"
   class="text-center text-4xl font-semibold pt-8"
 >💡 Energy-gap segmentation</div>
 
@@ -404,14 +404,13 @@ layout: center
 <div class="text-xs opacity-80">carrier bands × voice envelopes</div>
 </div>
 <div class="text-3xl opacity-40">→</div>
-<div class="rounded-xl px-5 py-4 text-center font-medium" style="background:#fee2e2;color:#7f1d1d">🔊<br/>word, <i>sung</i><br/>at your pitch</div>
+<div class="rounded-xl px-5 py-4 text-center font-medium" style="background:#fee2e2;color:#7f1d1d">🔊<br/>word, <i>sung</i><br/>at our pitch</div>
 </div>
 
-<div class="text-center text-xl pt-6">It's not a blender — it's a <b>stencil</b>. The voice is the <b>shape</b>; your guitar is the <b>paint</b>.</div>
+<div class="text-center text-xl pt-6">It's not a blender — it's a <b>stencil</b>. The voice is the <b>shape</b>; the guitar is the <b>paint</b>.</div>
 
-<v-click>
 <div class="flex flex-col items-center pt-6">
-<div class="text-xs opacity-60 pb-2">…or: the voice works a 24-band EQ on your guitar, hundreds of times a second</div>
+<div class="text-xs opacity-60 pb-2">…or: the voice works a 24-band EQ on my guitar, hundreds of times a second</div>
 <div class="flex items-end gap-2 px-4 py-3 rounded-lg border border-gray-700">
 <div class="relative w-4 h-16"><div class="absolute left-1/2 top-0 bottom-0 w-px bg-gray-600"></div><div class="absolute left-0 right-0 h-1.5 rounded bg-sky-400" style="top:62%"></div></div>
 <div class="relative w-4 h-16"><div class="absolute left-1/2 top-0 bottom-0 w-px bg-gray-600"></div><div class="absolute left-0 right-0 h-1.5 rounded bg-sky-400" style="top:30%"></div></div>
@@ -427,7 +426,6 @@ layout: center
 <div class="relative w-4 h-16"><div class="absolute left-1/2 top-0 bottom-0 w-px bg-gray-600"></div><div class="absolute left-0 right-0 h-1.5 rounded bg-sky-400" style="top:78%"></div></div>
 </div>
 </div>
-</v-click>
 
 <div class="absolute bottom-4 left-0 right-0 text-center text-xs opacity-50"><b>ADSR</b> — Attack · Decay · Sustain · Release</div>
 
@@ -490,7 +488,7 @@ class: text-center
   </div>
 </div>
 
-<div class="text-xs opacity-60 pt-1">↺ your reply starts the next turn</div>
+<div class="text-xs opacity-60 pt-1">↺ my reply starts the next turn</div>
 
 </div>
 
@@ -542,7 +540,7 @@ grains is the raw material for everything downstream.
 
 <div class="pt-4 text-sm opacity-90">
 
-A VocalSet grain might be someone singing **"ah" at 250 Hz**. Your guitar plucks **82 Hz**. Naive pitch-shifting sounds like Alvin. WORLD avoids that.
+A VocalSet grain might be someone singing **"ah" at 250 Hz**. the guitar plucks **82 Hz**. Naive pitch-shifting sounds like Alvin. WORLD avoids that.
 
 </div>
 
@@ -555,7 +553,7 @@ A VocalSet grain might be someone singing **"ah" at 250 Hz**. Your guitar plucks
 <div class="text-xl opacity-40">→</div>
 <div class="rounded-md px-4 py-3 font-medium" style="background:#dcfce7;color:#14532d">Resynthesize</div>
 <div class="text-xl opacity-40">→</div>
-<div class="rounded-md px-4 py-3 font-medium" style="background:#fee2e2;color:#7f1d1d">Same singer, your note</div>
+<div class="rounded-md px-4 py-3 font-medium" style="background:#fee2e2;color:#7f1d1d">Same singer, guitar note</div>
 </div>
 
 <div class="grid grid-cols-3 gap-4 pt-8 text-xs text-center">
@@ -566,7 +564,7 @@ A VocalSet grain might be someone singing **"ah" at 250 Hz**. Your guitar plucks
 
 <div class="pt-6 opacity-75 text-sm text-center">
 
-Shift **F0**. Leave envelope and aperiodicity alone. The vowel still sounds like that singer's **"ah"** — just at your guitar's pitch.
+Shift **F0**. Leave envelope and aperiodicity alone. The vowel still sounds like that singer's **"ah"** — just at our guitar's pitch.
 
 </div>
 
@@ -679,7 +677,12 @@ layout: center
 class: text-center
 ---
 
-# Where to go from here?
+<div class="mx-auto px-8">
+  <div class="text-5xl font-light leading-snug -mt-8">
+    "Where do we go now?"
+  </div>
+  <div class="pt-10 text-xl opacity-60 tracking-wide">— Axl Rose</div>
+</div>
 
 ---
 layout: center
