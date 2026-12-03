@@ -535,3 +535,39 @@ The first live build re-analyzed the last 10 s every 2.5 s and voted across wind
 - Idle CPU of the plugin's standalone app on iPhone 17 Pro: ~205% (Debug) → ~108% (RelWithDebInfo) → ~55% (MIDI off) → ~47% (15 Hz redraws). Memory ~90 MB.
 - Host parameters exposed by the plugin: scene, voice, vowelAh..vowelOo, sensitivity (synced both ways at 15 Hz).
 - GuitarSpeak Speak tab (Option B): native controls bound to those parameters (scene, voice, vowels, sensitivity, volume), speaker-feedback guard, "Plugin screen" sheet for everything else. Builds; awaiting a headphone test.
+
+## 21. Streamlined plugin: one screen, three modes, packs (decisions 2026-12-02)
+
+Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, Talk typed, Talk AI, Synth).
+
+**Decisions**
+- D21.1 One simple screen for Mac and iPhone (same layout, wider on Mac). Today's full screen with all 15 scenes moves behind an **Advanced** button (kept for the presentation).
+- D21.2 Three **modes** instead of 15 scenes: **Sing** (Sung Direct, scene 12), **Talk** (slices played one per note: typed text or the AI's reply; scenes 10 + 4), **Synth** (guitar-as-synth; replaces scene 8 Carousel work). Modes are how a note behaves; content is separate (packs). One "do everything" scene rejected: all three compete for the same note trigger.
+- D21.3 Screen layout: top row Sound on/off + Advanced; Sing/Talk/Synth switch (per-mode colour: pink / blue / orange); readout card (note → what it produced, input meter, **waveform of the current clip with slice markers and playhead**, or live output wave in Synth); mode panel; bottom panel with note sensitivity, guitar↔voice mix, output. Nothing scrolls.
+- D21.4 Guitar↔voice (dry/wet) mix is **saved per pack/preset** (as scenes save it today) and shown on every screen.
+- D21.5 Ask the AI: one text field; **hold the mic to dictate into the field**, edit with the keyboard, send. Typing and speaking are the same path. Reply becomes the Talk slices; last Q/A shown as two bubbles.
+- D21.6 **Packs.** Two kinds in one library ("My sounds"):
+  - *Voice packs* (Sing + Talk) = the existing `.gspeak` bundle (audio + word/syllable/phoneme boundaries + text) plus default mode, mix, and optional pre-baked pitches. Any voice pack can be played in either mode. Sources: built-in, typed text (TTS), AI reply, your own recorded voice, imported file.
+  - *Synth presets* = settings only. Later a preset may name an external synth to drive (see D21.8).
+  - Save/share packs; content packs with many sounds later.
+- D21.7 **Synth approach: start with A + a little B.**
+  - A: shape the guitar signal itself (squaring/fuzz, sub-octave, resonant filter following pick dynamics, chorus, space). No tracking latency, bends perfect, chords roughly work.
+  - B: pitch-tracked oscillator voice (amplitude follows the guitar, detuned unison, pitch smoothing on attacks), blended under A.
+  - Controls in the mockup: Sound (Saw / Square / Soft / Vocal), Tone, Drive, Glide, Space, **Wah (envelope)**, **Talk (vowel)**. 4–5 presets judged by ear.
+- D21.8 Later (C): **play any synth** via pitch → MIDI out (Logic MIDI FX in front of any instrument; iPhone app hosts any AUv3 synth). Monophonic first; chords are a separate, harder project. Not the device-MIDI scanning that is off on iPhone. Commercial synth presets can't be bundled; a preset can remember which synth to use.
+- D21.9 **Auto-slicing** for new voice packs: when text is known (TTS, AI reply) align it to the audio; for recordings, transcribe with on-device speech recognition first. Word edges then snapped to real onsets (tab-work onset detector); syllables from in-word energy dips + hyphenation. Keep a quick marker touch-up (tap to hear, drag to nudge). **Measure first**: run the auto-slicer on Todd's hand-tuned `.gspeak` files and report per-slice error in ms.
+
+**Speaking-related guitar effects to offer as sliders (Synth and possibly Sing/Talk)**
+- Envelope filter / auto-wah (pick dynamics sweep a resonant filter) — "Wah".
+- Vowel / formant filter ("talking" filter morphing ah-eh-ee-oh-oo; can reuse Sing's vowel shapes, optionally stepping a vowel per note) — "Talk".
+- Manual wah position (expression pedal / on-screen pad) — later.
+- Talk box (exists: scene 7, mic) and vocoder (exists) — keep under Advanced, revisit.
+- Phaser / Uni-Vibe style swirl (vocal-ish motion), octave fuzz — candidates.
+
+**Build order**
+1. Simple screen in the plugin (Mac first, same component on iPhone) with Sing.
+2. Synth A + a little B, with Wah and Talk sliders.
+3. Talk with typed text; auto-slicer measured against hand-tuned bundles; marker touch-up.
+4. Ask the AI in Talk (iPhone needs a cloud AI + TTS; Mac uses Ollama/Piper).
+5. Record your own voice → pack. Packs library + save.
+6. Pitch → MIDI out (C).
