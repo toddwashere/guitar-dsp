@@ -40,7 +40,7 @@ def trim(x, maxs, follow):
     return y
 KITS=[
  dict(name='Harmon Trumpet', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
-      unmapped=0, follow=True, maxs=2.0, tone=0.6, glob=('Brass/Trumpet/harmonM-sus/','_v3_rr1.wav')),
+      unmapped=0, follow=True, maxs=2.0, tone=0.45, glob=('Brass/Trumpet/harmonM-sus/','_v3_rr1.wav')),
  dict(name='Wah-Wah Voice', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
       unmapped=1, follow=True, maxs=2.0, tone=0.7, wah=1.0, full=True, gain=0.8, glob=('Brass/Tenor Trombone/sus/','_v2_1.wav')),
  dict(name='Trombone', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
