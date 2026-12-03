@@ -31,6 +31,8 @@ int main(int argc, char** argv) {
         p.licence = k["licence"].toString().toStdString();
         p.sourceUrl = k["sourceUrl"].toString().toStdString();
         p.unmapped = static_cast<int>(k["unmapped"]);
+        p.tone = k.hasProperty("tone") ? static_cast<float>(static_cast<double>(k["tone"])) : 1.0f;
+        p.wah  = k.hasProperty("wah")  ? static_cast<float>(static_cast<double>(k["wah"]))  : 0.0f;
         p.mix = 1.0f;
         p.sensitivityDb = -32.0f;
         // Not builtIn here: PackStore refuses to save those. The app marks
@@ -47,6 +49,7 @@ int main(int argc, char** argv) {
             ks.name = s["name"].toString().toStdString();
             ks.lo = static_cast<int>(s["lo"]); ks.hi = static_cast<int>(s["hi"]); ks.root = static_cast<int>(s["root"]);
             ks.followPitch = static_cast<bool>(s["follow"]);
+            ks.gain = s.hasProperty("gain") ? static_cast<float>(static_cast<double>(s["gain"])) : 1.0f;
             ks.sampleRate = r->sampleRate;
             ks.samples = mono;
             ks.source = s["source"].toString().toStdString();

@@ -147,6 +147,8 @@ inline audio::TTSClipPtr toClip(const Pack::KitSound& k) {
 inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     audio::KeyedPlayer::Map m;
     m.unmapped = static_cast<audio::KeyedPlayer::Unmapped>(juce::jlimit(0, 3, p.unmapped));
+    m.tone = p.tone;
+    m.wah = p.wah;
     for (const auto& k : p.sounds) {
         if (!k.samples || k.samples->empty()) continue;
         audio::KeyedPlayer::Sound s;

@@ -395,9 +395,20 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     editKitButton_.setColour(juce::TextButton::textColourOffId, P::bg());
     editKitButton_.onClick = [this] { openKitEditor_(false); };
     wordsButton_.onClick = [this] { setMode(Mode::Talk); };
+    kitTone_ = std::make_unique<LabeledSlider>("Tone", 0.0, 1.0, 0.01,
+        [](double v) { return v >= 0.98 ? juce::String("Open") : juce::String(juce::roundToInt(v * 100.0)) + "%"; });
+    kitTone_->onChange = [this](double v) { kit_.tone = static_cast<float>(v); installKit_(); };
+    kitWah_ = std::make_unique<LabeledSlider>("Wah", 0.0, 1.0, 0.01,
+        [](double v) { return v < 0.01 ? juce::String("Off") : juce::String(juce::roundToInt(v * 100.0)) + "%"; });
+    kitWah_->onChange = [this](double v) { kit_.wah = static_cast<float>(v); installKit_(); };
+    for (auto* sl : {kitTone_.get(), kitWah_.get()}) {
+        sl->setLookAndFeelFor(lnf_.get());
+        sl->setAccent(P::talk());
+        addChildComponent(*sl);
+    }
     kitEditor_ = std::make_unique<KitEditorView>(processor_,
         [this](const Pack& k) {
-            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped;
+            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah;
             installKit_();
             repaint();
         },
@@ -410,7 +421,7 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
 
 SimpleView::~SimpleView() {
     stopTimer();
-    for (auto* s : {sensitivity_.get(), mix_.get()}) s->setLookAndFeelFor(nullptr);
+    for (auto* s : {sensitivity_.get(), mix_.get(), kitTone_.get(), kitWah_.get()}) s->setLookAndFeelFor(nullptr);
     for (auto& s : synthSliders_) s->setLookAndFeelFor(nullptr);
 }
 
@@ -453,6 +464,8 @@ void SimpleView::updateModeVisibility() {
     sendButton_.setVisible(words && askTab_);
     editKitButton_.setVisible(kit);
     wordsButton_.setVisible(kit);
+    kitTone_->setVisible(kit);
+    kitWah_->setVisible(kit);
     const auto a = accent();
     mix_->setLabel(m == Mode::Synth ? "Synth mix" : "Voice mix");
     sensitivity_->setAccent(a);
@@ -474,7 +487,7 @@ void SimpleView::timerCallback() {
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (kitScene()) {
             if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
-                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped;
+                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah;
             }
             installKit_();
         }
@@ -504,6 +517,7 @@ void SimpleView::timerCallback() {
     if (midi >= 0) lastNoteMidi_ = midi;
 
     sensitivity_->setValueQuietly(processor_.sensitivityDbParam());
+    if (kitScene()) { kitTone_->setValueQuietly(kit_.tone); kitWah_->setValueQuietly(kit_.wah); }
     mix_->setValueQuietly(processor_.mixWet());
     if (currentMode() == Mode::Synth) {
         const auto s = processor_.synthSettingsFromParams();
@@ -609,6 +623,11 @@ void SimpleView::resized() {
         editKitButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
         buttons.removeFromLeft(8);
         wordsButton_.setBounds(buttons);
+        t.removeFromTop(12);
+        auto sliders = t.removeFromTop(44);
+        kitTone_->setBounds(sliders.removeFromLeft((sliders.getWidth() - 16) / 2));
+        sliders.removeFromLeft(16);
+        kitWah_->setBounds(sliders);
     } else if (m == Mode::Talk) {
         auto t = panel_;
         talkTabs_ = t.removeFromTop(40);
@@ -1136,7 +1155,7 @@ Pack SimpleView::stateAsPack() const {
         }
         case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
         case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
-        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; break;
+        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; break;
     }
     return p;
 }
@@ -1206,7 +1225,7 @@ void SimpleView::applyPack(const Pack& pack) {
                 sayTypedText();
             }
         } else if (pack.mode == Pack::Mode::Kit) {
-            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped;
+            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah;
             installKit_();
         } else {
             processor_.setSynthSettings(pack.synth);
@@ -1439,7 +1458,7 @@ void SimpleView::installKit_() {
 
 void SimpleView::openKitEditor_(bool adding) {
     Pack k = currentPack();
-    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped;
+    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah;
     kitEditor_->setBounds(getLocalBounds());
     kitEditor_->open(k, adding);
     kitEditor_->setVisible(true);

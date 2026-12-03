@@ -50,6 +50,8 @@ private:
     void cancelAssign_();
     void renameSound_(int i);
     int  soundAt_(int midi) const;
+    void addAtNoteMenu_(int midi);
+    int  pendingNote_ = -1;      // "+" on the fretboard: put the next sound on this note
 
     void paintTop_(juce::Graphics&);
     void paintFretboard_(juce::Graphics&, juce::Rectangle<int>, int dimExcept);
@@ -77,7 +79,7 @@ private:
     juce::Rectangle<int> top_, back_, done_, seg_, chips_, board_, list_, unmapped_, unmappedBar_,
         bottomLeft_, bottomRight_, assignPanel_, assignRange_, assignUse_, empty_;
     std::array<juce::Rectangle<int>, 4> unmappedOpts_ {};
-    struct Hit { juce::Rectangle<int> r; int sound; int kind; };   // kind: 0 dot/row 1 play 2 more 3 chip
+    struct Hit { juce::Rectangle<int> r; int sound; int kind; int note = -1; };   // kind: 0 dot/row 1 play 2 more 3 chip 4 empty fret
     std::vector<Hit> hits_;
 
     std::unique_ptr<RecorderView> recorder_;

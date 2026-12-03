@@ -21,11 +21,18 @@ KitEditorView::KitEditorView(PluginProcessor& p, std::function<void(const Pack&)
     setWantsKeyboardFocus(true);
     recorder_ = std::make_unique<RecorderView>(p,
         [this](Pack::KitSound k) {
-            const bool assign = !k.followPitch;   // as-recorded sounds: pick their note now
-            addSound_(std::move(k), assign);
+            if (pendingNote_ >= 0) {              // tapped "+" on a fret: it goes there
+                k.lo = k.hi = pendingNote_;
+                if (!k.followPitch) k.root = pendingNote_;
+                pendingNote_ = -1;
+                addSound_(std::move(k), false);
+            } else {
+                const bool assign = !k.followPitch;   // as-recorded sounds: pick their note now
+                addSound_(std::move(k), assign);
+            }
             grabKeyboardFocus();
         },
-        [this] { grabKeyboardFocus(); });
+        [this] { pendingNote_ = -1; grabKeyboardFocus(); });
     recorder_->onImport = [this] { importFile_(); };
     addChildComponent(*recorder_);
 }
@@ -159,8 +166,10 @@ void KitEditorView::importFile_() {
             k.source = f.getFileName().toStdString();
             int note = 40;
             for (const auto& s : safe->kit_.sounds) note = std::max(note, s.hi + 1);
-            k.lo = k.hi = k.root = std::min(note, 96);
-            safe->addSound_(std::move(k), true);
+            const bool placed = safe->pendingNote_ >= 0;
+            k.lo = k.hi = k.root = placed ? safe->pendingNote_ : std::min(note, 96);
+            safe->pendingNote_ = -1;
+            safe->addSound_(std::move(k), !placed);
         });
 }
 
@@ -178,6 +187,23 @@ void KitEditorView::renameSound_(int i) {
             safe->changed_();
         }
     }), false);
+}
+
+void KitEditorView::addAtNoteMenu_(int midi) {
+    juce::PopupMenu m;
+    m.addSectionHeader("Add a sound on " + noteName(midi));
+    m.addItem(juce::String::fromUTF8("Record, matching ") + noteName(midi) + juce::String::fromUTF8("\xe2\x80\xa6"), [this, midi] {
+        pendingNote_ = midi;
+        recorder_->open(midi, {}, true);
+        recorder_->setBounds(getLocalBounds()); recorder_->setVisible(true); recorder_->toFront(true); recorder_->grabKeyboardFocus();
+    });
+    m.addItem(juce::String::fromUTF8("Record any word or sound\xe2\x80\xa6"), [this, midi] {
+        pendingNote_ = midi;
+        recorder_->open(midi, {}, false);
+        recorder_->setBounds(getLocalBounds()); recorder_->setVisible(true); recorder_->toFront(true); recorder_->grabKeyboardFocus();
+    });
+    m.addItem(juce::String::fromUTF8("Import a sound file\xe2\x80\xa6"), [this, midi] { pendingNote_ = midi; importFile_(); });
+    m.showMenuAsync(juce::PopupMenu::Options().withMousePosition());
 }
 
 void KitEditorView::addSoundMenu_() {
@@ -264,7 +290,7 @@ void KitEditorView::resized() {
         board_ = r.withTrimmedBottom(196 - 60);
         return;
     }
-    if (kit_.sounds.empty()) { empty_ = r; return; }
+    if (kit_.sounds.empty() && listView_) { empty_ = r; return; }
     if (!listView_) {
         const int chipRows = 1 + static_cast<int>(kit_.sounds.size()) / 4;
         chips_ = r.removeFromTop(std::min(3, chipRows) * 34);
@@ -350,7 +376,17 @@ void KitEditorView::paintFretboard_(juce::Graphics& g, juce::Rectangle<int> area
                 g.setColour(col::blue()); g.drawEllipse(x - rad - 6.0f, y - rad - 6.0f, (rad + 6.0f) * 2.0f, (rad + 6.0f) * 2.0f, 2.0f);
             }
             const int i = soundAt_(midi);
-            if (i < 0) continue;
+            if (i < 0) {
+                if (assigning_ < 0) {   // subtle "+": tap to add a sound on this note
+                    g.setColour(col::dim().withAlpha(0.45f));
+                    g.drawLine(x - 4.0f, y, x + 4.0f, y, 1.2f);
+                    g.drawLine(x, y - 4.0f, x, y + 4.0f, 1.2f);
+                    Hit h{juce::Rectangle<float>(x - colw * 0.45f, y - rowh * 0.5f, colw * 0.9f, rowh).toNearestInt(), -1, 4};
+                    h.note = midi;
+                    hits_.push_back(h);
+                }
+                continue;
+            }
             const auto& k = kit_.sounds[static_cast<std::size_t>(i)];
             const auto c = soundColour(i);
             const float op = (dimExcept >= 0 && i != dimExcept) ? 0.25f : 1.0f;
@@ -509,11 +545,15 @@ void KitEditorView::paint(juce::Graphics& g) {
         g.drawText("No sounds yet", empty_.withSizeKeepingCentre(empty_.getWidth(), 30).translated(0, -40), juce::Justification::centred);
         g.setFont(font(14.0f)); g.setColour(col::muted());
         g.drawFittedText("Record your voice on a note, record any word or sound, or import a file. "
-                         "Then pluck the note it should play on.",
+                         "Then pluck the note it should play on. Or tap + on the fretboard.",
                          empty_.withSizeKeepingCentre(std::min(empty_.getWidth(), 360), 60).translated(0, 10), juce::Justification::centred, 3);
     } else if (!listView_) {
         // Chips.
         auto c = chips_;
+        if (kit_.sounds.empty()) {
+            g.setFont(font(14.0f)); g.setColour(col::muted());
+            g.drawFittedText("Tap + on any fret to put a sound on that note.", c, juce::Justification::centredLeft, 2);
+        }
         int x = c.getX(), y = c.getY();
         for (int i = 0; i < static_cast<int>(kit_.sounds.size()); ++i) {
             const auto& k = kit_.sounds[static_cast<std::size_t>(i)];
@@ -579,6 +619,7 @@ void KitEditorView::mouseDown(const juce::MouseEvent& e) {
     // Hits: most specific first (play/more were pushed before their row).
     for (const auto& h : hits_) {
         if (!h.r.contains(pt)) continue;
+        if (h.kind == 4) { addAtNoteMenu_(h.note); return; }
         if (h.kind == 1) { selected_ = h.sound; play_(h.sound); repaint(); return; }
         if (h.kind == 2) { soundMenu_(h.sound); return; }
         selected_ = h.sound;

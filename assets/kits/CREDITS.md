@@ -6,6 +6,7 @@ dedication). No attribution is legally required, but we credit them gladly.
 | Kit | Sounds from | Source |
 |---|---|---|
 | Harmon Trumpet | Versilian Studios, VSCO 2 Community Edition (harmon-muted trumpet sustains) | https://github.com/sgossner/VSCO-2-CE |
+| Wah-Wah Voice | Versilian Studios, VSCO 2 Community Edition (tenor trombone sustains), with the app's live plunger "wah" | https://github.com/sgossner/VSCO-2-CE |
 | Trombone | Versilian Studios, VSCO 2 Community Edition (old trombone, vibrato) | https://github.com/sgossner/VSCO-2-CE |
 | Harmonica | Versilian Community Sample Library (Hohner Special 20 in C, vibrato) | https://github.com/sgossner/VCSL |
 | Party Hits | Versilian Community Sample Library (clap, cowbell, vibraslap, toy train whistle, ratchet, agogo) | https://github.com/sgossner/VCSL |

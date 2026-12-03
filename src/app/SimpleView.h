@@ -130,6 +130,7 @@ private:
     juce::String kitOutputText_() const;
     Pack kit_;                                  // sounds + unmapped currently playing
     std::unique_ptr<KitEditorView> kitEditor_;
+    std::unique_ptr<LabeledSlider> kitTone_, kitWah_;
     juce::TextButton editKitButton_ {"Edit kit"}, wordsButton_ {"Back to words"};
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::AlertWindow> nameDialog_;

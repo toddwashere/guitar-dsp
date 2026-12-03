@@ -10,7 +10,16 @@ KeyedPlayer::~KeyedPlayer() = default;
 void KeyedPlayer::prepare(double sampleRate, int /*blockSize*/) {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
     onset_.prepare(sampleRate_);
-    maxWaitSamples_ = static_cast<int>(sampleRate_ * 0.07);   // wait up to 70 ms for a pitch
+    maxWaitSamples_ = static_cast<int>(sampleRate_ * 0.10);   // give up waiting for a fresh pitch
+    minWait_    = static_cast<int>(sampleRate_ * 0.008);
+    stableNeed_ = static_cast<int>(sampleRate_ * 0.010);
+    repeatWait_ = static_cast<int>(sampleRate_ * 0.058);
+    changeNeed_ = static_cast<int>(sampleRate_ * 0.030);
+    relDebounce_ = static_cast<int>(sampleRate_ * 0.07);
+    fastRel_ = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.015));
+    slowAtk_ = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.040));
+    slowRel_ = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.200));
+    wahOpenStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.07);
     guitarStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.01);   // 10 ms guitar fades
     reset();
 }
@@ -20,6 +29,10 @@ void KeyedPlayer::reset() {
     for (auto& v : voices_) v = Voice{};
     pendingOnsetSamples_ = -1;
     currentMidi_ = -1;
+    stableNote_ = staleNote_ = prevBlockMidi_ = -1; stableSamples_ = 0;
+    fastEnv_ = slowEnv_ = 0.0f; relArmed_ = true; sinceRelOnset_ = 1 << 20;
+    playingSound_ = -1; noteEnvPeak_ = 0.0f; wahOpen_ = 0.0f;
+    toneF_ = toneF2_ = wahF_ = Svf{};
     guitarGain_ = guitarTarget_ = 1.0f;
 }
 
@@ -71,10 +84,14 @@ int KeyedPlayer::pick(const Map& m, int midi, double& rate) {
 
 void KeyedPlayer::start_(int midi) noexcept {
     currentMidi_ = midi;
+    starts_.fetch_add(1, std::memory_order_relaxed);
     lastNote_.store(midi, std::memory_order_relaxed);
     double rate = 1.0;
     const int idx = active_ ? pick(*active_, midi, rate) : -1;
     lastSound_.store(idx, std::memory_order_relaxed);
+    playingSound_ = idx;
+    noteEnvPeak_ = std::max(fastEnv_, 1e-4f);
+    wahOpen_ = 0.0f;
 
     // Fade out whatever is playing (20 ms), start the new sound in the other slot.
     for (auto& v : voices_)
@@ -108,17 +125,38 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
         return;
     }
 
+    // Per-block filter coefficients.
+    const float pi = 3.14159265f;
+    const float sr = static_cast<float>(sampleRate_);
+    const float toneHz = 1200.0f * std::pow(20000.0f / 1200.0f, std::clamp(active_->tone, 0.0f, 1.0f));
+    const bool  toneOn = active_->tone < 0.98f;
+    const float gTone = std::tan(pi * std::min(toneHz, sr * 0.45f) / sr);
+    const float wahAmt = std::clamp(active_->wah, 0.0f, 1.0f);
+
     for (std::size_t i = 0; i < n; ++i) {
-        if (onset_.processSample(in[i])) pendingOnsetSamples_ = 0;
+        const float x = in[i];
+        const bool absOnset = onset_.processSample(x);
+        const bool relOnset = relativeOnset_(x);
+        if (detectedMidi == stableNote_) ++stableSamples_;
+        else { stableNote_ = detectedMidi; stableSamples_ = 0; }
+
+        if ((absOnset || relOnset) && pendingOnsetSamples_ < 0) {
+            pendingOnsetSamples_ = 0;
+            // What the tracker says right now is (mostly) the old note.
+            staleNote_ = prevBlockMidi_ >= 0 ? prevBlockMidi_ : currentMidi_;
+        }
         if (pendingOnsetSamples_ >= 0) {
-            // Start as soon as there's a pitch; give up waiting after ~70 ms and use
-            // whatever we have (the previous note's pitch as a last resort).
-            if (detectedMidi >= 0 || pendingOnsetSamples_ >= maxWaitSamples_) {
-                start_(detectedMidi >= 0 ? detectedMidi : currentMidi_);
-                pendingOnsetSamples_ = -1;
-            } else {
-                ++pendingOnsetSamples_;
-            }
+            ++pendingOnsetSamples_;
+            const bool steady = stableNote_ >= 0 && stableSamples_ >= stableNeed_;
+            int note = -2;   // -2: keep waiting
+            if (steady && stableNote_ != staleNote_ && pendingOnsetSamples_ >= minWait_) note = stableNote_;
+            else if (steady && stableNote_ == staleNote_ && pendingOnsetSamples_ >= repeatWait_) note = stableNote_;
+            else if (pendingOnsetSamples_ >= maxWaitSamples_)
+                note = stableNote_ >= 0 ? stableNote_ : (detectedMidi >= 0 ? detectedMidi : currentMidi_);
+            if (note != -2) { start_(note); pendingOnsetSamples_ = -1; }
+        } else if (currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
+                   && stableSamples_ >= changeNeed_ && fastEnv_ > 0.004f) {
+            changeNote_(stableNote_);
         }
 
         float y = 0.0f;
@@ -126,18 +164,70 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             if (!v.active()) continue;
             const auto& s = v.sound->clip->samples;
             const auto i0 = static_cast<std::size_t>(v.pos);
-            if (i0 + 1 >= s.size()) { v = Voice{}; continue; }
-            const float frac = static_cast<float>(v.pos - static_cast<double>(i0));
-            y += (s[i0] + (s[i0 + 1] - s[i0]) * frac) * v.gain * v.fade;
+            if (i0 + 2 >= s.size()) { v = Voice{}; continue; }
+            // 4-point Hermite: cleaner than linear when a sound is pitched up.
+            const float t = static_cast<float>(v.pos - static_cast<double>(i0));
+            const float xm1 = i0 > 0 ? s[i0 - 1] : s[i0], x0 = s[i0], x1 = s[i0 + 1], x2 = s[i0 + 2];
+            const float c1 = 0.5f * (x1 - xm1), c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2,
+                        c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
+            y += (((c3 * t + c2) * t + c1) * t + x0) * v.gain * v.fade;
             v.pos += v.rate;
             if (v.fadeStep < 0.0f) { v.fade += v.fadeStep; if (v.fade <= 0.0f) v = Voice{}; }
+        }
+
+        if (toneOn) y = toneF2_.lp(toneF_.lp(y, gTone, 1.414f), gTone, 1.414f);   // 24 dB/oct
+        if (wahAmt > 0.0f) {
+            // Plunger mute: opens over ~70 ms after the note starts, then closes
+            // as your guitar note fades (envelope relative to its attack).
+            wahOpen_ = std::min(1.0f, wahOpen_ + wahOpenStep_);
+            const float follow = std::clamp(fastEnv_ / noteEnvPeak_, 0.0f, 1.0f);
+            const float open = wahOpen_ * std::sqrt(follow);
+            const float hz = 300.0f * std::pow(11.0f, open);   // 300 Hz .. 3.3 kHz
+            const float g = std::tan(pi * hz / sr);
+            const float w = wahF_.lp(y, g, 0.45f) * 1.2f;      // resonant, vowel-like
+            y += wahAmt * (w - y);
         }
 
         // Guitar pass-through for unmapped notes (short ramps, no clicks).
         if (guitarGain_ < guitarTarget_) guitarGain_ = std::min(guitarTarget_, guitarGain_ + guitarStep_);
         else if (guitarGain_ > guitarTarget_) guitarGain_ = std::max(guitarTarget_, guitarGain_ - guitarStep_);
-        out[i] = y + in[i] * guitarGain_;
+        out[i] = y + x * guitarGain_;
     }
+    prevBlockMidi_ = detectedMidi;
+}
+
+bool KeyedPlayer::relativeOnset_(float x) noexcept {
+    const float a = std::abs(x);
+    fastEnv_ = a > fastEnv_ ? a : fastEnv_ * fastRel_;
+    slowEnv_ = a > slowEnv_ ? slowAtk_ * slowEnv_ + (1.0f - slowAtk_) * a
+                            : slowRel_ * slowEnv_ + (1.0f - slowRel_) * a;
+    if (sinceRelOnset_ < (1 << 20)) ++sinceRelOnset_;
+    // A pick attack on a ringing string: the fast envelope jumps well above
+    // the slow one even though the level never dropped to silence.
+    if (relArmed_ && fastEnv_ > 2.2f * slowEnv_ + 0.002f && sinceRelOnset_ > relDebounce_) {
+        relArmed_ = false; sinceRelOnset_ = 0;
+        return true;
+    }
+    if (!relArmed_ && fastEnv_ < 1.4f * slowEnv_) relArmed_ = true;
+    return false;
+}
+
+void KeyedPlayer::changeNote_(int midi) noexcept {
+    double rate = 1.0;
+    const int idx = active_ ? pick(*active_, midi, rate) : -1;
+    // The same sound is still playing: bend it to the new note, don't restart.
+    if (idx >= 0 && idx == playingSound_) {
+        for (auto& v : voices_) {
+            if (!v.active() || v.fadeStep < 0.0f || v.sound != &active_->sounds[static_cast<std::size_t>(idx)]) continue;
+            const double srRatio = v.sound->clip->sampleRate > 0.0 ? v.sound->clip->sampleRate / sampleRate_ : 1.0;
+            v.rate = std::clamp(rate * srRatio, 0.125, 8.0);
+            currentMidi_ = midi;
+            lastNote_.store(midi, std::memory_order_relaxed);
+            retunes_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+    }
+    start_(midi);
 }
 
 } // namespace guitar_dsp::audio

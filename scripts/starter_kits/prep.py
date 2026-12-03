@@ -40,11 +40,13 @@ def trim(x, maxs, follow):
     return y
 KITS=[
  dict(name='Harmon Trumpet', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
-      unmapped=0, follow=True, maxs=2.0, glob=('Brass/Trumpet/harmonM-sus/','_v3_rr1.wav')),
+      unmapped=0, follow=True, maxs=2.0, tone=0.6, glob=('Brass/Trumpet/harmonM-sus/','_v3_rr1.wav')),
+ dict(name='Wah-Wah Voice', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
+      unmapped=1, follow=True, maxs=2.0, tone=0.7, wah=1.0, full=True, gain=0.8, glob=('Brass/Tenor Trombone/sus/','_v2_1.wav')),
  dict(name='Trombone', repo='vsco', author='Versilian Studios (VSCO 2 CE)', url='https://github.com/sgossner/VSCO-2-CE',
-      unmapped=0, follow=True, maxs=2.0, glob=('Brass/OldTrombone/Vibrato/','_v1_1.wav')),
+      unmapped=0, follow=True, maxs=2.0, tone=0.75, glob=('Brass/OldTrombone/Vibrato/','_v1_1.wav')),
  dict(name='Harmonica', repo='vcsl', author='Versilian Community Sample Library (VCSL)', url='https://github.com/sgossner/VCSL',
-      unmapped=0, follow=True, maxs=2.0, glob=('Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Vib/','.wav')),
+      unmapped=0, follow=True, maxs=2.0, tone=0.8, glob=('Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Vib/','.wav')),
  dict(name='Party Hits', repo='vcsl', author='Versilian Community Sample Library (VCSL)', url='https://github.com/sgossner/VCSL',
       unmapped=0, follow=False, maxs=2.0, files=[
         ('Clap','Idiophones/Struck Idiophones/Claps/Clap_rr1.wav'),
@@ -90,8 +92,10 @@ for k in KITS:
             if not u or u[-1]['root']!=s['root']: u.append(s)
         sounds=u
         for i,s in enumerate(sounds):
-            lo = max(40, s['root']-5) if i==0 else (sounds[i-1]['root']+s['root'])//2+1
-            hi = min(88, s['root']+5) if i==len(sounds)-1 else (s['root']+sounds[i+1]['root'])//2
+            first = 40 if k.get('full') else max(40, s['root']-5)
+            last = 88 if k.get('full') else min(88, s['root']+5)
+            lo = first if i==0 else (sounds[i-1]['root']+s['root'])//2+1
+            hi = last if i==len(sounds)-1 else (s['root']+sounds[i+1]['root'])//2
             s.update(lo=min(lo,s['root']),hi=max(hi,s['root']),name=k['name'].split()[-1]+' '+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][s['root']%12]+str(s['root']//12-1))
     else:
         for i,(nm,path) in enumerate(k['files']):
@@ -100,7 +104,8 @@ for k in KITS:
     out=[]
     for i,s in enumerate(sounds):
         f=os.path.join(d,'%02d.wav'%i); sf.write(f,s['y'],SR,subtype='FLOAT')
-        out.append(dict(file=os.path.relpath(f,OUT),name=s['name'],lo=s['lo'],hi=s['hi'],root=s['root'],follow=k['follow'],source=s['src']))
+        out.append(dict(file=os.path.relpath(f,OUT),name=s['name'],lo=s['lo'],hi=s['hi'],root=s['root'],follow=k['follow'],source=s['src'],gain=k.get('gain',1.0)))
         print(k['name'], s['name'], s['lo'],s['hi'],s['root'], '%.2fs'%(len(s['y'])/SR))
-    spec.append(dict(name=k['name'],author=k['author'],licence='CC0',sourceUrl=k['url'],unmapped=k['unmapped'],sounds=out))
+    spec.append(dict(name=k['name'],author=k['author'],licence='CC0',sourceUrl=k['url'],unmapped=k['unmapped'],
+                     tone=k.get('tone',1.0),wah=k.get('wah',0.0),sounds=out))
 json.dump(spec,open(os.path.join(OUT,'spec.json'),'w'),indent=1)

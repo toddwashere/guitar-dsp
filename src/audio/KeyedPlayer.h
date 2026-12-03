@@ -38,6 +38,8 @@ public:
     struct Map {
         std::vector<Sound> sounds;
         Unmapped unmapped = Unmapped::Guitar;
+        float tone = 1.0f;    // 1 = open; lower = darker (low-pass 20 kHz .. 1.2 kHz)
+        float wah  = 0.0f;    // "plunger mute": each note opens then closes with your playing
     };
 
     KeyedPlayer() = default;
@@ -59,6 +61,8 @@ public:
     // UI: last triggered sound index (-1 none) and note.
     int lastSoundIndex() const noexcept { return lastSound_.load(std::memory_order_relaxed); }
     int lastNoteMidi() const noexcept   { return lastNote_.load(std::memory_order_relaxed); }
+    int startCount() const noexcept     { return starts_.load(std::memory_order_relaxed); }   // tests/UI
+    int retuneCount() const noexcept    { return retunes_.load(std::memory_order_relaxed); }
 
     // Pure helper (unit-testable): which sound plays for `midi`, and the playback
     // rate. Returns -1 when the note plays the guitar or nothing.
@@ -72,6 +76,8 @@ private:
         bool   active() const { return sound != nullptr; }
     };
     void start_(int midi) noexcept;
+    void changeNote_(int midi) noexcept;     // pitch moved with no new pluck
+    bool relativeOnset_(float x) noexcept;
 
     double sampleRate_ = 48000.0;
     OnsetDetector onset_;
@@ -91,7 +97,29 @@ private:
     bool  guitarThrough_ = true;
     float guitarGain_ = 1.0f, guitarTarget_ = 1.0f, guitarStep_ = 0.0f;
 
-    std::atomic<int> lastSound_ {-1}, lastNote_ {-1};
+    // Note timing (bug: half steps jumped between four sounds). After a pluck
+    // the tracker still reports the previous note for a few tens of ms, so
+    // we wait for a fresh, steady reading; a steady change with no pluck
+    // bends the playing sound (or switches if another sound owns the note).
+    int   stableNote_ = -1, stableSamples_ = 0, staleNote_ = -1, prevBlockMidi_ = -1;
+    int   minWait_ = 0, stableNeed_ = 0, repeatWait_ = 0, changeNeed_ = 0;
+    float fastEnv_ = 0.0f, slowEnv_ = 0.0f, fastRel_ = 0.0f, slowAtk_ = 0.0f, slowRel_ = 0.0f;
+    bool  relArmed_ = true;
+    int   sinceRelOnset_ = 1 << 20, relDebounce_ = 0;
+    int   playingSound_ = -1;
+    float noteEnvPeak_ = 0.0f, wahOpen_ = 0.0f, wahOpenStep_ = 0.0f;
+    struct Svf {   // TPT state-variable low-pass
+        float ic1 = 0.0f, ic2 = 0.0f;
+        float lp(float x, float g, float k) noexcept {
+            const float a1 = 1.0f / (1.0f + g * (g + k)), a2 = g * a1, a3 = g * a2;
+            const float v3 = x - ic2, v1 = a1 * ic1 + a2 * v3, v2 = ic2 + a2 * ic1 + a3 * v3;
+            ic1 = 2.0f * v1 - ic1; ic2 = 2.0f * v2 - ic2;
+            return v2;
+        }
+    };
+    Svf toneF_, toneF2_, wahF_;
+
+    std::atomic<int> lastSound_ {-1}, lastNote_ {-1}, starts_ {0}, retunes_ {0};
 };
 
 } // namespace guitar_dsp::audio

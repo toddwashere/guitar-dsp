@@ -121,6 +121,8 @@ juce::var Pack::toVar() const {
         }
         o->setProperty("sounds", arr);
         o->setProperty("unmapped", unmapped);
+        o->setProperty("tone", tone);
+        o->setProperty("wah", wah);
         o->setProperty("sourceUrl", juce::String(sourceUrl));
     } else {
         auto* sy = new juce::DynamicObject();
@@ -155,6 +157,8 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
     p.vowelMask = static_cast<std::uint32_t>(num("vowelMask", 31));
     p.text = o->getProperty("text").toString().toStdString();
     p.unmapped = juce::jlimit(0, 3, static_cast<int>(num("unmapped", 0)));
+    p.tone = static_cast<float>(juce::jlimit(0.0, 1.0, num("tone", 1.0)));
+    p.wah  = static_cast<float>(juce::jlimit(0.0, 1.0, num("wah", 0.0)));
     p.sourceUrl = o->getProperty("sourceUrl").toString().toStdString();
     if (auto* arr = o->getProperty("sounds").getArray()) {
         for (const auto& sv : *arr) {
@@ -200,6 +204,7 @@ bool Pack::sameSettings(const Pack& o) const {
         case Mode::Talk:  return juce::String(text).trim() == juce::String(o.text).trim();
         case Mode::Kit: {
             if (unmapped != o.unmapped || sounds.size() != o.sounds.size()) return false;
+            if (std::abs(tone - o.tone) > 0.01f || std::abs(wah - o.wah) > 0.01f) return false;
             for (std::size_t i = 0; i < sounds.size(); ++i) {
                 const auto& a = sounds[i]; const auto& b = o.sounds[i];
                 if (a.name != b.name || a.lo != b.lo || a.hi != b.hi || a.root != b.root
