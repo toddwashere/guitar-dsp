@@ -593,9 +593,9 @@ private:
     // to the scene engine; a change made in the plugin UI or by MIDI is written
     // back to the parameter.
 public:
-    static constexpr int kMaxSceneId = 15;
+    static constexpr int kMaxSceneId = 16;
     // Scenes behind the simple screen's three modes.
-    static constexpr int kSceneSing = 12, kSceneTalk = 10, kSceneSynth = 15;
+    static constexpr int kSceneSing = 12, kSceneTalk = 10, kSceneSynth = 15, kSceneKit = 16;
     static constexpr int kMaxVoiceIndex = 3;
     static constexpr int kNumVowels = 5;   // ah eh ee oh oo (sung scenes 11/12)
 private:

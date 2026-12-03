@@ -145,6 +145,10 @@ struct Scene {
     };
     SynthConfig synth;
 
+    // Speak Kit with sounds on notes (KeyedPlayer). The kit itself is loaded
+    // by the simple screen; the scene just routes to it.
+    bool keyed = false;
+
     bool showSungDirectPanel = false;
 
     std::string resolvedGspeakPath(int activeVoiceIndex) const {

@@ -15,6 +15,7 @@ void AudioGraph::setOnsetSensitivityDb(float dB) noexcept {
     noteSteppedPlayer_.setOnsetSensitivityDb(dB);
     phonemeSteppedPlayer_.setOnsetSensitivityDb(dB);
     sungDirectPath_.setOnsetSensitivityDb(dB);
+    keyedPlayer_.setOnsetSensitivityDb(dB);
     carousel_.setOnsetSensitivityDb(dB);
 }
 
@@ -39,6 +40,7 @@ void AudioGraph::prepare(double sampleRate, int blockSize) {
     carousel_.prepare(sampleRate, blockSize);
     sungDirectPath_.prepare(sampleRate, blockSize);
     guitarSynth_.prepare(sampleRate, blockSize);
+    keyedPlayer_.prepare(sampleRate, blockSize);
     rave_.prepare(sampleRate, blockSize);
     limiter_.prepare(sampleRate);
 
@@ -83,6 +85,7 @@ void AudioGraph::reset() {
     carousel_.reset();
     sungDirectPath_.reset();
     guitarSynth_.reset();
+    keyedPlayer_.reset();
     std::fill(postInputBuffer_.begin(), postInputBuffer_.end(), 0.0f);
     std::fill(wetBuffer_.begin(), wetBuffer_.end(), 0.0f);
     std::fill(carrierBuffer_.begin(), carrierBuffer_.end(), 0.0f);
@@ -122,6 +125,11 @@ void AudioGraph::process(const float* in, float* out, std::size_t numSamples) {
         // Guitar-as-synth: shaped guitar + pitch-tracked oscillator.
         guitarSynth_.process(postInputBuffer_.data(),
                              detectedHz_.load(std::memory_order_relaxed),
+                             wetBuffer_.data(), numSamples);
+    } else if (src == WetSource::Keyed) {
+        // Speak Kit: sounds on notes; unmapped notes can let the guitar through.
+        keyedPlayer_.process(postInputBuffer_.data(),
+                             detectedNoteMidi_.load(std::memory_order_relaxed),
                              wetBuffer_.data(), numSamples);
     } else if (src == WetSource::Rave) {
         // RAVE branch: route guitar through the neural vocoder. The RaveSynthesizer

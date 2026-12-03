@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,7 +20,7 @@ namespace guitar_dsp::app {
 // Packs with their own audio (recorded voice, edited slices) come next and use
 // the same file, adding audio.wav beside manifest.json.
 struct Pack {
-    enum class Mode { Sing, Talk, Synth };
+    enum class Mode { Sing, Talk, Synth, Kit };   // Kit = sounds on notes
 
     std::string id;                 // "gs_" + 16 letters/digits, kept through renames
     std::string name;
@@ -33,6 +34,20 @@ struct Pack {
     std::uint32_t vowelMask = 0x1f; // Sing
     std::string   text;             // Talk
     audio::GuitarSynth::Settings synth;  // Synth
+
+    // Kit: sounds on notes, with their audio inside the .gspeak file.
+    struct KitSound {
+        std::string name;
+        int   lo = 40, hi = 40, root = 40;   // MIDI
+        bool  followPitch = true;
+        float gain = 1.0f;
+        double sampleRate = 48000.0;
+        std::shared_ptr<const std::vector<float>> samples;   // mono
+        std::string source;                  // e.g. original file name
+    };
+    std::vector<KitSound> sounds;
+    int  unmapped = 0;                       // KeyedPlayer::Unmapped: 0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent
+    std::string sourceUrl;                   // where imported content came from
 
     std::string author;
     std::string licence = "Personal use";

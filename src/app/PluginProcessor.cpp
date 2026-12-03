@@ -1106,13 +1106,15 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
             // Wet-source precedence: Synth > SungDirect > Rave > Carousel > Vocoder.
             using WS = audio::AudioGraph::WetSource;
             WS desired = WS::Vocoder;
-            if (scene.synth.enabled)           desired = WS::Synth;
+            if (scene.keyed)                   desired = WS::Keyed;
+            else if (scene.synth.enabled)      desired = WS::Synth;
             else if (scene.directShift.enabled) desired = WS::SungDirect;
             else if (scene.raveConfig.enabled) desired = WS::Rave;
             else if (carouselCfg.enabled)      desired = WS::Carousel;
 
             log::info(juce::String("wetSource -> ")
-                      + (desired == WS::Synth      ? "Synth"
+                      + (desired == WS::Keyed      ? "Keyed"
+                       : desired == WS::Synth      ? "Synth"
                        : desired == WS::SungDirect ? "SungDirect"
                        : desired == WS::Rave       ? "Rave"
                        : desired == WS::Carousel   ? "Carousel"
@@ -1132,7 +1134,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                     if (scene.synth.preset == p.name) { setSynthSettings(p.settings); break; }
             }
 
-            if (carouselCfg.enabled || scene.synth.enabled) {
+            if (carouselCfg.enabled || scene.synth.enabled || scene.keyed) {
                 // Instrument scene: no TTS clip plays under it. Clear both TTS
                 // players + revert the modulator so a prior note-triggered scene
                 // can't keep speaking.

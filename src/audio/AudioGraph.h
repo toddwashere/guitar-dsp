@@ -19,6 +19,7 @@
 #include "RaveSynthesizer.h"
 #include "SungDirectPath.h"
 #include "GuitarSynth.h"
+#include "KeyedPlayer.h"
 #include "TTSClipPlayer.h"
 
 namespace guitar_dsp::audio {
@@ -63,9 +64,11 @@ public:
     SungDirectPath&       sungDirectPath()       { return sungDirectPath_; }
     const SungDirectPath& sungDirectPath() const { return sungDirectPath_; }
     GuitarSynth&          guitarSynth()          { return guitarSynth_; }
+    KeyedPlayer&          keyedPlayer()          { return keyedPlayer_; }
+    const KeyedPlayer&    keyedPlayer()    const { return keyedPlayer_; }
     const GuitarSynth&    guitarSynth()    const { return guitarSynth_; }
 
-    enum class WetSource { Vocoder, Carousel, SungDirect, Rave, Synth };
+    enum class WetSource { Vocoder, Carousel, SungDirect, Rave, Synth, Keyed };
     // Message-thread: choose which branch feeds the Mixer's wet input.
     void setWetSource(WetSource s) noexcept {
         wetSource_.store(static_cast<int>(s), std::memory_order_relaxed);
@@ -231,6 +234,7 @@ private:
     Carousel carousel_;
     SungDirectPath sungDirectPath_;
     GuitarSynth    guitarSynth_;
+    KeyedPlayer    keyedPlayer_;
     RaveSynthesizer rave_;
     MicShaper micShaper_;
 

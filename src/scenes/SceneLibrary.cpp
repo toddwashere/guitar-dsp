@@ -149,6 +149,9 @@ std::optional<Scene> SceneLibrary::loadOne(const std::string& path) {
         s.showSungDirectPanel =
             static_cast<bool>(obj->getProperty("showSungDirectPanel"));
 
+    if (obj->hasProperty("keyed"))
+        s.keyed = static_cast<bool>(obj->getProperty("keyed"));
+
     if (obj->hasProperty("synth")) {
         if (auto* d = obj->getProperty("synth").getDynamicObject()) {
             if (d->hasProperty("enabled"))

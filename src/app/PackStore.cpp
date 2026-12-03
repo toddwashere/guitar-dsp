@@ -1,9 +1,40 @@
 #include "PackStore.h"
 
+#include <juce_audio_formats/juce_audio_formats.h>
+
 #include <algorithm>
 #include <random>
 
 namespace guitar_dsp::app {
+namespace {
+// Kit audio files are named for people: the root note when the sound follows
+// pitch or sits on one note (A3.wav), otherwise a cleaned-up sound name
+// (hey.wav). Clashes get -2, -3... Everything lives under sounds/.
+juce::String noteName(int midi) {
+    static const char* names[] = { "C","Cs","D","Ds","E","F","Fs","G","Gs","A","As","B" };
+    return juce::String(names[((midi % 12) + 12) % 12]) + juce::String(midi / 12 - 1);
+}
+std::vector<juce::String> kitFileNames(const std::vector<Pack::KitSound>& sounds) {
+    std::vector<juce::String> out;
+    juce::StringArray used;
+    for (const auto& k : sounds) {
+        juce::String base;
+        if (k.followPitch || k.lo == k.hi) base = noteName(k.root);
+        if (base.isEmpty()) {
+            base = juce::File::createLegalFileName(juce::String(k.name)).replaceCharacter(' ', '_').toLowerCase();
+            if (base.isEmpty()) base = "sound";
+        }
+        juce::String name = base; int n = 2;
+        while (used.contains(name, true)) name = base + "-" + juce::String(n++);
+        used.add(name);
+        out.push_back("sounds/" + name + ".wav");
+    }
+    return out;
+}
+}
+
+
+
 
 namespace {
 constexpr const char* kAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -45,7 +76,7 @@ bool Pack::isValidId(const std::string& id) {
 }
 
 const char* Pack::modeName(Mode m) {
-    switch (m) { case Mode::Sing: return "sing"; case Mode::Talk: return "talk"; case Mode::Synth: return "synth"; }
+    switch (m) { case Mode::Sing: return "sing"; case Mode::Talk: return "talk"; case Mode::Synth: return "synth"; case Mode::Kit: return "kit"; }
     return "sing";
 }
 
@@ -53,6 +84,7 @@ std::optional<Pack::Mode> Pack::modeFromName(const juce::String& s) {
     if (s == "sing") return Mode::Sing;
     if (s == "talk") return Mode::Talk;
     if (s == "synth") return Mode::Synth;
+    if (s == "kit") return Mode::Kit;
     return std::nullopt;
 }
 
@@ -72,6 +104,24 @@ juce::var Pack::toVar() const {
         o->setProperty("vowelMask", static_cast<int>(vowelMask));
     } else if (mode == Mode::Talk) {
         o->setProperty("text", juce::String(text));
+    } else if (mode == Mode::Kit) {
+        juce::Array<juce::var> arr;
+        const auto files = kitFileNames(sounds);
+        for (std::size_t i = 0; i < sounds.size(); ++i) {
+            const auto& k = sounds[i];
+            auto* so = new juce::DynamicObject();
+            so->setProperty("name", juce::String(k.name));
+            so->setProperty("lo", k.lo); so->setProperty("hi", k.hi); so->setProperty("root", k.root);
+            so->setProperty("followPitch", k.followPitch);
+            so->setProperty("gain", k.gain);
+            so->setProperty("source", juce::String(k.source));
+            so->setProperty("file", files[i]);
+            so->setProperty("note", noteName(k.root));   // for people reading the manifest
+            arr.add(juce::var(so));
+        }
+        o->setProperty("sounds", arr);
+        o->setProperty("unmapped", unmapped);
+        o->setProperty("sourceUrl", juce::String(sourceUrl));
     } else {
         auto* sy = new juce::DynamicObject();
         static const char* sounds[4] = {"saw", "square", "soft", "vocal"};
@@ -104,6 +154,24 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
     p.voiceLabel = o->getProperty("voiceLabel").toString().toStdString();
     p.vowelMask = static_cast<std::uint32_t>(num("vowelMask", 31));
     p.text = o->getProperty("text").toString().toStdString();
+    p.unmapped = juce::jlimit(0, 3, static_cast<int>(num("unmapped", 0)));
+    p.sourceUrl = o->getProperty("sourceUrl").toString().toStdString();
+    if (auto* arr = o->getProperty("sounds").getArray()) {
+        for (const auto& sv : *arr) {
+            auto* so = sv.getDynamicObject();
+            if (so == nullptr) continue;
+            KitSound k;
+            k.name = so->getProperty("name").toString().toStdString();
+            auto n = [so](const char* key, double def) { return so->hasProperty(key) ? static_cast<double>(so->getProperty(key)) : def; };
+            k.lo = juce::jlimit(0, 127, static_cast<int>(n("lo", 40)));
+            k.hi = juce::jlimit(k.lo, 127, static_cast<int>(n("hi", k.lo)));
+            k.root = juce::jlimit(0, 127, static_cast<int>(n("root", k.lo)));
+            k.followPitch = so->hasProperty("followPitch") ? static_cast<bool>(so->getProperty("followPitch")) : true;
+            k.gain = static_cast<float>(n("gain", 1.0));
+            k.source = so->getProperty("source").toString().toStdString();
+            p.sounds.push_back(std::move(k));
+        }
+    }
     if (auto* sy = o->getProperty("synth").getDynamicObject()) {
         const auto snd = sy->getProperty("sound").toString();
         p.synth.sound = snd == "square" ? audio::GuitarSynth::Sound::Square
@@ -130,6 +198,16 @@ bool Pack::sameSettings(const Pack& o) const {
     switch (mode) {
         case Mode::Sing:  return voiceIndex == o.voiceIndex && vowelMask == o.vowelMask;
         case Mode::Talk:  return juce::String(text).trim() == juce::String(o.text).trim();
+        case Mode::Kit: {
+            if (unmapped != o.unmapped || sounds.size() != o.sounds.size()) return false;
+            for (std::size_t i = 0; i < sounds.size(); ++i) {
+                const auto& a = sounds[i]; const auto& b = o.sounds[i];
+                if (a.name != b.name || a.lo != b.lo || a.hi != b.hi || a.root != b.root
+                    || a.followPitch != b.followPitch || std::abs(a.gain - b.gain) > 0.01f || a.samples != b.samples)
+                    return false;
+            }
+            return true;
+        }
         case Mode::Synth: {
             const auto& a = synth; const auto& b = o.synth;
             return a.sound == b.sound && near(a.tone, b.tone) && near(a.drive, b.drive) && near(a.glide, b.glide)
@@ -161,7 +239,32 @@ std::optional<Pack> PackStore::read(const juce::File& f) {
     if (in == nullptr) return std::nullopt;
     const auto json = juce::JSON::parse(in->readEntireStreamAsString());
     auto p = Pack::fromVar(json.getProperty("pack", {}));
-    if (p) p->file = f;
+    if (!p) return p;
+    p->file = f;
+    if (p->mode == Pack::Mode::Kit) {
+        const auto* arr = json.getProperty("pack", {}).getProperty("sounds", {}).getArray();
+        juce::WavAudioFormat wav;
+        for (std::size_t i = 0; i < p->sounds.size(); ++i) {
+            juce::String name = "sounds/" + juce::String(static_cast<int>(i)) + ".wav";
+            if (arr != nullptr && static_cast<int>(i) < arr->size())
+                name = (*arr)[static_cast<int>(i)].getProperty("file", name).toString();
+            const auto* e = zip.getEntry(name);
+            if (e == nullptr) continue;
+            std::unique_ptr<juce::InputStream> s(zip.createStreamForEntry(*e));
+            if (s == nullptr) continue;
+            juce::MemoryBlock mb; s->readIntoMemoryBlock(mb);
+            std::unique_ptr<juce::AudioFormatReader> r(wav.createReaderFor(new juce::MemoryInputStream(mb, true), true));
+            if (r == nullptr || r->lengthInSamples <= 0) continue;
+            const int len = static_cast<int>(std::min<juce::int64>(r->lengthInSamples, 48000 * 60));
+            juce::AudioBuffer<float> buf(static_cast<int>(r->numChannels), len);
+            r->read(&buf, 0, len, 0, true, true);
+            auto mono = std::make_shared<std::vector<float>>(static_cast<std::size_t>(len), 0.0f);
+            for (int c = 0; c < buf.getNumChannels(); ++c)
+                for (int j = 0; j < len; ++j) (*mono)[static_cast<std::size_t>(j)] += buf.getSample(c, j) / static_cast<float>(buf.getNumChannels());
+            p->sounds[i].samples = mono;
+            p->sounds[i].sampleRate = r->sampleRate;
+        }
+    }
     return p;
 }
 
@@ -228,6 +331,25 @@ bool PackStore::save(Pack& p) {
     juce::ZipFile::Builder builder;
     juce::MemoryBlock bytes(text.toRawUTF8(), text.getNumBytesAsUTF8());
     builder.addEntry(std::make_unique<juce::MemoryInputStream>(bytes, true), 9, "manifest.json", juce::Time::getCurrentTime());
+    if (p.mode == Pack::Mode::Kit) {
+        juce::WavAudioFormat wav;
+        const auto files = kitFileNames(p.sounds);
+        for (std::size_t i = 0; i < p.sounds.size(); ++i) {
+            const auto& k = p.sounds[i];
+            if (!k.samples || k.samples->empty()) continue;
+            juce::MemoryBlock mb;
+            {
+                std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream>(mb, false);
+                auto w = wav.createWriterFor(out, juce::AudioFormatWriterOptions{}
+                                                      .withSampleRate(k.sampleRate).withNumChannels(1).withBitsPerSample(24));
+                if (w == nullptr) continue;
+                const float* chans[1] = { k.samples->data() };
+                w->writeFromFloatArrays(chans, 1, static_cast<int>(k.samples->size()));
+            }
+            builder.addEntry(std::make_unique<juce::MemoryInputStream>(mb, true), 0,
+                             files[i], juce::Time::getCurrentTime());
+        }
+    }
     juce::TemporaryFile tmp(p.file);
     {
         juce::FileOutputStream out(tmp.getFile());

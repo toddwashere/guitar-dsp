@@ -1,0 +1,10 @@
+{
+  "id": 16,
+  "name": "Speak Kit",
+  "color": "#3eafff",
+  "mixer": { "masterGainDb": 0.0, "dryWet": 1.0, "transitionMs": 20 },
+  "showVocoder": false,
+  "showSay": false,
+  "showWordReadout": false,
+  "keyed": true
+}
