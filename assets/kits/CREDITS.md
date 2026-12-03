@@ -1,0 +1,17 @@
+# Starter Speak Kits: credits
+
+All sounds in these kits are released under **CC0 1.0** (public domain
+dedication). No attribution is legally required, but we credit them gladly.
+
+| Kit | Sounds from | Source |
+|---|---|---|
+| Harmon Trumpet | Versilian Studios, VSCO 2 Community Edition (harmon-muted trumpet sustains) | https://github.com/sgossner/VSCO-2-CE |
+| Trombone | Versilian Studios, VSCO 2 Community Edition (old trombone, vibrato) | https://github.com/sgossner/VSCO-2-CE |
+| Harmonica | Versilian Community Sample Library (Hohner Special 20 in C, vibrato) | https://github.com/sgossner/VCSL |
+| Party Hits | Versilian Community Sample Library (clap, cowbell, vibraslap, toy train whistle, ratchet, agogo) | https://github.com/sgossner/VCSL |
+| Sci-Fi Zaps | Versilian Studios, VSCO 2 CE (Miscellania: zaps, alien, bubbles, siren, glass) | https://github.com/sgossner/VSCO-2-CE |
+
+Versilian asks that the samples not be sold on their own; we don't. The kits
+are rebuilt with `scripts/starter_kits/prep.py` (select, trim, check pitch
+with YIN; both libraries name notes with C3 = middle C, so roots are the file
+name + 12) and `tools/kit_builder` (writes the .gspeak through PackStore).

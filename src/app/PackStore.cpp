@@ -231,7 +231,7 @@ juce::File PackStore::defaultFolder() {
 #endif
 }
 
-std::optional<Pack> PackStore::read(const juce::File& f) {
+std::optional<Pack> PackStore::read(const juce::File& f, bool withAudio) {
     juce::ZipFile zip(f);
     const auto* entry = zip.getEntry("manifest.json");
     if (entry == nullptr) return std::nullopt;
@@ -241,7 +241,7 @@ std::optional<Pack> PackStore::read(const juce::File& f) {
     auto p = Pack::fromVar(json.getProperty("pack", {}));
     if (!p) return p;
     p->file = f;
-    if (p->mode == Pack::Mode::Kit) {
+    if (p->mode == Pack::Mode::Kit && withAudio) {
         const auto* arr = json.getProperty("pack", {}).getProperty("sounds", {}).getArray();
         juce::WavAudioFormat wav;
         for (std::size_t i = 0; i < p->sounds.size(); ++i) {
@@ -271,7 +271,7 @@ std::optional<Pack> PackStore::read(const juce::File& f) {
 std::vector<Pack> PackStore::listAll() const {
     std::vector<Pack> out;
     for (const auto& f : folder_.findChildFiles(juce::File::findFiles, false, "*.gspeak"))
-        if (auto p = read(f)) out.push_back(std::move(*p));
+        if (auto p = read(f, false)) out.push_back(std::move(*p));
     std::sort(out.begin(), out.end(), [](const Pack& a, const Pack& b) {
         return juce::String(a.name).compareNatural(juce::String(b.name)) < 0;
     });

@@ -76,7 +76,7 @@ public:
                                          // iPhone: Documents/Sounds (visible in the Files app)
     const juce::File& folder() const noexcept { return folder_; }
 
-    std::vector<Pack> list(Pack::Mode mode) const;   // sorted by name
+    std::vector<Pack> list(Pack::Mode mode) const;   // sorted by name; manifests only (no kit audio)
     std::vector<Pack> listAll() const;
 
     // Writes the pack; gives it an id and a file name if it has none.
@@ -87,7 +87,9 @@ public:
     // Copies a .gspeak from anywhere into the store. Returns the imported pack.
     std::optional<Pack> import(const juce::File& src);
 
-    static std::optional<Pack> read(const juce::File& f);
+    // withAudio = false reads the manifest only (fast; for menus). Kit sounds
+    // then have no samples: read again with audio before playing one.
+    static std::optional<Pack> read(const juce::File& f, bool withAudio = true);
     std::string uniqueName(const std::string& wanted, const std::string& exceptId = {}) const;
 
 private:

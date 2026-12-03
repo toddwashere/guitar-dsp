@@ -3,6 +3,7 @@
 #include "UiRate.h"
 #include "KitUi.h"
 #include "SfzImport.h"
+#include "AssetLocator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -489,6 +490,7 @@ void SimpleView::timerCallback() {
         if (slot && slot->builtIn && !slot->sameSettings(stateAsPack())) {
             Pack p = stateAsPack();
             p.builtIn = true; p.name = slot->name; p.id = slot->id;
+            p.author = slot->author; p.licence = slot->licence; p.sourceUrl = slot->sourceUrl; p.file = slot->file;
             slot = p;
         }
     }
@@ -1327,8 +1329,16 @@ void SimpleView::showPackMenu() {
     }
     menu.addSectionHeader("My kits");
     if (mine.empty()) menu.addItem("Nothing saved yet: use the ... menu to save", false, false, [] {});
+    // Menus list manifests only; kits get their audio when picked.
+    auto pick = [this](Pack p) {
+        if (p.mode == Pack::Mode::Kit && p.file.existsAsFile()) {
+            const bool builtIn = p.builtIn;
+            if (auto full = PackStore::read(p.file)) { p = *full; p.builtIn = builtIn; }
+        }
+        applyPack(p);
+    };
     for (const auto& p : mine)
-        menu.addItem(juce::String(p.name), true, p.id == curId, [this, p] { applyPack(p); });
+        menu.addItem(juce::String(p.name), true, p.id == curId, [pick, p] { pick(p); });
 
     menu.addSectionHeader("Kit collection");
     auto builtIn = [&](Pack p) {
@@ -1351,6 +1361,16 @@ void SimpleView::showPackMenu() {
             builtIn(p);
         }
     } else {
+        const auto kitsDir = AssetLocator::kitsDirectory();
+        std::vector<Pack> starterKits;
+        if (!kitsDir.empty() && juce::File(kitsDir).isDirectory())
+            starterKits = PackStore(juce::File(kitsDir)).list(Pack::Mode::Kit);
+        for (auto p : starterKits) {
+            p.builtIn = true;
+            menu.addItem(juce::String(p.name) + juce::String::fromUTF8(" \xc2\xb7 sounds on notes"), true, p.id == curId,
+                         [pick, p] { pick(p); });
+        }
+        menu.addSeparator();
         menu.addItem("Type new words", [this] {
             if (kitScene()) setMode(Mode::Talk);
             askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
@@ -1384,6 +1404,16 @@ void SimpleView::showMoreMenu() {
 #if ! JUCE_IOS
     menu.addItem(juce::String::fromUTF8("Show in Finder"), !cur.builtIn, false, [this] { currentPack().file.revealToUser(); });
 #endif
+    if (!cur.author.empty() || !cur.licence.empty() || !cur.sourceUrl.empty())
+        menu.addItem(juce::String::fromUTF8("About this kit\xe2\x80\xa6"), [this] {
+            const auto& c = currentPack();
+            juce::String t;
+            if (!c.author.empty()) t << "Sounds by " << juce::String(c.author) << "\n";
+            if (!c.licence.empty()) t << "Licence: " << juce::String(c.licence)
+                << (c.licence == "CC0" ? " (free for any use)" : c.licence == "unknown" ? " (your own use only; won't be shared)" : "") << "\n";
+            if (!c.sourceUrl.empty()) t << juce::String(c.sourceUrl);
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, juce::String(c.name), t);
+        });
     menu.addSeparator();
     menu.addItem(juce::String::fromUTF8("Delete\xe2\x80\xa6"), !cur.builtIn, false, [this] { deletePack(); });
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(moreBtn_)));
