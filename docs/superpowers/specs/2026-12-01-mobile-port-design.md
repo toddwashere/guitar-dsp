@@ -589,3 +589,5 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
   - Hear lo / Hear ev; Add cut (at the quietest dip of the current slice) / Remove cut (merge); Rename.
   - **Auto-slice** card: Words / Syllables, a Fewer ↔ More cuts slider, "Auto-slice again".
   - **Mac / mouse & keyboard:** the same screen, wider; markers can also be dragged directly in the overview; trackpad scroll/pinch zooms; ←/→ previous/next cut, ⇧←/⇧→ nudge 5 ms (⌥ for 1 ms), Space hear the slice after the cut, Return add cut, Delete remove cut.
+- D21.20 **Output volume moves to the top**, merged with Sound on/off into one pill: speaker button (tap = mute, icon shows state) + volume slider. Volume belongs to you and your rig, not to a pack, so it isn't saved with packs. The bottom card keeps only the two per-pack controls, **Sensitivity** and **Voice/Synth mix**, side by side.
+- D21.21 **Sliders, not knobs, on touch.** Knobs need a vertical or circular drag that's ambiguous next to scrolling, are small for fingers, and show their value less clearly. Mac/iPad wide layout may use knobs for the same controls later; the settings are the same either way.
