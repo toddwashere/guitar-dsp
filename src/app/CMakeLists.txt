@@ -60,6 +60,9 @@ target_sources(guitar_dsp_app PRIVATE
     SimpleView.cpp
     PackStore.cpp
     EditSlicesView.cpp
+    KitEditorView.cpp
+    RecorderView.cpp
+    SfzImport.cpp
     DiagnosticPanel.cpp
     DiagToggleBar.cpp
     Oscilloscope.cpp
