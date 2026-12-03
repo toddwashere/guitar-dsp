@@ -10,6 +10,7 @@
 
 #include "PluginProcessor.h"
 #include "PackStore.h"
+#include "EditSlicesView.h"
 
 namespace guitar_dsp::app {
 
@@ -96,6 +97,7 @@ private:
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;
+    std::unique_ptr<EditSlicesView> editSlices_;
 
     bool replayOnChange_ = true;
 

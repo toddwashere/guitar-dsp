@@ -59,6 +59,7 @@ target_sources(guitar_dsp_app PRIVATE
     PluginEditor.cpp
     SimpleView.cpp
     PackStore.cpp
+    EditSlicesView.cpp
     DiagnosticPanel.cpp
     DiagToggleBar.cpp
     Oscilloscope.cpp

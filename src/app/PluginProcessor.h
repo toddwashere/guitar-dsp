@@ -477,6 +477,10 @@ public:
     // current settings. Only sounds once the guitar has been quiet ~0.5 s and
     // never while muted; a new request restarts it.
     void requestReplay() noexcept { replayRequest_.store(true, std::memory_order_release); }
+
+    // Message thread: play part of a clip straight to the output (the slice
+    // editor's "Hear" buttons). A new call replaces the one playing.
+    void previewSamples(audio::TTSClipPtr clip, std::size_t start, std::size_t end);
     bool hasCapturedNote() const noexcept { return lastCapture_.load(std::memory_order_acquire) >= 0; }
     // Message thread: the sung-vowel grains of the active voice (one per vowel),
     // and which one is sounding (-1 = none yet).
@@ -618,6 +622,14 @@ private:
     int   quietSamples_ = 0, capRefractory_ = 0;
     std::atomic<bool> replayRequest_ {false};
     const float* replaySrc_ = nullptr;
+    // Slice preview: clips are kept alive in a small ring so the audio thread
+    // never reads freed memory; pointer + length handed over through atomics.
+    std::array<audio::TTSClipPtr, 4> previewHold_ {};
+    int previewHoldIdx_ = 0;
+    std::atomic<const float*> previewPtr_ {nullptr};
+    std::atomic<int> previewLen_ {0}, previewSeq_ {0};
+    int previewSeqSeen_ = 0, previewPos_ = 0, previewCurLen_ = 0;
+    const float* previewCur_ = nullptr;
     int   replayLen_ = 0, replayPos_ = -1;
     int           appliedScene_       = -1;
     int           appliedVoice_       = -1;

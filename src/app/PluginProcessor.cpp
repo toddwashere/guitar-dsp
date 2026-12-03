@@ -138,6 +138,17 @@ void PluginProcessor::createHostParameters_() {
             juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), defs[i]));
 }
 
+void PluginProcessor::previewSamples(audio::TTSClipPtr clip, std::size_t start, std::size_t end) {
+    if (!clip || clip->samples.empty()) return;
+    end = std::min(end, clip->samples.size());
+    if (start >= end) return;
+    previewHoldIdx_ = (previewHoldIdx_ + 1) % static_cast<int>(previewHold_.size());
+    previewHold_[static_cast<std::size_t>(previewHoldIdx_)] = clip;
+    previewPtr_.store(clip->samples.data() + start, std::memory_order_relaxed);
+    previewLen_.store(static_cast<int>(end - start), std::memory_order_relaxed);
+    previewSeq_.fetch_add(1, std::memory_order_release);
+}
+
 void PluginProcessor::captureAndReplay_(float* mono, int numSamples) noexcept {
     if (capBuf_[0].empty()) return;
     const int capN = static_cast<int>(capBuf_[0].size());
@@ -1539,6 +1550,24 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         captureAndReplay_(monoScratch_.data(), numSamples);
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
+    }
+
+    // Slice preview from the editor ("Hear lo"), straight to the output.
+    {
+        const int seq = previewSeq_.load(std::memory_order_acquire);
+        if (seq != previewSeqSeen_) {
+            previewSeqSeen_ = seq;
+            previewCur_ = previewPtr_.load(std::memory_order_relaxed);
+            previewCurLen_ = previewLen_.load(std::memory_order_relaxed);
+            previewPos_ = 0;
+        }
+        if (previewCur_ != nullptr && previewPos_ < previewCurLen_) {
+            for (int i = 0; i < numSamples && previewPos_ < previewCurLen_; ++i, ++previewPos_) {
+                const int left = previewCurLen_ - previewPos_;
+                const float fade = std::min({1.0f, static_cast<float>(previewPos_) / 96.0f, static_cast<float>(left) / 96.0f});
+                monoScratch_[static_cast<std::size_t>(i)] += 0.8f * fade * previewCur_[previewPos_];
+            }
+        }
     }
 
     // Output volume (simple screen / host "volume" parameter): ramp per block.

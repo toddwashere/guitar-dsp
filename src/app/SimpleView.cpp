@@ -380,6 +380,9 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
         [this] { settings_->setVisible(false); });
     addChildComponent(*settings_);
 
+    editSlices_ = std::make_unique<EditSlicesView>(processor_, [this] { editSlices_->setVisible(false); repaint(); });
+    addChildComponent(*editSlices_);
+
     updateModeVisibility();
     startTimerHz(refreshHzForUi());
 }
@@ -493,6 +496,7 @@ void SimpleView::timerCallback() {
 void SimpleView::resized() {
     auto all = getLocalBounds();
     if (settings_ != nullptr) settings_->setBounds(all);
+    if (editSlices_ != nullptr) editSlices_->setBounds(all);
 
     const int cw = std::min(all.getWidth() - 32, 560);
     content_ = all.withSizeKeepingCentre(cw, all.getHeight() - 24);
@@ -968,10 +972,17 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
     if (!replayBtn_.isEmpty() && replayBtn_.contains(pt)) { processor_.requestReplay(); return; }
     if (!replayToggle_.isEmpty() && replayToggle_.contains(pt)) { replayOnChange_ = !replayOnChange_; repaint(card_); return; }
     if (!editSlicesBtn_.isEmpty() && editSlicesBtn_.contains(pt)) {
-        // The cut-based slice editor (design doc D21.19) is next; until then the
-        // full plugin screen's waveform view has slice editing.
-        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Edit slices",
-            "The new slice editor is coming next. For now, slices can be edited on the full plugin screen (Settings).");
+        if (m == Mode::Talk && editSlices_->open(packName(), processor_.activeSceneWords())) {
+            editSlices_->setVisible(true);
+            editSlices_->toFront(true);
+            editSlices_->grabKeyboardFocus();
+        } else if (m == Mode::Talk) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Edit slices",
+                "Press Say it first: there's no phrase to edit yet.");
+        } else {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Edit slices",
+                "The vowel slices come from the built-in voice. Editing them arrives with recording your own voice.");
+        }
         return;
     }
     if (m == Mode::Talk && talkTabs_.contains(pt)) {
