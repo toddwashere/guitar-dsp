@@ -149,6 +149,32 @@ void PluginProcessor::previewSamples(audio::TTSClipPtr clip, std::size_t start, 
     previewSeq_.fetch_add(1, std::memory_order_release);
 }
 
+void PluginProcessor::recordInput_(const float* mono, int numSamples) noexcept {
+    if (!recOn_.load(std::memory_order_acquire)) return;
+    int pos = recPos_.load(std::memory_order_relaxed);
+    const int limit = std::min(recLimit_.load(std::memory_order_relaxed), static_cast<int>(recBuf_.size()));
+    const int n = std::min(numSamples, limit - pos);
+    for (int i = 0; i < n; ++i) recBuf_[static_cast<std::size_t>(pos + i)] = mono[i];
+    pos += std::max(0, n);
+    recPos_.store(pos, std::memory_order_release);
+    if (pos >= limit) recOn_.store(false, std::memory_order_release);
+}
+
+void PluginProcessor::startInputRecording(double seconds) {
+    recOn_.store(false, std::memory_order_release);
+    recPos_.store(0, std::memory_order_release);
+    recLimit_.store(static_cast<int>(std::clamp(seconds, 0.1, 12.0) * recSampleRate_), std::memory_order_release);
+    recOn_.store(true, std::memory_order_release);
+}
+
+std::vector<float> PluginProcessor::takeInputRecording() {
+    recOn_.store(false, std::memory_order_release);
+    // The audio thread may be finishing one block; it only writes below recPos_.
+    juce::Thread::sleep(2);
+    const int n = std::min(recPos_.load(std::memory_order_acquire), static_cast<int>(recBuf_.size()));
+    return std::vector<float>(recBuf_.begin(), recBuf_.begin() + std::max(0, n));
+}
+
 void PluginProcessor::captureAndReplay_(float* mono, int numSamples) noexcept {
     if (capBuf_[0].empty()) return;
     const int capN = static_cast<int>(capBuf_[0].size());
@@ -432,6 +458,9 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     graph_.prepare(sampleRate, samplesPerBlock);
     micCapture_.prepare(sampleRate, 1);
     monoScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
+    recOn_.store(false);
+    recSampleRate_ = sampleRate;
+    recBuf_.assign(static_cast<std::size_t>(sampleRate * 12.0) + 1, 0.0f);
 
     // Replay-last-note buffers (1.5 s each) and the plucked-E2 stand-in.
     {
@@ -1538,6 +1567,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
             const float a = std::abs(m);
             if (a > inPeak) inPeak = a;
         }
+        recordInput_(monoScratch_.data(), numSamples);
         captureAndReplay_(monoScratch_.data(), numSamples);
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
@@ -1549,6 +1579,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
             if (a > inPeak) inPeak = a;
             monoScratch_[static_cast<std::size_t>(i)] = in[i];
         }
+        recordInput_(monoScratch_.data(), numSamples);
         captureAndReplay_(monoScratch_.data(), numSamples);
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));

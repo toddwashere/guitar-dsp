@@ -613,4 +613,16 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
 - D22.4 **Unmapped notes** (per kit): **Guitar** (dry guitar plays through; default for keyed kits, e.g. "lowest 5 notes are magic, the rest is my guitar") · **Nearest sound, pitched** (default for Sing voices) · **Nearest sound, as recorded** · **Silent**.
 - D22.5 **Licences.** Every kit records licence + source. Bundling rule: CC0 / public domain = bundle freely; CC-BY = bundle with a credits screen; CC-BY-SA = only if we accept share-alike; non-commercial / unknown / commercial = user import only, never bundled, never shared online. "Royalty-free" sample packs usually forbid redistribution inside another library or instrument, so they are import-only. Creative Commons licences cover content (no source-code obligations, unlike the GPL for software).
 - D22.6 **Starter content (priority: dig into this):** build bundled Speak Kits from CC0 libraries: Versilian **VSCO 2 Community Edition** and **VCSL** (both CC0, SFZ), plus CC0 items from the sfzinstruments / smpldsnds indexes (check each licence file; skip "unknown"). Import order: SFZ, then DecentSampler, Logic Sampler (EXS), SoundFont. Kontakt can't be imported (encrypted).
+- D22.7 **Kit file layout (one format, built on .gspeak).** A kit is a normal `.gspeak` (zip) with `"mode": "kit"`. Rename it to `.zip` and you can read it:
+  ```
+  My Kit.gspeak
+    manifest.json        kind "pack", id gs_..., name, mode "kit", author, licence, sourceUrl,
+                         unmapped (0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent),
+                         sounds: [{ name, note, lo, hi, root, followPitch, gain, source, file }]
+    sounds/E2.wav        24-bit mono WAV, its own sample rate
+    sounds/A3.wav
+    sounds/Fs3.wav       sharps are "s" (safe in file names and URLs)
+    sounds/hey.wav       sounds not tied to one pitch use their own name
+  ```
+  File names are the root note when the sound follows pitch or sits on one note; clashes get `-2`, `-3`. The manifest is the truth (each sound points at its `file`), so the names are for people, and older files with other names still load. Sing/Talk/Synth packs keep the same manifest without a `sounds/` folder.
 - Build order: keyed kits + pluck-to-assign + table/fretboard views + SFZ import, then the guided voice recorder, then starter kits from CC0 libraries, then an online kit library.

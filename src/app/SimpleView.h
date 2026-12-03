@@ -11,6 +11,7 @@
 #include "PluginProcessor.h"
 #include "PackStore.h"
 #include "EditSlicesView.h"
+#include "KitEditorView.h"
 
 namespace guitar_dsp::app {
 
@@ -119,7 +120,17 @@ private:
     std::unique_ptr<juce::LookAndFeel_V4> lnf_;
 
     PackStore store_;
-    std::array<std::optional<Pack>, 3> current_;
+    std::array<std::optional<Pack>, 4> current_;   // indexed by Pack::Mode
+
+    // Speak Kit with sounds on notes (a kind of Talk kit, design doc §22).
+    bool kitScene() const;
+    void installKit_();
+    void openKitEditor_(bool adding);
+    void newKit_();
+    juce::String kitOutputText_() const;
+    Pack kit_;                                  // sounds + unmapped currently playing
+    std::unique_ptr<KitEditorView> kitEditor_;
+    juce::TextButton editKitButton_ {"Edit kit"}, wordsButton_ {"Back to words"};
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::AlertWindow> nameDialog_;
 };

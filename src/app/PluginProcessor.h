@@ -103,6 +103,19 @@ public:
     static constexpr int kAudioRingSize = 4096;  // ~93 ms at 44.1 kHz
     void snapshotRecentSamples(float* dest, int count) const noexcept;
 
+    // Speak Kit recorder: records the raw (mono) input. Message thread starts,
+    // stops and takes; the audio thread only copies into a buffer allocated
+    // in prepareToPlay (12 s).
+    void   startInputRecording(double seconds);
+    void   stopInputRecording() noexcept { recOn_.store(false, std::memory_order_release); }
+    bool   isInputRecording() const noexcept { return recOn_.load(std::memory_order_acquire); }
+    double inputRecordingSeconds() const noexcept {
+        return recSampleRate_ > 0.0 ? recPos_.load(std::memory_order_acquire) / recSampleRate_ : 0.0;
+    }
+    std::vector<float> takeInputRecording();     // stops, returns what was recorded
+    double recordingSampleRate() const noexcept { return recSampleRate_; }
+    float  detectedPitchHz() const noexcept { return graph_.detectedHz(); }
+
     // True when the user has routed a sidechain source for the mic input bus.
     bool micBusIsActive() const noexcept;
 
@@ -612,6 +625,11 @@ private:
 
     // ---- Replay last note (audio thread state) ---------------------------
     void captureAndReplay_(float* mono, int numSamples) noexcept;
+    void recordInput_(const float* mono, int numSamples) noexcept;
+    std::vector<float> recBuf_;
+    std::atomic<int>  recPos_ {0}, recLimit_ {0};
+    std::atomic<bool> recOn_ {false};
+    double recSampleRate_ = 48000.0;
     std::array<std::vector<float>, 2> capBuf_;     // double buffer: one being written, one = last note
     std::array<int, 2> capLen_ {0, 0};
     int   capWriting_ = -1;                        // buffer index being written, -1 = idle

@@ -1,6 +1,7 @@
 #include "SimpleView.h"
 
 #include "UiRate.h"
+#include "KitUi.h"
 
 #include <algorithm>
 #include <cmath>
@@ -383,6 +384,24 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     editSlices_ = std::make_unique<EditSlicesView>(processor_, [this] { editSlices_->setVisible(false); repaint(); });
     addChildComponent(*editSlices_);
 
+    for (auto* b : {&editKitButton_, &wordsButton_}) {
+        b->setColour(juce::TextButton::buttonColourId, P::surface());
+        b->setColour(juce::TextButton::textColourOffId, P::text());
+        addChildComponent(b);
+    }
+    editKitButton_.setColour(juce::TextButton::buttonColourId, P::talk());
+    editKitButton_.setColour(juce::TextButton::textColourOffId, P::bg());
+    editKitButton_.onClick = [this] { openKitEditor_(false); };
+    wordsButton_.onClick = [this] { setMode(Mode::Talk); };
+    kitEditor_ = std::make_unique<KitEditorView>(processor_,
+        [this](const Pack& k) {
+            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped;
+            installKit_();
+            repaint();
+        },
+        [this] { updateModeVisibility(); });
+    addChildComponent(*kitEditor_);
+
     updateModeVisibility();
     startTimerHz(refreshHzForUi());
 }
@@ -399,7 +418,7 @@ SimpleView::Mode SimpleView::currentMode() const {
     const int id = processor_.activeSceneId();
     if (id == PluginProcessor::kSceneSynth) return Mode::Synth;
     if (id == PluginProcessor::kSceneSing || id == 11) return Mode::Sing;
-    if (id == PluginProcessor::kSceneTalk || id == 4) return Mode::Talk;
+    if (id == PluginProcessor::kSceneTalk || id == 4 || id == PluginProcessor::kSceneKit) return Mode::Talk;
     return Mode::Other;
 }
 
@@ -423,11 +442,15 @@ void SimpleView::setMode(Mode m) {
 void SimpleView::updateModeVisibility() {
     const Mode m = currentMode();
     for (auto& s : synthSliders_) s->setVisible(m == Mode::Synth);
-    sayText_.setVisible(m == Mode::Talk && !askTab_);
-    sayButton_.setVisible(m == Mode::Talk && !askTab_);
-    startOverButton_.setVisible(m == Mode::Talk);
-    askText_.setVisible(m == Mode::Talk && askTab_);
-    sendButton_.setVisible(m == Mode::Talk && askTab_);
+    const bool kit = kitScene();
+    const bool words = m == Mode::Talk && !kit;
+    sayText_.setVisible(words && !askTab_);
+    sayButton_.setVisible(words && !askTab_);
+    startOverButton_.setVisible(words);
+    askText_.setVisible(words && askTab_);
+    sendButton_.setVisible(words && askTab_);
+    editKitButton_.setVisible(kit);
+    wordsButton_.setVisible(kit);
     const auto a = accent();
     mix_->setLabel(m == Mode::Synth ? "Synth mix" : "Voice mix");
     sensitivity_->setAccent(a);
@@ -447,6 +470,12 @@ void SimpleView::timerCallback() {
     if (sceneId != lastSceneId_) {
         lastSceneId_ = sceneId;
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
+        if (kitScene()) {
+            if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
+                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped;
+            }
+            installKit_();
+        }
         if (currentMode() == Mode::Talk && sayText_.getText().isEmpty())
             sayText_.setText(processor_.activeSceneTtsText(), false);
         updateModeVisibility();
@@ -509,6 +538,7 @@ void SimpleView::resized() {
     auto all = getLocalBounds();
     if (settings_ != nullptr) settings_->setBounds(all);
     if (editSlices_ != nullptr) editSlices_->setBounds(all);
+    if (kitEditor_ != nullptr) kitEditor_->setBounds(all);
 
     const int cw = std::min(all.getWidth() - 32, 560);
     content_ = all.withSizeKeepingCentre(cw, all.getHeight() - 24);
@@ -568,7 +598,15 @@ void SimpleView::resized() {
 
     // Mode panel.
     panel_ = r;
-    if (m == Mode::Talk) {
+    if (m == Mode::Talk && kitScene()) {
+        auto t = panel_;
+        talkTabs_ = t.removeFromTop(64);      // kit summary
+        t.removeFromTop(10);
+        auto buttons = t.removeFromTop(44);
+        editKitButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
+        buttons.removeFromLeft(8);
+        wordsButton_.setBounds(buttons);
+    } else if (m == Mode::Talk) {
         auto t = panel_;
         talkTabs_ = t.removeFromTop(40);
         t.removeFromTop(10);
@@ -605,7 +643,19 @@ void SimpleView::paint(juce::Graphics& g) {
     paintCard(g);
 
     const Mode m = currentMode();
-    if (m == Mode::Talk) {
+    if (m == Mode::Talk && kitScene()) {
+        roundedPanel(g, talkTabs_, 12.0f, P::surface(), P::border());
+        auto t = talkTabs_.reduced(14, 10);
+        const int n = static_cast<int>(kit_.sounds.size());
+        g.setFont(font(15.0f, true)); g.setColour(P::text());
+        g.drawText(n == 0 ? juce::String("No sounds yet")
+                          : juce::String(n) + (n == 1 ? " sound on notes" : " sounds on notes"),
+                   t.removeFromTop(t.getHeight() / 2), juce::Justification::centredLeft);
+        g.setFont(font(12.0f)); g.setColour(P::muted());
+        g.drawText(n == 0 ? juce::String("Open Edit kit to record or import sounds")
+                          : juce::String("Other notes: ") + kitui::unmappedLabel(kit_.unmapped),
+                   t, juce::Justification::centredLeft);
+    } else if (m == Mode::Talk) {
         auto tabs = talkTabs_;
         roundedPanel(g, tabs, 12.0f, P::surface(), P::border());
         auto inner = tabs.reduced(4);
@@ -746,12 +796,49 @@ void SimpleView::paintCard(juce::Graphics& g) {
         if (m == Mode::Sing)
             g.drawText(juce::String(static_cast<int>(groupVowels(processor_.sungBankForUi()).keys.size())) + " vowel slices",
                        lbl, juce::Justification::centredLeft);
+        else if (kitScene())
+            g.drawText(juce::String(static_cast<int>(kit_.sounds.size())) + " sounds", lbl, juce::Justification::centredLeft);
         else
             g.drawText(juce::String(processor_.currentSyllableCount()) + " slices", lbl, juce::Justification::centredLeft);
-        button(editSlicesBtn_, "Edit slices", P::border2());
+        button(editSlicesBtn_, kitScene() ? "Edit kit" : "Edit slices", P::border2());
     }
     if (m == Mode::Sing)  paintSingWave(g, wave_);
-    if (m == Mode::Talk)  paintTalkWave(g, wave_);
+    if (m == Mode::Talk && kitScene()) {
+        // Kit: one lane per sound, the one that just played lit up.
+        auto w = wave_;
+        const int n = static_cast<int>(kit_.sounds.size());
+        const auto map = processor_.graph().keyedPlayer().map();
+        const int lastIdx = processor_.graph().keyedPlayer().lastSoundIndex();
+        const std::string lastName = (map && lastIdx >= 0 && lastIdx < static_cast<int>(map->sounds.size()))
+                                         ? map->sounds[static_cast<std::size_t>(lastIdx)].name : std::string();
+        if (n == 0) {
+            g.setFont(font(13.0f)); g.setColour(P::dim());
+            g.drawText("No sounds yet", w, juce::Justification::centred);
+        }
+        const int laneW = n > 0 ? std::max(24, (w.getWidth() - (n - 1) * 4) / n) : 0;
+        for (int i = 0; i < n && i * (laneW + 4) < w.getWidth(); ++i) {
+            const auto& k = kit_.sounds[static_cast<std::size_t>(i)];
+            juce::Rectangle<int> lane(w.getX() + i * (laneW + 4), w.getY(), laneW, w.getHeight());
+            const bool lit = k.name == lastName;
+            const auto c = kitui::soundColour(i);
+            roundedPanel(g, lane, 8.0f, lit ? c.withAlpha(0.18f) : P::bg(), lit ? c : P::border());
+            auto body = lane.reduced(4, 4).withTrimmedBottom(16).toFloat();
+            if (k.samples && !k.samples->empty()) {
+                g.setColour(c.withAlpha(lit ? 1.0f : 0.6f));
+                const int cols = static_cast<int>(body.getWidth());
+                for (int x = 0; x < cols; x += 2) {
+                    const auto a = k.samples->size() * static_cast<std::size_t>(x) / static_cast<std::size_t>(cols);
+                    const auto b = std::min(k.samples->size(), k.samples->size() * static_cast<std::size_t>(x + 2) / static_cast<std::size_t>(cols));
+                    float pk = 0.0f;
+                    for (auto j = a; j < b; ++j) pk = std::max(pk, std::abs((*k.samples)[j]));
+                    const float h = std::max(1.0f, pk * body.getHeight());
+                    g.fillRect(body.getX() + static_cast<float>(x), body.getCentreY() - h * 0.5f, 1.2f, h);
+                }
+            }
+            g.setFont(font(10.0f, lit)); g.setColour(lit ? P::text() : P::muted());
+            g.drawText(juce::String(k.name), lane.removeFromBottom(16).reduced(3, 0), juce::Justification::centred, true);
+        }
+    } else if (m == Mode::Talk)  paintTalkWave(g, wave_);
     if (m == Mode::Synth) {
         button(replayBtn_, juce::String::fromUTF8("\xe2\x96\xb6  Replay ") + noteName(lastNoteMidi_ >= 0 ? lastNoteMidi_ : 40),
                P::synth());
@@ -946,6 +1033,7 @@ juce::String SimpleView::outputText() const {
             return vowelLabel(groups.keys[static_cast<std::size_t>(k)], k);
         }
         case Mode::Talk: {
+            if (kitScene()) return kitOutputText_();
             const auto words = processor_.activeSceneWords();
             const int wi = processor_.currentSpokenWordIndex();
             if (wi >= 0 && wi < static_cast<int>(words.size())) return juce::String(words[static_cast<std::size_t>(wi)]);
@@ -965,7 +1053,8 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
     if (modeSwitch_.contains(pt)) {
         const int i = (pt.x - modeSwitch_.getX()) * 3 / std::max(1, modeSwitch_.getWidth());
-        setMode(i == 0 ? Mode::Sing : i == 1 ? Mode::Talk : Mode::Synth);
+        const Mode want = i == 0 ? Mode::Sing : i == 1 ? Mode::Talk : Mode::Synth;
+        if (want != currentMode()) setMode(want);
         return;
     }
     if (packName_.contains(pt)) { showPackMenu(); return; }
@@ -983,6 +1072,11 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
     }
     if (!replayBtn_.isEmpty() && replayBtn_.contains(pt)) { processor_.requestReplay(); return; }
     if (!replayToggle_.isEmpty() && replayToggle_.contains(pt)) { replayOnChange_ = !replayOnChange_; repaint(card_); return; }
+    if (!editSlicesBtn_.isEmpty() && editSlicesBtn_.contains(pt) && m == Mode::Talk && kitScene()) {
+        openKitEditor_(false);
+        return;
+    }
+    if (m == Mode::Talk && kitScene() && talkTabs_.contains(pt)) { openKitEditor_(false); return; }
     if (!editSlicesBtn_.isEmpty() && editSlicesBtn_.contains(pt)) {
         if (m == Mode::Talk && editSlices_->open(packName(), processor_.activeSceneWords())) {
             editSlices_->setVisible(true);
@@ -1017,7 +1111,7 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
 // Packs
 Pack::Mode SimpleView::packMode() const {
     switch (currentMode()) {
-        case Mode::Talk:  return Pack::Mode::Talk;
+        case Mode::Talk:  return kitScene() ? Pack::Mode::Kit : Pack::Mode::Talk;
         case Mode::Synth: return Pack::Mode::Synth;
         default:          return Pack::Mode::Sing;
     }
@@ -1039,6 +1133,7 @@ Pack SimpleView::stateAsPack() const {
         }
         case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
         case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
+        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; break;
     }
     return p;
 }
@@ -1051,6 +1146,7 @@ Pack& SimpleView::currentPack() {
         p.builtIn = true;
         if (p.mode == Pack::Mode::Sing) p.name = p.voiceLabel.empty() ? "Voice" : p.voiceLabel;
         else if (p.mode == Pack::Mode::Talk) p.name = "New phrase";
+        else if (p.mode == Pack::Mode::Kit) p.name = "New kit";
         else {
             p.name = "Custom";
             for (const auto& pr : audio::GuitarSynth::presets()) {
@@ -1078,9 +1174,17 @@ juce::String SimpleView::packName() const {
 
 void SimpleView::applyPack(const Pack& pack) {
     const Mode want = pack.mode == Pack::Mode::Sing ? Mode::Sing
-                    : pack.mode == Pack::Mode::Talk ? Mode::Talk : Mode::Synth;
-    const bool switching = currentMode() != want;
-    if (switching) setMode(want);
+                    : (pack.mode == Pack::Mode::Talk || pack.mode == Pack::Mode::Kit) ? Mode::Talk : Mode::Synth;
+    const bool isKit = pack.mode == Pack::Mode::Kit;
+    const bool switching = currentMode() != want || isKit != kitScene();
+    if (switching) {
+        if (isKit) {
+            processor_.sceneEngine().activateScene(PluginProcessor::kSceneKit);
+            processor_.setSceneFromUi(PluginProcessor::kSceneKit);
+        } else {
+            setMode(want);
+        }
+    }
     current_[static_cast<std::size_t>(pack.mode)] = pack;
 
     auto apply = [this, pack] {
@@ -1098,6 +1202,9 @@ void SimpleView::applyPack(const Pack& pack) {
                 sayText_.setText(juce::String(pack.text), false);
                 sayTypedText();
             }
+        } else if (pack.mode == Pack::Mode::Kit) {
+            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped;
+            installKit_();
         } else {
             processor_.setSynthSettings(pack.synth);
         }
@@ -1129,7 +1236,9 @@ void SimpleView::askName(const juce::String& title, const juce::String& initial,
 void SimpleView::savePack(bool asCopy) {
     auto& cur = currentPack();
     if (cur.builtIn || asCopy) {
-        const juce::String suggestion = juce::String(store_.uniqueName(cur.builtIn ? cur.name + " (mine)" : cur.name + " 2"));
+        const juce::String suggestion = juce::String(store_.uniqueName(
+            cur.mode == Pack::Mode::Kit && cur.builtIn ? std::string("My Speak Kit")
+                                                       : cur.builtIn ? cur.name + " (mine)" : cur.name + " 2"));
         askName(asCopy || !cur.builtIn ? "Save a copy" : "Save as your own", suggestion, [this](juce::String name) {
             Pack p = stateAsPack();
             p.name = name.toStdString();
@@ -1172,7 +1281,7 @@ void SimpleView::deletePack() {
 }
 
 void SimpleView::importPack() {
-    chooser_ = std::make_unique<juce::FileChooser>("Open a sound", juce::File::getSpecialLocation(juce::File::userHomeDirectory),
+    chooser_ = std::make_unique<juce::FileChooser>("Open a Speak Kit", juce::File::getSpecialLocation(juce::File::userHomeDirectory),
                                                    "*.gspeak");
     juce::Component::SafePointer<SimpleView> safe(this);
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
@@ -1182,7 +1291,7 @@ void SimpleView::importPack() {
         if (!f.existsAsFile()) return;
         if (auto p = safe->store_.import(f)) safe->applyPack(*p);
         else juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open that file",
-                 "It isn't a Guitar Speak sound, or it's from a newer version.");
+                 "It isn't a Speak Kit, or it's from a newer version.");
     });
 }
 
@@ -1193,13 +1302,17 @@ void SimpleView::showPackMenu() {
     const auto mode = packMode();
     const auto curId = currentPack().id;
 
-    const auto mine = store_.list(mode);
-    menu.addSectionHeader("Mine");
+    auto mine = store_.list(mode);
+    if (m == Mode::Talk) {   // words kits and sounds-on-notes kits live together under Talk
+        const auto other = store_.list(mode == Pack::Mode::Kit ? Pack::Mode::Talk : Pack::Mode::Kit);
+        mine.insert(mine.end(), other.begin(), other.end());
+    }
+    menu.addSectionHeader("My kits");
     if (mine.empty()) menu.addItem("Nothing saved yet: use the ... menu to save", false, false, [] {});
     for (const auto& p : mine)
         menu.addItem(juce::String(p.name), true, p.id == curId, [this, p] { applyPack(p); });
 
-    menu.addSectionHeader("Built-in");
+    menu.addSectionHeader("Kit collection");
     auto builtIn = [&](Pack p) {
         p.builtIn = true;
         p.id = Pack::idFromSeed(std::string("builtin/") + Pack::modeName(p.mode) + "/" + p.name);
@@ -1220,13 +1333,19 @@ void SimpleView::showPackMenu() {
             builtIn(p);
         }
     } else {
-        menu.addItem("Type new words", [this] { askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
-        menu.addItem("Ask the AI", [this] { askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
+        menu.addItem("Type new words", [this] {
+            if (kitScene()) setMode(Mode::Talk);
+            askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
+        menu.addItem("Ask the AI", [this] {
+            if (kitScene()) setMode(Mode::Talk);
+            askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
+        menu.addSeparator();
+        menu.addItem(juce::String::fromUTF8("New Speak Kit: your sounds on notesâ¦"), [this] { newKit_(); });
     }
     menu.addSeparator();
     menu.addItem(juce::String::fromUTF8("Open from a file\xe2\x80\xa6"), [this] { importPack(); });
 #if ! JUCE_IOS
-    menu.addItem("Show sounds folder", [this] { store_.folder().createDirectory(); store_.folder().revealToUser(); });
+    menu.addItem("Show kits folder", [this] { store_.folder().createDirectory(); store_.folder().revealToUser(); });
 #endif
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(packName_)));
 }
@@ -1260,6 +1379,55 @@ void SimpleView::sayTypedText() {
     sayButton_.setEnabled(false);
     sayButton_.setButtonText(juce::String::fromUTF8("Making it\xe2\x80\xa6"));
     processor_.enqueueSayText(text);
+}
+
+bool SimpleView::kitScene() const {
+    return processor_.activeSceneId() == PluginProcessor::kSceneKit;
+}
+
+void SimpleView::installKit_() {
+    processor_.graph().keyedPlayer().setMap(kitui::toKeyedMap(kit_));
+}
+
+void SimpleView::openKitEditor_(bool adding) {
+    Pack k = currentPack();
+    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped;
+    kitEditor_->setBounds(getLocalBounds());
+    kitEditor_->open(k, adding);
+    kitEditor_->setVisible(true);
+    kitEditor_->toFront(true);
+    kitEditor_->grabKeyboardFocus();
+}
+
+void SimpleView::newKit_() {
+    Pack p;
+    p.mode = Pack::Mode::Kit;
+    p.name = "New kit";
+    p.builtIn = true;                       // not saved yet: the menu offers "Save as your own"
+    p.id = Pack::idFromSeed("builtin/kit/new");
+    p.mix = 1.0f;
+    p.sensitivityDb = processor_.sensitivityDbParam();
+    p.unmapped = 0;
+    applyPack(p);
+    juce::Component::SafePointer<SimpleView> safe(this);
+    juce::Timer::callAfterDelay(450, [safe] { if (safe != nullptr) safe->openKitEditor_(true); });
+}
+
+juce::String SimpleView::kitOutputText_() const {
+    const auto& kp = processor_.graph().keyedPlayer();
+    const int note = processor_.detectedNoteMidi() >= 0 ? processor_.detectedNoteMidi() : lastNoteMidi_;
+    if (note >= 0) {
+        for (int i = static_cast<int>(kit_.sounds.size()) - 1; i >= 0; --i) {
+            const auto& k = kit_.sounds[static_cast<std::size_t>(i)];
+            if (note >= k.lo && note <= k.hi) return juce::String(k.name);
+        }
+        if (kit_.unmapped == 0) return "Guitar";
+        if (kit_.unmapped == 3) return juce::String::fromUTF8("â");
+    }
+    const auto map = kp.map();
+    const int i = kp.lastSoundIndex();
+    if (map && i >= 0 && i < static_cast<int>(map->sounds.size())) return juce::String(map->sounds[static_cast<std::size_t>(i)].name);
+    return juce::String::fromUTF8("â");
 }
 
 void SimpleView::askAi() {
