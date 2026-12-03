@@ -4,7 +4,9 @@ cmake_minimum_required(VERSION 3.22)
 # JUCE at -O0 (5-10x slower audio code; ~200% CPU at idle on the phone) and stops
 # on every JUCE assertion; RelWithDebInfo is -O2 -g with assertions off, still
 # debuggable. Must be set before project().
-if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+# Same on the Mac when building from Xcode: the Debug standalone ran at ~100%
+# CPU and broke the audio up (choppy, "underwater", late).
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" OR CMAKE_GENERATOR STREQUAL "Xcode")
     set(CMAKE_CONFIGURATION_TYPES "RelWithDebInfo" CACHE STRING "" FORCE)
 endif()
 project(guitar_dsp VERSION 0.1.0 LANGUAGES C CXX OBJCXX)
