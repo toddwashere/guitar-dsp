@@ -140,7 +140,7 @@ void PluginEditor::showSimple_() {
     simpleMode_ = true;
     classicVisibility_.clear();
     for (auto* c : getChildren())
-        if (c != simple_.get()) { classicVisibility_.emplace_back(c, c->isVisible()); c->setVisible(false); }
+        if (c != simple_.get()) { classicVisibility_.emplace_back(juce::Component::SafePointer<juce::Component>(c), c->isVisible()); c->setVisible(false); }
     simple_->setVisible(true);
     processor_.appPreferences().setSimpleUi(true);
 #if ! JUCE_IOS
@@ -154,7 +154,7 @@ void PluginEditor::showClassic_() {
     if (!simpleMode_) return;
     simpleMode_ = false;
     simple_->setVisible(false);
-    for (auto& [c, vis] : classicVisibility_) c->setVisible(vis);
+    for (auto& [c, vis] : classicVisibility_) if (c != nullptr) c->setVisible(vis);   // JUCE may have replaced the resize corner
     simpleScreenBtn_.setVisible(true);
     processor_.appPreferences().setSimpleUi(false);
 #if ! JUCE_IOS

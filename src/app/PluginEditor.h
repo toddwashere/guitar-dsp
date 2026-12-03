@@ -77,7 +77,7 @@ private:
     std::unique_ptr<app::SimpleView>   simple_;
     juce::TextButton                   simpleScreenBtn_ {"Simple screen"};
     bool                               simpleMode_ = false;
-    std::vector<std::pair<juce::Component*, bool>> classicVisibility_;
+    std::vector<std::pair<juce::Component::SafePointer<juce::Component>, bool>> classicVisibility_;
     void showSimple_();
     void showClassic_();
 };
