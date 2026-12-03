@@ -57,6 +57,7 @@ target_sources(guitar_dsp_app PRIVATE
     PluginState.cpp
     PluginProcessor.cpp
     PluginEditor.cpp
+    SimpleView.cpp
     DiagnosticPanel.cpp
     DiagToggleBar.cpp
     Oscilloscope.cpp
@@ -183,6 +184,7 @@ guitar_dsp_post_build_copy(guitar_dsp_app_Standalone "${GUITAR_DSP_WHISPER_SRC}"
 # The dylib's actual install name is @rpath/libonnxruntime.<version>.dylib, so we
 # must bundle the VERSIONED file so the dynamic linker finds it by that name.
 # Derive the versioned path by replacing the filename in the same directory.
+if(GUITAR_DSP_USE_ONNX)
 get_filename_component(_onnx_dylib_dir "${GUITAR_DSP_ONNX_DYLIB}" DIRECTORY)
 set(_onnx_versioned_dylib "${_onnx_dylib_dir}/libonnxruntime.${GUITAR_DSP_ONNX_VERSION}.dylib")
 
@@ -224,6 +226,8 @@ if(TARGET guitar_dsp_app_AU)
         COMMENT "Copying ONNX Runtime dylib into the installed AU .component/MacOS"
         VERBATIM)
 endif()
+
+endif()  # GUITAR_DSP_USE_ONNX
 
 if(TARGET guitar_dsp_app_AU)
     guitar_dsp_post_build_copy(guitar_dsp_app_AU "${GUITAR_DSP_ASSETS_SRC}"  assets)

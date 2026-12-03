@@ -127,6 +127,41 @@ PluginEditor::PluginEditor(PluginProcessor& p)
     // Poll active scene id; trigger resized() when it flips so the
     // ConversationPanel visibility toggles correctly per scene.
     startTimer(100);
+
+    addAndMakeVisible(simpleScreenBtn_);
+    simpleScreenBtn_.onClick = [this] { showSimple_(); };
+    simple_ = std::make_unique<app::SimpleView>(processor_, [this] { showClassic_(); });
+    addChildComponent(*simple_);
+    if (processor_.appPreferences().simpleUi()) showSimple_();
+}
+
+void PluginEditor::showSimple_() {
+    if (simpleMode_) return;
+    simpleMode_ = true;
+    classicVisibility_.clear();
+    for (auto* c : getChildren())
+        if (c != simple_.get()) { classicVisibility_.emplace_back(c, c->isVisible()); c->setVisible(false); }
+    simple_->setVisible(true);
+    processor_.appPreferences().setSimpleUi(true);
+#if ! JUCE_IOS
+    setResizeLimits(360, 640, 1800, 1400);
+    setSize(440, 900);
+#endif
+    resized();
+}
+
+void PluginEditor::showClassic_() {
+    if (!simpleMode_) return;
+    simpleMode_ = false;
+    simple_->setVisible(false);
+    for (auto& [c, vis] : classicVisibility_) c->setVisible(vis);
+    simpleScreenBtn_.setVisible(true);
+    processor_.appPreferences().setSimpleUi(false);
+#if ! JUCE_IOS
+    setResizeLimits(520, 420, 1800, 1200);
+    setSize(720, 620);
+#endif
+    resized();
 }
 
 PluginEditor::~PluginEditor() {
@@ -227,6 +262,11 @@ void PluginEditor::paint(juce::Graphics& g) {
 }
 
 void PluginEditor::resized() {
+    if (simple_ != nullptr && simpleMode_) {
+        simple_->setBounds(getLocalBounds());
+        return;
+    }
+    simpleScreenBtn_.setBounds(getWidth() - 128, 4, 120, 24);
     auto bounds = getLocalBounds();
 
     // --- Per-scene + view-toggle visibility decisions --------------------

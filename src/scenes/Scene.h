@@ -137,6 +137,14 @@ struct Scene {
     };
     DirectShift directShift;
 
+    // Guitar-as-synth (GuitarSynth). Settings come from the active synth preset;
+    // the scene only switches the wet source on and picks a starting preset.
+    struct SynthConfig {
+        bool        enabled = false;
+        std::string preset  = "Fat Saw Wah";
+    };
+    SynthConfig synth;
+
     bool showSungDirectPanel = false;
 
     std::string resolvedGspeakPath(int activeVoiceIndex) const {

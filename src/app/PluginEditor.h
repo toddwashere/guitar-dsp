@@ -19,6 +19,7 @@
 #include "MicScopeView.h"
 #include "WaveformView.h"
 #include "WordReadout.h"
+#include "SimpleView.h"
 
 namespace guitar_dsp {
 
@@ -71,6 +72,14 @@ private:
     // Persona to restore when the Q&A toggle is turned off. Captured at the
     // moment the toggle is engaged; reflects whatever was active before.
     ai::PersonaId                      previousPersona_ {ai::PersonaId::Interviewer};
+
+    // Simple one-screen UI (default) vs the original full screen.
+    std::unique_ptr<app::SimpleView>   simple_;
+    juce::TextButton                   simpleScreenBtn_ {"Simple screen"};
+    bool                               simpleMode_ = false;
+    std::vector<std::pair<juce::Component*, bool>> classicVisibility_;
+    void showSimple_();
+    void showClassic_();
 };
 
 } // namespace guitar_dsp

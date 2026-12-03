@@ -1,0 +1,1088 @@
+#include "SimpleView.h"
+
+#include "UiRate.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace guitar_dsp::app {
+
+using P = SimpleView::Palette;
+
+namespace {
+
+juce::Font font(float size, bool bold = false) {
+    return juce::Font(juce::FontOptions(size, bold ? juce::Font::bold : juce::Font::plain));
+}
+
+juce::String noteName(int midi) {
+    if (midi < 0) return juce::String::fromUTF8("\xe2\x80\x93");
+    static const char* names[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    return juce::String(names[midi % 12]) + juce::String(midi / 12 - 1);
+}
+
+float gainToMeter(float g) {   // -60..0 dBFS -> 0..1
+    const float db = juce::Decibels::gainToDecibels(g, -60.0f);
+    return juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 60.0f);
+}
+
+void roundedPanel(juce::Graphics& g, juce::Rectangle<int> r, float radius,
+                  juce::Colour fill, juce::Colour stroke) {
+    g.setColour(fill);
+    g.fillRoundedRectangle(r.toFloat(), radius);
+    g.setColour(stroke);
+    g.drawRoundedRectangle(r.toFloat().reduced(0.5f), radius, 1.0f);
+}
+
+// "sung_ah" -> "Ah"
+juce::String vowelLabel(const std::string& key, int index) {
+    static const char* fallback[5] = {"Ah", "Eh", "Ee", "Oh", "Oo"};
+    juce::String k(key);
+    if (k.startsWith("sung_")) k = k.fromFirstOccurrenceOf("sung_", false, false);
+    if (k.isEmpty()) return index >= 0 && index < 5 ? fallback[index] : juce::String(index + 1);
+    return k.substring(0, 1).toUpperCase() + k.substring(1);
+}
+
+// Split a word into n display chunks at vowel-group boundaries ("everybody", 4
+// -> ev / ery / bod / y). Only for labels; the audio cuts come from the clip.
+std::vector<juce::String> splitWord(const juce::String& word, int n) {
+    std::vector<juce::String> out;
+    if (n <= 1 || word.length() <= 1) { out.push_back(word); return out; }
+    auto isVowel = [](juce::juce_wchar c) { return juce::String("aeiouyAEIOUY").containsChar(c); };
+    std::vector<int> cuts;
+    for (int i = 1; i < word.length() - 1; ++i)
+        if (!isVowel(word[i]) && isVowel(word[i - 1]) && isVowel(word[i + 1]) == false && i + 1 < word.length())
+            cuts.push_back(i + 1);
+        else if (!isVowel(word[i - 1]) && isVowel(word[i]) && i > 1 && !isVowel(word[i - 2]))
+            cuts.push_back(i - 1);
+    std::sort(cuts.begin(), cuts.end());
+    cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
+    while (static_cast<int>(cuts.size()) > n - 1) cuts.pop_back();
+    int start = 0;
+    for (int c : cuts) { out.push_back(word.substring(start, c)); start = c; }
+    out.push_back(word.substring(start));
+    while (static_cast<int>(out.size()) < n) out.push_back(juce::String::fromUTF8("\xc2\xb7"));
+    return out;
+}
+
+class SliderLook : public juce::LookAndFeel_V4 {
+public:
+    void drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
+                          juce::Slider::SliderStyle, juce::Slider& s) override {
+        const auto accent = s.findColour(juce::Slider::thumbColourId);
+        const float cy = static_cast<float>(y) + static_cast<float>(h) * 0.5f;
+        juce::Rectangle<float> track(static_cast<float>(x), cy - 3.0f, static_cast<float>(w), 6.0f);
+        g.setColour(juce::Colour(0xff2a2e37));
+        g.fillRoundedRectangle(track, 3.0f);
+        g.setColour(accent);
+        g.fillRoundedRectangle(track.withRight(pos), 3.0f);
+        g.setColour(juce::Colours::white);
+        g.fillEllipse(pos - 9.0f, cy - 9.0f, 18.0f, 18.0f);
+    }
+};
+
+} // namespace
+
+namespace {
+// Grains grouped by vowel key in first-appearance order (the order the
+// ClipBankPlayer uses for the enabled-vowels mask bits).
+struct VowelGroups {
+    std::vector<std::string> keys;
+    std::vector<audio::TTSClipPtr> firstGrain;
+    int keyOf(const audio::TTSClipPtr& c) const {
+        if (!c) return -1;
+        for (std::size_t i = 0; i < keys.size(); ++i) if (keys[i] == c->bankKey) return static_cast<int>(i);
+        return -1;
+    }
+};
+VowelGroups groupVowels(const std::vector<audio::TTSClipPtr>& bank) {
+    VowelGroups g;
+    for (const auto& c : bank) {
+        if (!c) continue;
+        if (std::find(g.keys.begin(), g.keys.end(), c->bankKey) == g.keys.end()) {
+            g.keys.push_back(c->bankKey);
+            g.firstGrain.push_back(c);
+        }
+    }
+    return g;
+}
+int currentVowelKey(const PluginProcessor& p, const VowelGroups& g) {
+    const int cur = p.currentSungGrainIndex();
+    const auto& bank = p.sungBankForUi();
+    if (cur < 0 || cur >= static_cast<int>(bank.size())) return -1;
+    return g.keyOf(bank[static_cast<std::size_t>(cur)]);
+}
+} // namespace
+
+// ---------------------------------------------------------------------------
+// LabeledSlider: label + value on one line, slider underneath.
+class SimpleView::LabeledSlider : public juce::Component {
+public:
+    LabeledSlider(juce::String label, double lo, double hi, double step,
+                  std::function<juce::String(double)> fmt)
+        : label_(std::move(label)), fmt_(std::move(fmt)) {
+        slider_.setSliderStyle(juce::Slider::LinearHorizontal);
+        slider_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+        slider_.setRange(lo, hi, step);
+        slider_.onValueChange = [this] { repaint(); if (onChange) onChange(slider_.getValue()); };
+        slider_.onDragEnd = [this] { if (onRelease) onRelease(); };
+        addAndMakeVisible(slider_);
+    }
+    void setAccent(juce::Colour c) { slider_.setColour(juce::Slider::thumbColourId, c); repaint(); }
+    void setLabel(const juce::String& l) { if (l != label_) { label_ = l; repaint(); } }
+    void setValueQuietly(double v) {
+        if (!slider_.isMouseButtonDown() && std::abs(slider_.getValue() - v) > 1e-4) {
+            slider_.setValue(v, juce::dontSendNotification);
+            repaint();   // the value text lives in this component
+        }
+    }
+    void setLookAndFeelFor(juce::LookAndFeel* l) { slider_.setLookAndFeel(l); }
+    void paint(juce::Graphics& g) override {
+        auto r = getLocalBounds().removeFromTop(18);
+        g.setFont(font(13.0f));
+        g.setColour(P::text2());
+        g.drawText(label_, r, juce::Justification::centredLeft);
+        g.setColour(P::muted());
+        g.drawText(fmt_(slider_.getValue()), r, juce::Justification::centredRight);
+    }
+    void resized() override { slider_.setBounds(getLocalBounds().withTrimmedTop(18)); }
+    std::function<void(double)> onChange;
+    std::function<void()> onRelease;
+    juce::Slider slider_;
+private:
+    juce::String label_;
+    std::function<juce::String(double)> fmt_;
+};
+
+// ---------------------------------------------------------------------------
+// VolumePill: speaker (tap = mute) + volume bar that is also the live output
+// meter + the set level in dB. Muted: crossed speaker, greyed value.
+class SimpleView::VolumePill : public juce::Component {
+public:
+    explicit VolumePill(PluginProcessor& p) : p_(p) {}
+    void setLevel(float meter01, float peak01) {
+        if (std::abs(meter01 - level_) > 0.004f || std::abs(peak01 - peak_) > 0.004f) {
+            level_ = meter01; peak_ = peak01; repaint();
+        }
+    }
+    void paint(juce::Graphics& g) override {
+        const bool muted = p_.isOutputMuted();
+        auto r = getLocalBounds();
+        g.setColour(P::surface()); g.fillRoundedRectangle(r.toFloat(), r.getHeight() * 0.5f);
+        g.setColour(P::border2()); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
+
+        auto icon = r.removeFromLeft(r.getHeight()).reduced(4);
+        g.setColour(muted ? juce::Colour(0xff2a2e37) : juce::Colour(0xff1f2a22));
+        g.fillEllipse(icon.toFloat());
+        drawSpeaker(g, icon.toFloat().reduced(8.0f), muted);
+
+        auto text = r.removeFromRight(46);
+        auto bar = r.reduced(6, 0).withSizeKeepingCentre(r.getWidth() - 12, 8).toFloat();
+        bar_ = bar.toNearestInt();
+        g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(bar, 4.0f);
+        if (!muted) {
+            g.setColour(P::meter().withAlpha(0.85f));
+            g.fillRoundedRectangle(bar.withWidth(bar.getWidth() * level_), 4.0f);
+            g.setColour(juce::Colour(0xffc9f3d6));
+            g.fillRect(bar.getX() + bar.getWidth() * peak_, bar.getY(), 2.0f, bar.getHeight());
+        }
+        const float pos = volumeToPos(p_.outputVolumeDb());
+        const float tx = bar.getX() + bar.getWidth() * pos;
+        g.setColour(P::surface()); g.fillRoundedRectangle(tx - 5.0f, bar.getCentreY() - 12.0f, 10.0f, 24.0f, 4.0f);
+        g.setColour(muted ? P::dim() : P::text());
+        g.fillRoundedRectangle(tx - 3.0f, bar.getCentreY() - 10.0f, 6.0f, 20.0f, 3.0f);
+
+        g.setFont(font(12.0f));
+        g.setColour(muted ? P::dim() : P::text2());
+        const auto db = p_.outputVolumeDb();
+        const juce::String s = (db > 0 ? "+" : "") + juce::String(db, 0) + " dB";
+        g.drawText(s, text.withTrimmedRight(10), juce::Justification::centredRight);
+        if (muted) {
+            g.setColour(P::dim());
+            const float w = juce::GlyphArrangement::getStringWidth(font(12.0f), s);
+            g.drawLine(static_cast<float>(text.getRight() - 10) - w, static_cast<float>(text.getCentreY()),
+                       static_cast<float>(text.getRight() - 10), static_cast<float>(text.getCentreY()), 1.0f);
+        }
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.x < getHeight()) { p_.setOutputMuted(!p_.isOutputMuted()); repaint(); return; }
+        dragging_ = true; setFromX(e.x);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { if (dragging_) setFromX(e.x); }
+    void mouseUp(const juce::MouseEvent&) override { dragging_ = false; }
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (e.x >= getHeight()) { p_.setOutputVolumeDb(0.0f); repaint(); }
+    }
+
+private:
+    // Volume -60..+6 dB mapped so 0 dB sits at ~82% (more room for fine control near unity).
+    static float volumeToPos(float db) { return juce::jlimit(0.0f, 1.0f, std::pow((db + 60.0f) / 66.0f, 2.0f)); }
+    static float posToVolume(float pos) { return std::sqrt(juce::jlimit(0.0f, 1.0f, pos)) * 66.0f - 60.0f; }
+    void setFromX(int x) {
+        if (bar_.getWidth() <= 0) return;
+        const float pos = (static_cast<float>(x) - static_cast<float>(bar_.getX())) / static_cast<float>(bar_.getWidth());
+        p_.setOutputVolumeDb(std::round(posToVolume(pos) * 2.0f) / 2.0f);
+        repaint();
+    }
+    static void drawSpeaker(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
+        juce::Path body;
+        const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
+        body.startNewSubPath(x, y + h * 0.35f);
+        body.lineTo(x + w * 0.25f, y + h * 0.35f);
+        body.lineTo(x + w * 0.5f, y + h * 0.1f);
+        body.lineTo(x + w * 0.5f, y + h * 0.9f);
+        body.lineTo(x + w * 0.25f, y + h * 0.65f);
+        body.lineTo(x, y + h * 0.65f);
+        body.closeSubPath();
+        g.setColour(muted ? P::muted() : P::meter());
+        g.strokePath(body, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        if (muted) {
+            g.drawLine(x + w * 0.65f, y + h * 0.35f, x + w, y + h * 0.65f, 1.6f);
+            g.drawLine(x + w, y + h * 0.35f, x + w * 0.65f, y + h * 0.65f, 1.6f);
+        } else {
+            juce::Path waves;
+            waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.25f, h * 0.25f, 0.0f, 0.6f, 2.5f, true);
+            waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.48f, h * 0.45f, 0.0f, 0.6f, 2.5f, true);
+            g.strokePath(waves, juce::PathStrokeType(1.6f));
+        }
+    }
+    PluginProcessor& p_;
+    float level_ = 0.0f, peak_ = 0.0f;
+    bool dragging_ = false;
+    juce::Rectangle<int> bar_;
+};
+
+// ---------------------------------------------------------------------------
+// Settings overlay (the sliders button, top right).
+class SimpleView::SettingsOverlay : public juce::Component {
+public:
+    SettingsOverlay(PluginProcessor& p, std::function<void()> openClassic, std::function<void()> close)
+        : p_(p), openClassic_(std::move(openClassic)), close_(std::move(close)) {
+        addToggle(limiter_, "Ear-safe limiter", p_.limiterEnabled(),
+                  [this](bool on) { p_.setLimiterEnabled(on); });
+        addToggle(midi_, "Use a MIDI foot controller (after restart)", p_.appPreferences().midiEnabled(),
+                  [this](bool on) { p_.appPreferences().setMidiEnabled(on); });
+        for (auto* b : {&classic_, &done_}) addAndMakeVisible(*b);
+        classic_.onClick = [this] { if (openClassic_) openClassic_(); };
+        done_.onClick = [this] { if (close_) close_(); };
+    }
+    void paint(juce::Graphics& g) override {
+        g.fillAll(P::bg());
+        auto r = getLocalBounds().reduced(16, 8);
+        g.setColour(P::text()); g.setFont(font(22.0f, true));
+        g.drawText("Settings", r.removeFromTop(44), juce::Justification::centredLeft);
+        g.setFont(font(12.0f, true)); g.setColour(P::muted());
+        g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
+        g.drawText("ADVANCED", advancedLabel_, juce::Justification::centredLeft);
+        g.setFont(font(12.0f)); g.setColour(P::dim());
+        g.drawFittedText("The original screen with all 15 scenes, for the presentation.",
+                         classicNote_, juce::Justification::topLeft, 2);
+        g.drawText("Guitar Speak " + juce::String(JucePlugin_VersionString), aboutLabel_,
+                   juce::Justification::centredLeft);
+    }
+    void resized() override {
+        auto r = getLocalBounds().reduced(16, 8);
+        done_.setBounds(r.removeFromTop(44).removeFromRight(70));
+        r.removeFromTop(12);
+        sectionLabel_ = r.removeFromTop(20);
+        limiter_.setBounds(r.removeFromTop(44));
+        midi_.setBounds(r.removeFromTop(44));
+        r.removeFromTop(18);
+        advancedLabel_ = r.removeFromTop(20);
+        classic_.setBounds(r.removeFromTop(44));
+        classicNote_ = r.removeFromTop(34).withTrimmedTop(4);
+        aboutLabel_ = r.removeFromTop(24);
+    }
+private:
+    void addToggle(juce::ToggleButton& b, const juce::String& text, bool on, std::function<void(bool)> f) {
+        b.setButtonText(text);
+        b.setToggleState(on, juce::dontSendNotification);
+        b.setColour(juce::ToggleButton::textColourId, P::text());
+        b.setColour(juce::ToggleButton::tickColourId, P::meter());
+        b.onClick = [&b, f] { f(b.getToggleState()); };
+        addAndMakeVisible(b);
+    }
+    PluginProcessor& p_;
+    std::function<void()> openClassic_, close_;
+    juce::ToggleButton limiter_, midi_;
+    juce::TextButton classic_ {"Full plugin screen"}, done_ {"Done"};
+    juce::Rectangle<int> sectionLabel_, advancedLabel_, classicNote_, aboutLabel_;
+};
+
+// ===========================================================================
+SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
+    : processor_(p), onOpenClassic_(std::move(onOpenClassic)) {
+    setOpaque(true);
+    lnf_ = std::make_unique<SliderLook>();
+
+    volume_ = std::make_unique<VolumePill>(processor_);
+    addAndMakeVisible(*volume_);
+
+    sensitivity_ = std::make_unique<LabeledSlider>("Sensitivity", -60.0, 0.0, 1.0,
+        [](double v) { return juce::String(static_cast<int>(v)) + " dB"; });
+    sensitivity_->onChange = [this](double v) { processor_.setSensitivityDb(static_cast<float>(v)); };
+    mix_ = std::make_unique<LabeledSlider>("Voice mix", 0.0, 1.0, 0.01,
+        [](double v) { return juce::String(juce::roundToInt(v * 100.0)) + "%"; });
+    mix_->onChange = [this](double v) { processor_.setMixWet(static_cast<float>(v)); };
+    for (auto* s : {sensitivity_.get(), mix_.get()}) { s->setLookAndFeelFor(lnf_.get()); addAndMakeVisible(*s); }
+
+    static const char* synthNames[7] = {"Tone", "Drive", "Glide", "Space", "Wah", "Talk", "Sub-octave"};
+    for (std::size_t i = 0; i < synthSliders_.size(); ++i) {
+        auto fmt = [i](double v) {
+            if (i == 2) return juce::String(juce::roundToInt(v * 250.0)) + " ms";
+            return juce::String(juce::roundToInt(v * 100.0)) + "%";
+        };
+        synthSliders_[i] = std::make_unique<LabeledSlider>(synthNames[i], 0.0, 1.0, 0.01, fmt);
+        synthSliders_[i]->setLookAndFeelFor(lnf_.get());
+        synthSliders_[i]->setAccent(P::synth());
+        synthSliders_[i]->onRelease = [this] { if (replayOnChange_) processor_.requestReplay(); };
+        synthSliders_[i]->onChange = [this, i](double v) {
+            auto s = processor_.synthSettingsFromParams();
+            float* f[7] = {&s.tone, &s.drive, &s.glide, &s.space, &s.wah, &s.talk, &s.sub};
+            *f[i] = static_cast<float>(v);
+            processor_.setSynthSettings(s);
+        };
+        addChildComponent(*synthSliders_[i]);
+    }
+
+    auto styleEditor = [](juce::TextEditor& e, const juce::String& hint) {
+        e.setMultiLine(true, true);
+        e.setReturnKeyStartsNewLine(true);
+        e.setFont(font(16.0f));
+        e.setTextToShowWhenEmpty(hint, P::dim());
+        e.setColour(juce::TextEditor::backgroundColourId, P::bg());
+        e.setColour(juce::TextEditor::textColourId, P::text());
+        e.setColour(juce::TextEditor::outlineColourId, P::border2());
+        e.setColour(juce::TextEditor::focusedOutlineColourId, P::talk());
+        e.setIndents(10, 8);
+    };
+    styleEditor(sayText_, "Type what the guitar should say");
+    styleEditor(askText_, "Ask anything");
+    sayText_.setText(processor_.activeSceneTtsText(), false);
+    for (auto* b : {&sayButton_, &startOverButton_, &sendButton_}) {
+        b->setColour(juce::TextButton::buttonColourId, P::surface());
+        b->setColour(juce::TextButton::textColourOffId, P::text());
+    }
+    sayButton_.setColour(juce::TextButton::buttonColourId, P::talk());
+    sayButton_.setColour(juce::TextButton::textColourOffId, P::bg());
+    sendButton_.setColour(juce::TextButton::buttonColourId, P::talk());
+    sendButton_.setColour(juce::TextButton::textColourOffId, P::bg());
+    sayButton_.onClick = [this] { sayTypedText(); };
+    sendButton_.onClick = [this] { askAi(); };
+    startOverButton_.onClick = [this] { processor_.rewindSpoken(); };
+    for (juce::Component* c : {(juce::Component*) &sayText_, (juce::Component*) &askText_,
+                               (juce::Component*) &sayButton_, (juce::Component*) &startOverButton_,
+                               (juce::Component*) &sendButton_})
+        addChildComponent(c);
+
+    settings_ = std::make_unique<SettingsOverlay>(processor_,
+        [this] { settings_->setVisible(false); if (onOpenClassic_) onOpenClassic_(); },
+        [this] { settings_->setVisible(false); });
+    addChildComponent(*settings_);
+
+    updateModeVisibility();
+    startTimerHz(refreshHzForUi());
+}
+
+SimpleView::~SimpleView() {
+    stopTimer();
+    for (auto* s : {sensitivity_.get(), mix_.get()}) s->setLookAndFeelFor(nullptr);
+    for (auto& s : synthSliders_) s->setLookAndFeelFor(nullptr);
+}
+
+int SimpleView::refreshHzForUi() { return gspeak::ui::refreshHz(30); }
+
+SimpleView::Mode SimpleView::currentMode() const {
+    const int id = processor_.activeSceneId();
+    if (id == PluginProcessor::kSceneSynth) return Mode::Synth;
+    if (id == PluginProcessor::kSceneSing || id == 11) return Mode::Sing;
+    if (id == PluginProcessor::kSceneTalk || id == 4) return Mode::Talk;
+    return Mode::Other;
+}
+
+juce::Colour SimpleView::accent() const {
+    switch (currentMode()) {
+        case Mode::Sing:  return P::sing();
+        case Mode::Talk:  return P::talk();
+        case Mode::Synth: return P::synth();
+        default:          return P::muted();
+    }
+}
+
+void SimpleView::setMode(Mode m) {
+    const int id = m == Mode::Sing ? PluginProcessor::kSceneSing
+                 : m == Mode::Talk ? PluginProcessor::kSceneTalk
+                                   : PluginProcessor::kSceneSynth;
+    processor_.sceneEngine().activateScene(id);
+    processor_.setSceneFromUi(id);
+}
+
+void SimpleView::updateModeVisibility() {
+    const Mode m = currentMode();
+    for (auto& s : synthSliders_) s->setVisible(m == Mode::Synth);
+    sayText_.setVisible(m == Mode::Talk && !askTab_);
+    sayButton_.setVisible(m == Mode::Talk && !askTab_);
+    startOverButton_.setVisible(m == Mode::Talk);
+    askText_.setVisible(m == Mode::Talk && askTab_);
+    sendButton_.setVisible(m == Mode::Talk && askTab_);
+    const auto a = accent();
+    mix_->setLabel(m == Mode::Synth ? "Synth mix" : "Voice mix");
+    sensitivity_->setAccent(a);
+    mix_->setAccent(a);
+    resized();
+    repaint();
+}
+
+// ---------------------------------------------------------------------------
+void SimpleView::timerCallback() {
+    const int sceneId = processor_.activeSceneId();
+    if (lastSceneId_ == -2 && sceneId == 13) {   // fresh start on Bypass: open on Sing
+        lastSceneId_ = -1;
+        setMode(Mode::Sing);
+        return;
+    }
+    if (sceneId != lastSceneId_) {
+        lastSceneId_ = sceneId;
+        if (currentMode() == Mode::Talk && sayText_.getText().isEmpty())
+            sayText_.setText(processor_.activeSceneTtsText(), false);
+        updateModeVisibility();
+    }
+
+    inLevel_  = 0.8f * inLevel_  + 0.2f * gainToMeter(processor_.getInputPeak());
+    const float out = gainToMeter(processor_.getOutputPeak());
+    outLevel_ = out > outLevel_ ? out : 0.85f * outLevel_ + 0.15f * out;
+    volume_->setLevel(outLevel_, std::max(outLevel_, out));
+
+    const int midi = processor_.detectedNoteMidi();
+    if (midi >= 0) lastNoteMidi_ = midi;
+
+    sensitivity_->setValueQuietly(processor_.sensitivityDbParam());
+    mix_->setValueQuietly(processor_.mixWet());
+    if (currentMode() == Mode::Synth) {
+        const auto s = processor_.synthSettingsFromParams();
+        const float v[7] = {s.tone, s.drive, s.glide, s.space, s.wah, s.talk, s.sub};
+        for (std::size_t i = 0; i < 7; ++i) synthSliders_[i]->setValueQuietly(v[i]);
+        scope_.resize(512);
+        processor_.snapshotRecentSamples(scope_.data(), static_cast<int>(scope_.size()));
+    }
+
+    // Talk: finish a pending "Say it", and pick up AI replies.
+    if (!pendingSay_.empty()) {
+        const int r = processor_.tryInstallSayText(pendingSay_);
+        if (r != 0 || juce::Time::currentTimeMillis() > pendingSayExpiry_) {
+            pendingSay_.clear();
+            sayButton_.setEnabled(true);
+            sayButton_.setButtonText("Say it");
+        }
+    }
+    if (currentMode() == Mode::Talk && pendingSay_.empty()) {
+        const auto reply = processor_.takePendingAutoSay();
+        if (!reply.empty()) {
+            lastReply_ = juce::String(reply);
+            pendingSay_ = reply;
+            pendingSayExpiry_ = juce::Time::currentTimeMillis() + 15000;
+            processor_.enqueueSayText(reply);
+        }
+    }
+
+    repaint(card_);
+}
+
+// ---------------------------------------------------------------------------
+void SimpleView::resized() {
+    auto all = getLocalBounds();
+    if (settings_ != nullptr) settings_->setBounds(all);
+
+    const int cw = std::min(all.getWidth() - 32, 560);
+    content_ = all.withSizeKeepingCentre(cw, all.getHeight() - 24);
+    auto r = content_;
+
+    header_ = r.removeFromTop(44);
+    {
+        auto h = header_;
+        settingsBtn_ = h.removeFromRight(44);
+        h.removeFromRight(8);
+        volume_->setBounds(h.removeFromRight(std::min(190, h.getWidth() - 120)));
+    }
+    r.removeFromTop(12);
+    modeSwitch_ = r.removeFromTop(48);
+    r.removeFromTop(12);
+    packBar_ = r.removeFromTop(40);
+    {
+        auto b = packBar_;
+        moreBtn_ = b.removeFromRight(44);
+        b.removeFromRight(8);
+        packName_ = b;
+    }
+    r.removeFromTop(12);
+
+    // Bottom card (per-pack controls).
+    bottom_ = r.removeFromBottom(70);
+    {
+        auto b = bottom_.reduced(16, 12);
+        const int half = (b.getWidth() - 16) / 2;
+        sensitivity_->setBounds(b.removeFromLeft(half));
+        b.removeFromLeft(16);
+        mix_->setBounds(b);
+    }
+    r.removeFromBottom(12);
+
+    const Mode m = currentMode();
+    // Readout card.
+    int cardH = 16 + 10 + 64 + 10;
+    if (m == Mode::Sing)  cardH += 36 + 6 + 56 + 6 + 40;
+    if (m == Mode::Talk)  cardH += 36 + 6 + 74;
+    if (m == Mode::Synth) cardH += 36 + 6 + 56;
+    card_ = r.removeFromTop(std::min(cardH + 28, r.getHeight()));
+    {
+        auto c = card_.reduced(16, 14);
+        c.removeFromTop(16 + 10);
+        readout_ = c.removeFromTop(64);
+        c.removeFromTop(10);
+        auto top = c.removeFromTop(36);
+        editSlicesBtn_ = (m == Mode::Synth) ? juce::Rectangle<int>() : top.removeFromRight(110);
+        replayBtn_ = (m == Mode::Synth) ? top.removeFromLeft(120) : juce::Rectangle<int>();
+        replayToggle_ = (m == Mode::Synth) ? top.withTrimmedLeft(8) : juce::Rectangle<int>();
+        c.removeFromTop(6);
+        wave_ = c.removeFromTop(m == Mode::Talk ? 74 : 56);
+        vowelRow_ = (m == Mode::Sing) ? c.withTrimmedTop(6).removeFromTop(40) : juce::Rectangle<int>();
+    }
+    r.removeFromTop(12);
+
+    // Mode panel.
+    panel_ = r;
+    if (m == Mode::Talk) {
+        auto t = panel_;
+        talkTabs_ = t.removeFromTop(40);
+        t.removeFromTop(10);
+        (askTab_ ? askText_ : sayText_).setBounds(t.removeFromTop(std::min(t.getHeight() - 54, 96)));
+        t.removeFromTop(10);
+        auto buttons = t.removeFromTop(44);
+        if (askTab_) {
+            sendButton_.setBounds(buttons.removeFromRight(buttons.getWidth() / 2 - 4));
+            buttons.removeFromRight(8);
+            startOverButton_.setBounds(buttons);
+        } else {
+            sayButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
+            buttons.removeFromLeft(8);
+            startOverButton_.setBounds(buttons);
+        }
+    } else if (m == Mode::Synth) {
+        auto t = panel_;
+        synthSounds_ = t.removeFromTop(44);
+        t.removeFromTop(10);
+        const int colW = (t.getWidth() - 16) / 2;
+        for (std::size_t i = 0; i < synthSliders_.size(); ++i) {
+            const int row = static_cast<int>(i) / 2, col = static_cast<int>(i) % 2;
+            synthSliders_[i]->setBounds(t.getX() + col * (colW + 16), t.getY() + row * 48, colW, 44);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+void SimpleView::paint(juce::Graphics& g) {
+    g.fillAll(P::bg());
+    paintHeader(g);
+    paintModeSwitch(g);
+    paintPackBar(g);
+    paintCard(g);
+
+    const Mode m = currentMode();
+    if (m == Mode::Talk) {
+        auto tabs = talkTabs_;
+        roundedPanel(g, tabs, 12.0f, P::surface(), P::border());
+        auto inner = tabs.reduced(4);
+        auto left = inner.removeFromLeft(inner.getWidth() / 2);
+        auto sel = askTab_ ? inner : left;
+        g.setColour(juce::Colour(0xff2a3442)); g.fillRoundedRectangle(sel.toFloat(), 9.0f);
+        g.setFont(font(14.0f, true));
+        g.setColour(!askTab_ ? P::text() : P::text2()); g.drawText("Type it", left, juce::Justification::centred);
+        g.setColour(askTab_ ? P::text() : P::text2()); g.drawText("Ask the AI", inner, juce::Justification::centred);
+        if (askTab_ && (lastQuestion_.isNotEmpty() || lastReply_.isNotEmpty())) {
+            auto bubbles = askText_.getBounds().withY(askText_.getBottom() + 4).withHeight(0);
+            juce::ignoreUnused(bubbles);
+        }
+    } else if (m == Mode::Synth) {
+        static const char* sounds[4] = {"Saw", "Square", "Soft", "Vocal"};
+        const int cur = static_cast<int>(processor_.synthSettingsFromParams().sound);
+        auto row = synthSounds_;
+        const int w = (row.getWidth() - 18) / 4;
+        for (int i = 0; i < 4; ++i) {
+            auto b = row.removeFromLeft(w); row.removeFromLeft(6);
+            const bool on = i == cur;
+            roundedPanel(g, b, 12.0f, on ? juce::Colour(0xff2b1d10) : P::surface(), on ? P::synth() : P::border());
+            g.setFont(font(15.0f, on)); g.setColour(on ? P::text() : P::text2());
+            g.drawText(sounds[i], b, juce::Justification::centred);
+        }
+    } else if (m == Mode::Other) {
+        g.setFont(font(14.0f)); g.setColour(P::muted());
+        g.drawFittedText("A scene from the full plugin screen is active. Pick Sing, Talk or Synth above.",
+                         panel_.withHeight(48), juce::Justification::centred, 2);
+    }
+
+    roundedPanel(g, bottom_, 18.0f, P::surface(), P::border());
+}
+
+void SimpleView::paintHeader(juce::Graphics& g) {
+    g.setColour(P::text());
+    g.setFont(font(18.0f, true));
+    g.drawText("Guitar Speak", header_, juce::Justification::centredLeft);
+
+    roundedPanel(g, settingsBtn_, 22.0f, P::surface(), P::border2());
+    auto c = settingsBtn_.toFloat().reduced(13.0f);
+    g.setColour(P::text2());
+    for (int i = 0; i < 3; ++i) {
+        const float y = c.getY() + c.getHeight() * (0.15f + 0.35f * static_cast<float>(i));
+        g.drawLine(c.getX(), y, c.getRight(), y, 1.6f);
+        const float kx = c.getX() + c.getWidth() * (i == 1 ? 0.3f : 0.7f);
+        g.setColour(P::surface()); g.fillEllipse(kx - 3.5f, y - 3.5f, 7.0f, 7.0f);
+        g.setColour(P::text2()); g.drawEllipse(kx - 3.5f, y - 3.5f, 7.0f, 7.0f, 1.6f);
+    }
+}
+
+void SimpleView::paintModeSwitch(juce::Graphics& g) {
+    roundedPanel(g, modeSwitch_, 14.0f, P::surface(), P::border());
+    auto inner = modeSwitch_.reduced(4);
+    const int w = (inner.getWidth() - 8) / 3;
+    const Mode m = currentMode();
+    const std::array<std::pair<const char*, juce::Colour>, 3> items {{
+        {"Sing", P::sing()}, {"Talk", P::talk()}, {"Synth", P::synth()}}};
+    for (int i = 0; i < 3; ++i) {
+        auto b = inner.removeFromLeft(w); inner.removeFromLeft(4);
+        const bool on = static_cast<int>(m) == i;
+        if (on) { g.setColour(items[static_cast<std::size_t>(i)].second); g.fillRoundedRectangle(b.toFloat(), 10.0f); }
+        g.setFont(font(15.0f, on));
+        g.setColour(on ? P::bg() : P::text2());
+        g.drawText(items[static_cast<std::size_t>(i)].first, b, juce::Justification::centred);
+    }
+}
+
+void SimpleView::paintPackBar(juce::Graphics& g) {
+    roundedPanel(g, packName_, 12.0f, P::surface(), P::border2());
+    auto r = packName_.reduced(12, 0);
+    // folder icon
+    auto ic = r.removeFromLeft(16).withSizeKeepingCentre(16, 14).toFloat();
+    g.setColour(P::muted());
+    juce::Path folder;
+    folder.addRoundedRectangle(ic.getX(), ic.getY() + 2.0f, ic.getWidth(), ic.getHeight() - 2.0f, 2.0f);
+    g.strokePath(folder, juce::PathStrokeType(1.5f));
+    r.removeFromLeft(8);
+    auto chev = r.removeFromRight(14);
+    g.setColour(P::text()); g.setFont(font(15.0f, true));
+    g.drawText(packName(), r, juce::Justification::centredLeft, true);
+    juce::Path v; const auto cc = chev.getCentre().toFloat();
+    v.startNewSubPath(cc.x - 5.0f, cc.y - 2.5f); v.lineTo(cc.x, cc.y + 2.5f); v.lineTo(cc.x + 5.0f, cc.y - 2.5f);
+    g.setColour(P::muted()); g.strokePath(v, juce::PathStrokeType(1.6f));
+
+    roundedPanel(g, moreBtn_, 12.0f, P::surface(), P::border2());
+    auto mc = moreBtn_.toFloat().withSizeKeepingCentre(22.0f, 22.0f);
+    g.setColour(P::text2()); g.drawEllipse(mc, 1.6f);
+    for (int i = -1; i <= 1; ++i) g.fillEllipse(mc.getCentreX() + 4.5f * static_cast<float>(i) - 1.3f, mc.getCentreY() - 1.3f, 2.6f, 2.6f);
+}
+
+void SimpleView::paintCard(juce::Graphics& g) {
+    roundedPanel(g, card_, 18.0f, P::surface(), P::border());
+    auto c = card_.reduced(16, 14);
+    auto status = c.removeFromTop(16);
+    g.setFont(font(12.0f));
+    const bool listening = inLevel_ > 0.15f;
+    g.setColour(listening ? P::meter() : P::dim());
+    g.fillEllipse(static_cast<float>(status.getX()), static_cast<float>(status.getCentreY() - 4), 8.0f, 8.0f);
+    g.setColour(P::muted());
+    g.drawText(listening ? "Listening" : "Waiting for guitar", status.withTrimmedLeft(14), juce::Justification::centredLeft);
+    auto meter = status.removeFromRight(110).withSizeKeepingCentre(110, 6).toFloat();
+    g.drawText("In", status.removeFromRight(24), juce::Justification::centredRight);
+    g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(meter, 3.0f);
+    g.setColour(P::meter()); g.fillRoundedRectangle(meter.withWidth(meter.getWidth() * inLevel_), 3.0f);
+
+    // Big readout: note -> what it produced.
+    auto ro = readout_;
+    g.setFont(font(56.0f, true));
+    const juce::String note = noteName(lastNoteMidi_);
+    const float nw = juce::GlyphArrangement::getStringWidth(font(56.0f, true), note);
+    g.setColour(P::text());
+    g.drawText(note, ro.removeFromLeft(static_cast<int>(nw) + 4), juce::Justification::centredLeft);
+    ro.removeFromLeft(10);
+    auto arrow = ro.removeFromLeft(24).toFloat().withSizeKeepingCentre(20.0f, 20.0f);
+    g.setColour(P::dim());
+    g.drawArrow({arrow.getX(), arrow.getCentreY(), arrow.getRight(), arrow.getCentreY()}, 2.0f, 10.0f, 10.0f);
+    ro.removeFromLeft(10);
+    g.setColour(accent());
+    g.setFont(font(56.0f, true));
+    g.drawText(outputText(), ro, juce::Justification::centredLeft, true);
+
+    const Mode m = currentMode();
+    auto button = [&](juce::Rectangle<int> b, const juce::String& text, juce::Colour stroke) {
+        if (b.isEmpty()) return;
+        roundedPanel(g, b, 10.0f, P::surface(), stroke);
+        g.setFont(font(13.0f)); g.setColour(P::text2());
+        g.drawText(text, b, juce::Justification::centred);
+    };
+    if (m == Mode::Sing || m == Mode::Talk) {
+        g.setFont(font(11.0f)); g.setColour(P::muted());
+        auto lbl = wave_.withY(editSlicesBtn_.getY()).withHeight(editSlicesBtn_.getHeight());
+        if (m == Mode::Sing)
+            g.drawText(juce::String(static_cast<int>(groupVowels(processor_.sungBankForUi()).keys.size())) + " vowel slices",
+                       lbl, juce::Justification::centredLeft);
+        else
+            g.drawText(juce::String(processor_.currentSyllableCount()) + " slices", lbl, juce::Justification::centredLeft);
+        button(editSlicesBtn_, "Edit slices", P::border2());
+    }
+    if (m == Mode::Sing)  paintSingWave(g, wave_);
+    if (m == Mode::Talk)  paintTalkWave(g, wave_);
+    if (m == Mode::Synth) {
+        button(replayBtn_, juce::String::fromUTF8("\xe2\x96\xb6  Replay ") + noteName(lastNoteMidi_ >= 0 ? lastNoteMidi_ : 40),
+               P::synth());
+        auto t = replayToggle_;
+        auto box = t.removeFromRight(20).withSizeKeepingCentre(18, 18).toFloat();
+        g.setColour(replayOnChange_ ? P::synth() : P::border2());
+        if (replayOnChange_) g.fillRoundedRectangle(box, 4.0f); else g.drawRoundedRectangle(box, 4.0f, 1.5f);
+        if (replayOnChange_) {
+            juce::Path tick; tick.startNewSubPath(box.getX() + 4, box.getCentreY()); tick.lineTo(box.getX() + 8, box.getBottom() - 5);
+            tick.lineTo(box.getRight() - 4, box.getY() + 5);
+            g.setColour(P::bg()); g.strokePath(tick, juce::PathStrokeType(2.0f));
+        }
+        g.setFont(font(13.0f)); g.setColour(P::text2());
+        g.drawText("Replay on change", t.withTrimmedRight(6), juce::Justification::centredRight);
+        paintSynthScope(g, wave_);
+    }
+}
+
+
+void SimpleView::paintSingWave(juce::Graphics& g, juce::Rectangle<int> r) {
+    const auto groups = groupVowels(processor_.sungBankForUi());
+    const int n = static_cast<int>(groups.keys.size());
+    const auto load = processor_.sungDirectLoadState();
+    if (n == 0 || load == PluginProcessor::SungDirectLoadState::Loading) {
+        g.setFont(font(13.0f)); g.setColour(P::muted());
+        g.drawText(load == PluginProcessor::SungDirectLoadState::Loading
+                       ? juce::String::fromUTF8("Loading voice\xe2\x80\xa6 ") + juce::String(processor_.sungDirectLoadProgressPercent()) + "%"
+                       : juce::String("No voice loaded"),
+                   r, juce::Justification::centred);
+        return;
+    }
+    const std::uint32_t mask = processor_.sungVowelMask();
+    const int cur = currentVowelKey(processor_, groups);
+    const float segW = static_cast<float>(r.getWidth()) / static_cast<float>(n);
+    for (int i = 0; i < n; ++i) {
+        const auto& clip = groups.firstGrain[static_cast<std::size_t>(i)];
+        const bool on = (mask & (1u << i)) != 0;
+        g.setColour(!on ? juce::Colour(0xff2e323b) : (i == cur ? P::sing() : P::sing().darker(0.9f)));
+        const float x0 = static_cast<float>(r.getX()) + segW * static_cast<float>(i);
+        if (clip && !clip->samples.empty()) {
+            const int bars = std::max(4, static_cast<int>((segW - 6.0f) / 3.0f));
+            const std::size_t per = std::max<std::size_t>(1, clip->samples.size() / static_cast<std::size_t>(bars));
+            float peak = 1e-4f;
+            for (float v : clip->samples) peak = std::max(peak, std::abs(v));
+            for (int b = 0; b < bars; ++b) {
+                float m = 0.0f;
+                for (std::size_t k = 0; k < per && static_cast<std::size_t>(b) * per + k < clip->samples.size(); ++k)
+                    m = std::max(m, std::abs(clip->samples[static_cast<std::size_t>(b) * per + k]));
+                const float h = std::max(2.0f, m / peak * static_cast<float>(r.getHeight()) * 0.9f);
+                g.fillRoundedRectangle(x0 + 3.0f + static_cast<float>(b) * 3.0f, static_cast<float>(r.getCentreY()) - h * 0.5f, 2.0f, h, 1.0f);
+            }
+        }
+    }
+    // Vowel buttons directly under their slice.
+    auto row = vowelRow_;
+    for (int i = 0; i < n; ++i) {
+        auto b = juce::Rectangle<float>(static_cast<float>(row.getX()) + segW * static_cast<float>(i) + 3.0f,
+                                        static_cast<float>(row.getY()), segW - 6.0f, static_cast<float>(row.getHeight()));
+        const bool on = (mask & (1u << i)) != 0;
+        const bool now = i == cur && on;
+        if (now) { g.setColour(P::sing()); g.fillRoundedRectangle(b, 10.0f); }
+        else if (on) {
+            g.setColour(juce::Colour(0xff12302b)); g.fillRoundedRectangle(b, 10.0f);
+            g.setColour(P::sing()); g.drawRoundedRectangle(b.reduced(0.5f), 10.0f, 1.0f);
+        } else {
+            g.setColour(P::border2());
+            const float dl[] = {4.0f, 3.0f};
+            juce::Path p; p.addRoundedRectangle(b.reduced(0.5f), 10.0f);
+            juce::Path dashed; juce::PathStrokeType(1.0f).createDashedStroke(dashed, p, dl, 2);
+            g.fillPath(dashed);
+        }
+        const auto label = vowelLabel(groups.keys[static_cast<std::size_t>(i)], i);
+        g.setFont(font(15.0f, on));
+        g.setColour(now ? P::bg() : on ? P::text() : P::dim());
+        g.drawText(label, b.toNearestInt(), juce::Justification::centred);
+        if (!on) {
+            const float w = juce::GlyphArrangement::getStringWidth(font(15.0f), label);
+            g.drawLine(b.getCentreX() - w * 0.5f, b.getCentreY(), b.getCentreX() + w * 0.5f, b.getCentreY(), 1.0f);
+        }
+    }
+}
+
+void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
+    auto clip = processor_.lastPhonemeClip();
+    if (!clip || clip->samples.empty()) clip = processor_.lastV1Clip();
+    if (!clip || clip->samples.empty()) {
+        g.setFont(font(13.0f)); g.setColour(P::muted());
+        g.drawText("Type some words and press Say it", r, juce::Justification::centred);
+        return;
+    }
+    // Segments: v2 syllables, else v1 syllables, else words.
+    struct Seg { std::size_t a, b; juce::String label; };
+    std::vector<Seg> segs;
+    if (!clip->sylsV2.empty()) {
+        for (const auto& s : clip->sylsV2) segs.push_back({s.startSample, s.endSample, {}});
+        // Label from words: split each word across the syllables inside it.
+        for (const auto& w : clip->words) {
+            std::vector<std::size_t> idx;
+            for (std::size_t i = 0; i < segs.size(); ++i)
+                if (segs[i].a >= w.startSample && segs[i].a < w.endSample) idx.push_back(i);
+            const auto parts = splitWord(juce::String(w.word), static_cast<int>(idx.size()));
+            for (std::size_t k = 0; k < idx.size() && k < parts.size(); ++k) segs[idx[k]].label = parts[k];
+        }
+        if (clip->words.empty()) {
+            // No word map (e.g. a TTS phrase): spread the scene's words over the
+            // syllables using a vowel-group count per word.
+            const auto words = processor_.activeSceneWords();
+            std::size_t si = 0;
+            for (const auto& w : words) {
+                const juce::String word(w);
+                int groupsN = 0; bool prevV = false;
+                for (auto ch : word) { const bool v = juce::String("aeiouyAEIOUY").containsChar(ch); if (v && !prevV) ++groupsN; prevV = v; }
+                const auto parts = splitWord(word, std::max(1, groupsN));
+                for (const auto& part : parts) { if (si < segs.size()) segs[si++].label = part; }
+            }
+        }
+    } else if (!clip->syllables.empty()) {
+        for (const auto& s : clip->syllables) segs.push_back({s.startSample, s.endSample, juce::String(s.word)});
+    } else {
+        for (const auto& w : clip->words) segs.push_back({w.startSample, w.endSample, juce::String(w.word)});
+    }
+    const int cur = processor_.activeSceneIsPhoneme() ? processor_.currentSyllableIndex()
+                                                       : processor_.currentSpokenWordIndex();
+    const auto total = static_cast<float>(clip->samples.size());
+    // Long phrases: keep each slice at least 34 px wide and scroll so the
+    // current one stays in view.
+    const float minW = 34.0f;
+    const float natural = static_cast<float>(r.getWidth());
+    const float needed = segs.empty() ? natural : std::max(natural, minW * static_cast<float>(segs.size()));
+    float offset = 0.0f;
+    if (needed > natural && cur >= 0 && cur < static_cast<int>(segs.size())) {
+        const float curX = static_cast<float>(segs[static_cast<std::size_t>(cur)].a) / total * needed;
+        offset = juce::jlimit(0.0f, needed - natural, curX - natural * 0.3f);
+    }
+    g.saveState();
+    g.reduceClipRegion(r);
+    const float waveH = static_cast<float>(r.getHeight() - 20);
+    float peak = 1e-4f;
+    for (float s : clip->samples) peak = std::max(peak, std::abs(s));
+    const int bars = static_cast<int>(needed / 3.0f);
+    const std::size_t per = std::max<std::size_t>(1, clip->samples.size() / static_cast<std::size_t>(std::max(1, bars)));
+    for (int b = 0; b < bars; ++b) {
+        const std::size_t start = static_cast<std::size_t>(b) * per;
+        if (start >= clip->samples.size()) break;
+        float m = 0.0f;
+        for (std::size_t k = 0; k < per && start + k < clip->samples.size(); ++k) m = std::max(m, std::abs(clip->samples[start + k]));
+        int segIdx = -1;
+        for (std::size_t i = 0; i < segs.size(); ++i) if (start >= segs[i].a && start < segs[i].b) { segIdx = static_cast<int>(i); break; }
+        g.setColour(segIdx == cur ? P::talk() : segIdx >= 0 && segIdx < cur ? juce::Colour(0xff2e323b) : juce::Colour(0xff4a5060));
+        const float h = std::max(2.0f, m / peak * waveH * 0.95f);
+        g.fillRoundedRectangle(static_cast<float>(r.getX()) - offset + static_cast<float>(b) * 3.0f,
+                               static_cast<float>(r.getY()) + waveH * 0.5f - h * 0.5f, 2.0f, h, 1.0f);
+    }
+    g.setFont(font(13.0f));
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        const float x0 = static_cast<float>(r.getX()) - offset + static_cast<float>(segs[i].a) / total * needed;
+        const float x1 = static_cast<float>(r.getX()) - offset + static_cast<float>(segs[i].b) / total * needed;
+        if (i > 0) { g.setColour(juce::Colour(0xff4a5060)); g.drawVerticalLine(static_cast<int>(x0), static_cast<float>(r.getY()), static_cast<float>(r.getY()) + waveH); }
+        const bool now = static_cast<int>(i) == cur;
+        g.setColour(now ? P::text() : static_cast<int>(i) < cur ? P::dim() : P::text2());
+        g.setFont(font(13.0f, now));
+        g.drawText(segs[i].label, juce::Rectangle<float>(x0, static_cast<float>(r.getBottom() - 18), x1 - x0, 18.0f).toNearestInt(),
+                   juce::Justification::centred, true);
+    }
+    g.restoreState();
+}
+
+void SimpleView::paintSynthScope(juce::Graphics& g, juce::Rectangle<int> r) {
+    g.setColour(juce::Colour(0xff2e323b));
+    g.drawHorizontalLine(r.getCentreY(), static_cast<float>(r.getX()), static_cast<float>(r.getRight()));
+    if (scope_.empty()) return;
+    float peak = 1e-3f;
+    for (float v : scope_) peak = std::max(peak, std::abs(v));
+    juce::Path p;
+    const int n = static_cast<int>(scope_.size());
+    for (int i = 0; i < n; ++i) {
+        const float x = static_cast<float>(r.getX()) + static_cast<float>(r.getWidth()) * static_cast<float>(i) / static_cast<float>(n - 1);
+        const float y = static_cast<float>(r.getCentreY()) - scope_[static_cast<std::size_t>(i)] / peak * static_cast<float>(r.getHeight()) * 0.45f;
+        if (i == 0) p.startNewSubPath(x, y); else p.lineTo(x, y);
+    }
+    g.setColour(P::synth());
+    g.strokePath(p, juce::PathStrokeType(2.0f));
+}
+
+// ---------------------------------------------------------------------------
+juce::String SimpleView::packName() const {
+    const auto& s = processor_.sceneEngine().getActiveScene();
+    switch (currentMode()) {
+        case Mode::Sing: {
+            const int idx = processor_.activeVoiceIndex();
+            if (idx >= 0 && idx < static_cast<int>(s.voicePacks.size()))
+                return juce::String(s.voicePacks[static_cast<std::size_t>(idx)].label);
+            return "Voice";
+        }
+        case Mode::Talk: {
+            auto t = sayText_.getText().trim().replaceCharacters("\n", " ");
+            return t.isEmpty() ? juce::String("New phrase") : t.upToFirstOccurrenceOf(",", false, false).substring(0, 32);
+        }
+        case Mode::Synth: {
+            const auto cur = processor_.synthSettingsFromParams();
+            for (const auto& p : audio::GuitarSynth::presets()) {
+                const auto& q = p.settings;
+                if (q.sound == cur.sound && std::abs(q.tone - cur.tone) < 0.006f && std::abs(q.drive - cur.drive) < 0.006f
+                    && std::abs(q.glide - cur.glide) < 0.006f && std::abs(q.space - cur.space) < 0.006f
+                    && std::abs(q.wah - cur.wah) < 0.006f && std::abs(q.talk - cur.talk) < 0.006f
+                    && std::abs(q.sub - cur.sub) < 0.006f)
+                    return p.name;
+            }
+            return "Custom (unsaved)";
+        }
+        default: return juce::String(s.name);
+    }
+}
+
+juce::String SimpleView::outputText() const {
+    switch (currentMode()) {
+        case Mode::Sing: {
+            const auto groups = groupVowels(processor_.sungBankForUi());
+            const int k = currentVowelKey(processor_, groups);
+            if (k < 0) return juce::String::fromUTF8("\xe2\x80\x93");
+            return vowelLabel(groups.keys[static_cast<std::size_t>(k)], k);
+        }
+        case Mode::Talk: {
+            const auto words = processor_.activeSceneWords();
+            const int wi = processor_.currentSpokenWordIndex();
+            if (wi >= 0 && wi < static_cast<int>(words.size())) return juce::String(words[static_cast<std::size_t>(wi)]);
+            return juce::String::fromUTF8("\xe2\x80\x93");
+        }
+        case Mode::Synth: {
+            static const char* sounds[4] = {"Saw", "Square", "Soft", "Vocal"};
+            return sounds[static_cast<int>(processor_.synthSettingsFromParams().sound) & 3];
+        }
+        default: return juce::String::fromUTF8("\xe2\x80\x93");
+    }
+}
+
+// ---------------------------------------------------------------------------
+void SimpleView::mouseDown(const juce::MouseEvent& e) {
+    const auto pt = e.getPosition();
+    if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
+    if (modeSwitch_.contains(pt)) {
+        const int i = (pt.x - modeSwitch_.getX()) * 3 / std::max(1, modeSwitch_.getWidth());
+        setMode(i == 0 ? Mode::Sing : i == 1 ? Mode::Talk : Mode::Synth);
+        return;
+    }
+    if (packName_.contains(pt)) { showPackMenu(); return; }
+    if (moreBtn_.contains(pt)) { showMoreMenu(); return; }
+
+    const Mode m = currentMode();
+    if (m == Mode::Sing && vowelRow_.contains(pt)) {
+        const int n = static_cast<int>(groupVowels(processor_.sungBankForUi()).keys.size());
+        if (n > 0) {
+            const int i = (pt.x - vowelRow_.getX()) * n / std::max(1, vowelRow_.getWidth());
+            processor_.setSungVowelMask(processor_.sungVowelMask() ^ (1u << i));
+            repaint(card_);
+        }
+        return;
+    }
+    if (!replayBtn_.isEmpty() && replayBtn_.contains(pt)) { processor_.requestReplay(); return; }
+    if (!replayToggle_.isEmpty() && replayToggle_.contains(pt)) { replayOnChange_ = !replayOnChange_; repaint(card_); return; }
+    if (!editSlicesBtn_.isEmpty() && editSlicesBtn_.contains(pt)) {
+        // The cut-based slice editor (design doc D21.19) is next; until then the
+        // full plugin screen's waveform view has slice editing.
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Edit slices",
+            "The new slice editor is coming next. For now, slices can be edited on the full plugin screen (Settings).");
+        return;
+    }
+    if (m == Mode::Talk && talkTabs_.contains(pt)) {
+        askTab_ = pt.x >= talkTabs_.getCentreX();
+        updateModeVisibility();
+        return;
+    }
+    if (m == Mode::Synth && synthSounds_.contains(pt)) {
+        const int i = (pt.x - synthSounds_.getX()) * 4 / std::max(1, synthSounds_.getWidth());
+        auto s = processor_.synthSettingsFromParams();
+        s.sound = static_cast<audio::GuitarSynth::Sound>(juce::jlimit(0, 3, i));
+        processor_.setSynthSettings(s);
+        if (replayOnChange_) processor_.requestReplay();
+        repaint();
+        return;
+    }
+}
+
+void SimpleView::showPackMenu() {
+    juce::PopupMenu menu;
+    const Mode m = currentMode();
+    if (m == Mode::Sing) {
+        const auto& s = processor_.sceneEngine().getActiveScene();
+        menu.addSectionHeader("Built-in voices");
+        for (std::size_t i = 0; i < s.voicePacks.size(); ++i)
+            menu.addItem(juce::String(s.voicePacks[i].label), true,
+                         static_cast<int>(i) == processor_.activeVoiceIndex(),
+                         [this, i] { processor_.setActiveVoiceIndex(static_cast<int>(i)); repaint(); });
+    } else if (m == Mode::Synth) {
+        menu.addSectionHeader("Built-in presets");
+        for (const auto& p : audio::GuitarSynth::presets()) {
+            const auto settings = p.settings;
+            menu.addItem(p.name, [this, settings] {
+                processor_.setSynthSettings(settings);
+                if (replayOnChange_) processor_.requestReplay();
+                repaint();
+            });
+        }
+    } else if (m == Mode::Talk) {
+        menu.addItem("Type new words", [this] { askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
+        menu.addItem("Ask the AI", [this] { askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
+    }
+    menu.addSeparator();
+    menu.addItem("Your own sounds and Open from Files (coming next)", false, false, [] {});
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(packName_)));
+}
+
+void SimpleView::showMoreMenu() {
+    juce::PopupMenu menu;
+    menu.addSectionHeader(packName());
+    menu.addItem("Save", false, false, [] {});
+    menu.addItem(juce::String::fromUTF8("Save a copy\xe2\x80\xa6"), false, false, [] {});
+    menu.addItem(juce::String::fromUTF8("Rename\xe2\x80\xa6"), false, false, [] {});
+    if (currentMode() == Mode::Synth)
+        menu.addItem("Undo changes", [this] {
+            for (const auto& p : audio::GuitarSynth::presets())
+                if (packName() == p.name || true) {   // back to the scene's starting preset
+                    const auto& preset = processor_.sceneEngine().getActiveScene().synth.preset;
+                    for (const auto& q : audio::GuitarSynth::presets())
+                        if (preset == q.name) { processor_.setSynthSettings(q.settings); break; }
+                    break;
+                }
+            repaint();
+        });
+    menu.addItem(juce::String::fromUTF8("Share\xe2\x80\xa6"), false, false, [] {});
+    menu.addSeparator();
+    menu.addItem(juce::String::fromUTF8("Delete\xe2\x80\xa6"), false, false, [] {});
+    menu.addSeparator();
+    menu.addItem("(Saving your own sounds is coming next)", false, false, [] {});
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(moreBtn_)));
+}
+
+void SimpleView::sayTypedText() {
+    const auto text = sayText_.getText().trim().replaceCharacters("\n", " ").toStdString();
+    if (text.empty() || !pendingSay_.empty()) return;
+    pendingSay_ = text;
+    pendingSayExpiry_ = juce::Time::currentTimeMillis() + 15000;
+    sayButton_.setEnabled(false);
+    sayButton_.setButtonText(juce::String::fromUTF8("Making it\xe2\x80\xa6"));
+    processor_.enqueueSayText(text);
+}
+
+void SimpleView::askAi() {
+    const auto q = askText_.getText().trim();
+    if (q.isEmpty()) return;
+    lastQuestion_ = q;
+    processor_.conversationEngine().askText(q.toStdString());
+    askText_.clear();
+}
+
+} // namespace guitar_dsp::app

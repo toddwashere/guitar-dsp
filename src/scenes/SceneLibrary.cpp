@@ -149,6 +149,15 @@ std::optional<Scene> SceneLibrary::loadOne(const std::string& path) {
         s.showSungDirectPanel =
             static_cast<bool>(obj->getProperty("showSungDirectPanel"));
 
+    if (obj->hasProperty("synth")) {
+        if (auto* d = obj->getProperty("synth").getDynamicObject()) {
+            if (d->hasProperty("enabled"))
+                s.synth.enabled = static_cast<bool>(d->getProperty("enabled"));
+            if (d->hasProperty("preset"))
+                s.synth.preset = d->getProperty("preset").toString().toStdString();
+        }
+    }
+
     if (obj->hasProperty("directShift")) {
         if (auto* d = obj->getProperty("directShift").getDynamicObject()) {
             auto& ds = s.directShift;

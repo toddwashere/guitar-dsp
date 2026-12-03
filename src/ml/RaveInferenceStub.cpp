@@ -13,7 +13,7 @@ RaveInference::~RaveInference() = default;
 
 void RaveInference::loadModel(const std::string&) {
     std::lock_guard<std::mutex> lock(errMx_);
-    lastError_ = "The RAVE voice isn't available on iPhone yet.";
+    lastError_ = "The RAVE voice isn't built in this version (needs GUITAR_DSP_RAVE=ON on a Mac).";
     status_.store(RaveStatus::Unavailable, std::memory_order_release);
 }
 

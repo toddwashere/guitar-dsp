@@ -1,0 +1,105 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+#include <array>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "PluginProcessor.h"
+
+namespace guitar_dsp::app {
+
+// The streamlined one-screen UI (design doc §21): Sing · Talk · Synth.
+// The original 15-scene screen stays available through Settings →
+// "Full plugin screen" (onOpenClassic).
+class SimpleView : public juce::Component, private juce::Timer {
+public:
+    SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic);
+    ~SimpleView() override;
+
+    void paint(juce::Graphics&) override;
+    void resized() override;
+    void mouseDown(const juce::MouseEvent&) override;
+
+    enum class Mode { Sing, Talk, Synth, Other };
+
+    // Colours shared by the pieces.
+    struct Palette {
+        static juce::Colour bg()      { return juce::Colour(0xff0e0f12); }
+        static juce::Colour surface() { return juce::Colour(0xff17191f); }
+        static juce::Colour border()  { return juce::Colour(0xff262a33); }
+        static juce::Colour border2() { return juce::Colour(0xff3a3f4a); }
+        static juce::Colour text()    { return juce::Colour(0xfff2f3f5); }
+        static juce::Colour text2()   { return juce::Colour(0xffc9cdd4); }
+        static juce::Colour muted()   { return juce::Colour(0xff9aa0aa); }
+        static juce::Colour dim()     { return juce::Colour(0xff6f7682); }
+        static juce::Colour meter()   { return juce::Colour(0xff7fe0a0); }
+        static juce::Colour sing()    { return juce::Colour(0xff2fd3b5); }
+        static juce::Colour talk()    { return juce::Colour(0xff3eafff); }
+        static juce::Colour synth()   { return juce::Colour(0xffff9a3c); }
+        static juce::Colour danger()  { return juce::Colour(0xffff7a70); }
+    };
+
+    class LabeledSlider;
+    class VolumePill;
+    class SettingsOverlay;
+
+private:
+    void timerCallback() override;
+    static int refreshHzForUi();
+
+    Mode currentMode() const;
+    juce::Colour accent() const;
+    void setMode(Mode m);
+    void updateModeVisibility();
+    void showPackMenu();
+    void showMoreMenu();
+    void sayTypedText();
+    void askAi();
+    juce::String packName() const;
+    juce::String outputText() const;     // what the last note produced: "Ah", "lo", "Saw"
+
+    void paintHeader(juce::Graphics&);
+    void paintModeSwitch(juce::Graphics&);
+    void paintPackBar(juce::Graphics&);
+    void paintCard(juce::Graphics&);
+    void paintSingWave(juce::Graphics&, juce::Rectangle<int>);
+    void paintTalkWave(juce::Graphics&, juce::Rectangle<int>);
+    void paintSynthScope(juce::Graphics&, juce::Rectangle<int>);
+
+    PluginProcessor& processor_;
+    std::function<void()> onOpenClassic_;
+
+    // Layout rectangles (set in resized()).
+    juce::Rectangle<int> content_, header_, modeSwitch_, packBar_, packName_, moreBtn_,
+        settingsBtn_, card_, readout_, wave_, vowelRow_, editSlicesBtn_, replayBtn_,
+        panel_, bottom_, talkTabs_, synthSounds_, replayToggle_;
+
+    std::unique_ptr<VolumePill> volume_;
+    std::unique_ptr<LabeledSlider> sensitivity_, mix_;
+    std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
+    std::unique_ptr<SettingsOverlay> settings_;
+
+    bool replayOnChange_ = true;
+
+    // Talk.
+    bool askTab_ = false;
+    juce::TextEditor sayText_, askText_;
+    juce::TextButton sayButton_ {"Say it"}, startOverButton_ {"Start over"}, sendButton_ {"Send"};
+    std::string pendingSay_;
+    juce::int64 pendingSayExpiry_ = 0;
+    juce::String lastQuestion_, lastReply_;
+
+    // Live values (refreshed by the timer).
+    float inLevel_ = 0.0f, outLevel_ = 0.0f;
+    int lastNoteMidi_ = -1;
+    int lastSceneId_ = -2;
+    std::vector<float> scope_;
+
+    std::unique_ptr<juce::LookAndFeel_V4> lnf_;
+};
+
+} // namespace guitar_dsp::app

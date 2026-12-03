@@ -463,6 +463,27 @@ public:
     void setActiveVoiceIndex(int idx);
     int  activeVoiceIndex() const noexcept;
 
+    // ---- Simple screen ------------------------------------------------------
+    float outputVolumeDb() const noexcept { return volumeParam_ ? volumeParam_->get() : 0.0f; }
+    void  setOutputVolumeDb(float dB) { if (volumeParam_) volumeParam_->setValueNotifyingHost(volumeParam_->convertTo0to1(dB)); }
+    float mixWet() const noexcept { return mixParam_ ? mixParam_->get() : 0.6f; }
+    void  setMixWet(float w) { if (mixParam_) mixParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, w)); }
+    void  setSensitivityDb(float dB) { if (sensitivityParam_) sensitivityParam_->setValueNotifyingHost(sensitivityParam_->convertTo0to1(dB)); }
+    float sensitivityDbParam() const noexcept { return sensitivityParam_ ? sensitivityParam_->get() : -32.0f; }
+    void  setSceneFromUi(int id) { if (sceneParam_) sceneParam_->setValueNotifyingHost(sceneParam_->convertTo0to1((float) id)); }
+    audio::GuitarSynth::Settings synthSettingsFromParams() const;
+
+    // Replay the last note played (or a plucked E2 before any note) through the
+    // current settings. Only sounds once the guitar has been quiet ~0.5 s and
+    // never while muted; a new request restarts it.
+    void requestReplay() noexcept { replayRequest_.store(true, std::memory_order_release); }
+    bool hasCapturedNote() const noexcept { return lastCapture_.load(std::memory_order_acquire) >= 0; }
+    // Message thread: the sung-vowel grains of the active voice (one per vowel),
+    // and which one is sounding (-1 = none yet).
+    const std::vector<audio::TTSClipPtr>& sungBankForUi() const noexcept { return sungBankForUi_; }
+    int currentSungGrainIndex() const noexcept { return graph_.sungDirectPath().currentGrainIndex(); }
+    void  setSynthSettings(const audio::GuitarSynth::Settings& s);   // writes the host parameters
+
 private:
     // Persisted plugin state (scene id, vocoder params, per-scene voice index, etc.).
     app::PluginStateData stateData_;
@@ -568,7 +589,9 @@ private:
     // to the scene engine; a change made in the plugin UI or by MIDI is written
     // back to the parameter.
 public:
-    static constexpr int kMaxSceneId = 14;
+    static constexpr int kMaxSceneId = 15;
+    // Scenes behind the simple screen's three modes.
+    static constexpr int kSceneSing = 12, kSceneTalk = 10, kSceneSynth = 15;
     static constexpr int kMaxVoiceIndex = 3;
     static constexpr int kNumVowels = 5;   // ah eh ee oh oo (sung scenes 11/12)
 private:
@@ -576,6 +599,26 @@ private:
     juce::AudioParameterInt*   voiceParam_       = nullptr;
     juce::AudioParameterBool*  vowelParams_[kNumVowels] {};
     juce::AudioParameterFloat* sensitivityParam_ = nullptr;
+    juce::AudioParameterFloat* volumeParam_      = nullptr;   // dB, output volume (not saved in packs)
+    juce::AudioParameterFloat* mixParam_         = nullptr;   // 0..1 wet, per pack; reset to the scene's on scene change
+    juce::AudioParameterChoice* synthSoundParam_ = nullptr;
+    std::array<juce::AudioParameterFloat*, 7> synthParams_ {};  // tone, drive, glide, space, wah, talk, sub
+    float lastVolumeGain_ = 1.0f;
+    std::vector<audio::TTSClipPtr> sungBankForUi_;
+
+    // ---- Replay last note (audio thread state) ---------------------------
+    void captureAndReplay_(float* mono, int numSamples) noexcept;
+    std::array<std::vector<float>, 2> capBuf_;     // double buffer: one being written, one = last note
+    std::array<int, 2> capLen_ {0, 0};
+    int   capWriting_ = -1;                        // buffer index being written, -1 = idle
+    int   capPos_ = 0;
+    std::atomic<int> lastCapture_ {-1};
+    std::vector<float> fallbackE2_;                // plucked E2 (Karplus-Strong), made in prepareToPlay
+    float capEnvFast_ = 0.0f, capEnvSlow_ = 0.0f, capEnvAtk_ = 0.0f, capEnvRelFast_ = 0.0f, capEnvRelSlow_ = 0.0f;
+    int   quietSamples_ = 0, capRefractory_ = 0;
+    std::atomic<bool> replayRequest_ {false};
+    const float* replaySrc_ = nullptr;
+    int   replayLen_ = 0, replayPos_ = -1;
     int           appliedScene_       = -1;
     int           appliedVoice_       = -1;
     std::uint32_t appliedVowelMask_   = 0x1F;

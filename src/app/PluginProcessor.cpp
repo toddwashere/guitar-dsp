@@ -118,9 +118,97 @@ void PluginProcessor::createHostParameters_() {
         juce::ParameterID{"sensitivity", 1}, "Note sensitivity",
         juce::NormalisableRange<float>(-60.0f, 0.0f, 0.5f), -32.0f,
         juce::AudioParameterFloatAttributes().withLabel("dB")));
+    addParameter(volumeParam_ = new juce::AudioParameterFloat(
+        juce::ParameterID{"volume", 1}, "Volume",
+        juce::NormalisableRange<float>(-60.0f, 6.0f, 0.5f), 0.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+    addParameter(mixParam_ = new juce::AudioParameterFloat(
+        juce::ParameterID{"mix", 1}, "Voice / synth mix",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.6f));
+    addParameter(synthSoundParam_ = new juce::AudioParameterChoice(
+        juce::ParameterID{"synthSound", 1}, "Synth sound",
+        juce::StringArray{"Saw", "Square", "Soft", "Vocal"}, 0));
+    static const char* const ids[7]   = {"synthTone", "synthDrive", "synthGlide", "synthSpace", "synthWah", "synthTalk", "synthSub"};
+    static const char* const names[7] = {"Synth tone", "Synth drive", "Synth glide", "Synth space", "Synth wah", "Synth talk", "Synth sub-octave"};
+    const audio::GuitarSynth::Settings d;
+    const float defs[7] = {d.tone, d.drive, d.glide, d.space, d.wah, d.talk, d.sub};
+    for (int i = 0; i < 7; ++i)
+        addParameter(synthParams_[static_cast<std::size_t>(i)] = new juce::AudioParameterFloat(
+            juce::ParameterID{ids[i], 1}, names[i],
+            juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), defs[i]));
+}
+
+void PluginProcessor::captureAndReplay_(float* mono, int numSamples) noexcept {
+    if (capBuf_[0].empty()) return;
+    const int capN = static_cast<int>(capBuf_[0].size());
+    // 1) Capture: an attack (fast envelope jumps well above the slow one, above
+    //    -45 dBFS) starts recording into the spare buffer for 1.5 s.
+    for (int i = 0; i < numSamples; ++i) {
+        const float a = std::abs(mono[i]);
+        capEnvFast_ = a > capEnvFast_ ? capEnvAtk_ * capEnvFast_ + (1.0f - capEnvAtk_) * a
+                                      : capEnvRelFast_ * capEnvFast_ + (1.0f - capEnvRelFast_) * a;
+        capEnvSlow_ = capEnvRelSlow_ * capEnvSlow_ + (1.0f - capEnvRelSlow_) * a;
+        quietSamples_ = capEnvFast_ < 0.0056f ? quietSamples_ + 1 : 0;   // -45 dBFS
+        if (capRefractory_ > 0) --capRefractory_;
+        if (capWriting_ < 0 && capRefractory_ == 0 && capEnvFast_ > 0.0056f && capEnvFast_ > 3.0f * capEnvSlow_ + 0.002f) {
+            const int last = lastCapture_.load(std::memory_order_relaxed);
+            capWriting_ = (last == 0) ? 1 : 0;
+            // Don't overwrite the buffer that is being replayed right now.
+            if (replayPos_ >= 0 && replaySrc_ == capBuf_[static_cast<std::size_t>(capWriting_)].data()) capWriting_ = -1;
+            capPos_ = 0;
+            capRefractory_ = static_cast<int>(getSampleRate() * 0.12);
+        }
+        if (capWriting_ >= 0) {
+            auto& b = capBuf_[static_cast<std::size_t>(capWriting_)];
+            b[static_cast<std::size_t>(capPos_++)] = mono[i];
+            if (capPos_ >= capN) {
+                capLen_[static_cast<std::size_t>(capWriting_)] = capN;
+                lastCapture_.store(capWriting_, std::memory_order_release);
+                capWriting_ = -1;
+            }
+        }
+    }
+    // 2) Replay request: start once the guitar is quiet, never while muted.
+    if (replayRequest_.load(std::memory_order_acquire)
+        && quietSamples_ > static_cast<int>(getSampleRate() * 0.5) && !isOutputMuted()) {
+        replayRequest_.store(false, std::memory_order_release);
+        const int last = lastCapture_.load(std::memory_order_acquire);
+        replaySrc_ = last >= 0 ? capBuf_[static_cast<std::size_t>(last)].data() : fallbackE2_.data();
+        replayLen_ = last >= 0 ? capLen_[static_cast<std::size_t>(last)] : static_cast<int>(fallbackE2_.size());
+        replayPos_ = 0;
+    }
+    // 3) Mix the replayed note into the input, as if it were just played.
+    if (replayPos_ >= 0 && replaySrc_ != nullptr) {
+        for (int i = 0; i < numSamples && replayPos_ < replayLen_; ++i, ++replayPos_) {
+            const float fadeOut = std::min(1.0f, static_cast<float>(replayLen_ - replayPos_) / 2000.0f);
+            mono[i] += replaySrc_[replayPos_] * fadeOut;
+        }
+        if (replayPos_ >= replayLen_) { replayPos_ = -1; replaySrc_ = nullptr; }
+    }
+}
+
+audio::GuitarSynth::Settings PluginProcessor::synthSettingsFromParams() const {
+    audio::GuitarSynth::Settings s;
+    if (synthSoundParam_ == nullptr) return s;
+    s.sound = static_cast<audio::GuitarSynth::Sound>(synthSoundParam_->getIndex());
+    s.tone  = synthParams_[0]->get(); s.drive = synthParams_[1]->get();
+    s.glide = synthParams_[2]->get(); s.space = synthParams_[3]->get();
+    s.wah   = synthParams_[4]->get(); s.talk  = synthParams_[5]->get();
+    s.sub   = synthParams_[6]->get();
+    return s;
+}
+
+void PluginProcessor::setSynthSettings(const audio::GuitarSynth::Settings& s) {
+    if (synthSoundParam_ == nullptr) return;
+    synthSoundParam_->setValueNotifyingHost(synthSoundParam_->convertTo0to1((float) static_cast<int>(s.sound)));
+    const float v[7] = {s.tone, s.drive, s.glide, s.space, s.wah, s.talk, s.sub};
+    for (std::size_t i = 0; i < 7; ++i) synthParams_[i]->setValueNotifyingHost(v[i]);
+    graph_.guitarSynth().setSettings(s);
 }
 
 void PluginProcessor::syncHostParameters_() {
+    graph_.guitarSynth().setSettings(synthSettingsFromParams());
+
     // Scene. A parameter change since the last sync = the host asked; otherwise
     // mirror whatever the plugin is doing (UI click, MIDI, restored state).
     const int engineScene = sceneEngine_.getActiveSceneId();
@@ -334,6 +422,30 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     micCapture_.prepare(sampleRate, 1);
     monoScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
 
+    // Replay-last-note buffers (1.5 s each) and the plucked-E2 stand-in.
+    {
+        const auto capN = static_cast<std::size_t>(sampleRate * 1.5);
+        for (auto& b : capBuf_) b.assign(capN, 0.0f);
+        capLen_ = {0, 0}; capWriting_ = -1; capPos_ = 0; lastCapture_.store(-1);
+        replayPos_ = -1; replaySrc_ = nullptr;
+        fallbackE2_.assign(capN, 0.0f);
+        const int period = std::max(2, static_cast<int>(std::round(sampleRate / 82.41)));
+        std::vector<float> line(static_cast<std::size_t>(period));
+        juce::Random rnd(82);
+        for (auto& v : line) v = rnd.nextFloat() * 2.0f - 1.0f;
+        float prev = 0.0f;
+        for (std::size_t i = 0; i < capN; ++i) {
+            const auto k = i % line.size();
+            const float x = line[k];
+            line[k] = 0.996f * 0.5f * (x + prev);   // Karplus-Strong: averaged, slowly decaying
+            prev = x;
+            fallbackE2_[i] = 0.35f * x;
+        }
+        auto coeff = [sampleRate](float ms) { return std::exp(-1.0f / static_cast<float>(sampleRate * ms * 0.001)); };
+        capEnvAtk_ = coeff(1.0f); capEnvRelFast_ = coeff(30.0f); capEnvRelSlow_ = coeff(400.0f);
+        capEnvFast_ = capEnvSlow_ = 0.0f; quietSamples_ = 0; capRefractory_ = 0;
+    }
+
     if (sceneEngine_.getSceneCount() == 0) {
         const auto dir = AssetLocator::scenesDirectory();
         auto scenes = scenes::SceneLibrary::loadDirectory(dir);
@@ -516,6 +628,7 @@ bool PluginProcessor::tryAutoLoadGspeak_(const scenes::Scene& scene) {
     // player are cleared so they don't bleed into this scene's output.
     if (scene.directShift.enabled) {
         auto bank = splitMasterClipIntoBank_(loaded->clip);
+        sungBankForUi_ = bank;   // message thread copy for the simple screen's waveform
         // Hash the master clip's audio so SungDirectPath can locate (or
         // create) the matching on-disk .bake cache. Re-built bundles get a
         // different hash → different cache file → forced re-render.
@@ -949,7 +1062,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
 
     const auto sceneParams = sceneEngine_.currentMixerParams();
     graph_.mixer().setMasterGainDb(sceneParams.masterGainDb);
-    graph_.mixer().setDryWet(sceneParams.dryWet);
+    graph_.mixer().setDryWet(mixParam_ != nullptr ? mixParam_->get() : sceneParams.dryWet);
 
     // Check if the active scene id changed. If so, hop to the message
     // thread to (a) re-check (scene may have moved again), (b) read the
@@ -965,6 +1078,10 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         juce::MessageManager::callAsync([this, activeSceneId] {
             if (sceneEngine_.getActiveSceneId() != activeSceneId) return;
 
+            // Each scene (pack) carries its own voice/synth mix.
+            if (mixParam_ != nullptr)
+                setMixWet(sceneEngine_.getActiveScene().mixer.dryWet);
+
             // Gspeak auto-load: if the scene declares a .gspeak bundle with
             // gspeakAutoLoad=true and we can read it, install the clip and
             // skip the normal TTS source dispatch.
@@ -975,15 +1092,17 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
             graph_.carousel().setConfig(carouselCfg);
             const auto& scene = sceneEngine_.getActiveScene();
 
-            // Wet-source precedence: SungDirect > Rave > Carousel > Vocoder.
+            // Wet-source precedence: Synth > SungDirect > Rave > Carousel > Vocoder.
             using WS = audio::AudioGraph::WetSource;
             WS desired = WS::Vocoder;
-            if (scene.directShift.enabled)     desired = WS::SungDirect;
+            if (scene.synth.enabled)           desired = WS::Synth;
+            else if (scene.directShift.enabled) desired = WS::SungDirect;
             else if (scene.raveConfig.enabled) desired = WS::Rave;
             else if (carouselCfg.enabled)      desired = WS::Carousel;
 
             log::info(juce::String("wetSource -> ")
-                      + (desired == WS::SungDirect ? "SungDirect"
+                      + (desired == WS::Synth      ? "Synth"
+                       : desired == WS::SungDirect ? "SungDirect"
                        : desired == WS::Rave       ? "Rave"
                        : desired == WS::Carousel   ? "Carousel"
                                                    : "Vocoder")
@@ -997,7 +1116,12 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                 graph_.setRaveDryWet(scene.raveConfig.dryWet);
             }
 
-            if (carouselCfg.enabled) {
+            if (scene.synth.enabled) {
+                for (const auto& p : audio::GuitarSynth::presets())
+                    if (scene.synth.preset == p.name) { setSynthSettings(p.settings); break; }
+            }
+
+            if (carouselCfg.enabled || scene.synth.enabled) {
                 // Instrument scene: no TTS clip plays under it. Clear both TTS
                 // players + revert the modulator so a prior note-triggered scene
                 // can't keep speaking.
@@ -1401,6 +1525,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
             const float a = std::abs(m);
             if (a > inPeak) inPeak = a;
         }
+        captureAndReplay_(monoScratch_.data(), numSamples);
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
     } else {
@@ -1409,9 +1534,24 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         for (int i = 0; i < numSamples; ++i) {
             const float a = std::abs(in[i]);
             if (a > inPeak) inPeak = a;
+            monoScratch_[static_cast<std::size_t>(i)] = in[i];
         }
-        graph_.process(in, monoScratch_.data(),
+        captureAndReplay_(monoScratch_.data(), numSamples);
+        graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
+    }
+
+    // Output volume (simple screen / host "volume" parameter): ramp per block.
+    {
+        const float target = volumeParam_ != nullptr
+            ? juce::Decibels::decibelsToGain(volumeParam_->get(), -60.0f) : 1.0f;
+        const float start = lastVolumeGain_;
+        if (target != 1.0f || start != 1.0f) {
+            const float step = (target - start) / static_cast<float>(std::max(1, numSamples));
+            for (int i = 0; i < numSamples; ++i)
+                monoScratch_[static_cast<std::size_t>(i)] *= start + step * static_cast<float>(i + 1);
+        }
+        lastVolumeGain_ = target;
     }
 
     // Output peak from the post-DSP mono scratch.

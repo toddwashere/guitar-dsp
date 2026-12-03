@@ -26,7 +26,7 @@ endif()
 
 # ---- ONNX Runtime (RAVE inference, scene 5) -----------------------------
 # Not on iPhone: src/ml uses RaveInferenceStub.cpp there (Core AI later).
-if(GUITAR_DSP_IOS)
+if(NOT GUITAR_DSP_USE_ONNX)   # iPhone, or GUITAR_DSP_RAVE=OFF
     return()
 endif()
 set(ONNX_VERSION "1.18.0")

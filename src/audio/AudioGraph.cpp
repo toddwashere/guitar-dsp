@@ -38,6 +38,7 @@ void AudioGraph::prepare(double sampleRate, int blockSize) {
     vocoder_.setCarrierNoise(0.30f);
     carousel_.prepare(sampleRate, blockSize);
     sungDirectPath_.prepare(sampleRate, blockSize);
+    guitarSynth_.prepare(sampleRate, blockSize);
     rave_.prepare(sampleRate, blockSize);
     limiter_.prepare(sampleRate);
 
@@ -81,6 +82,7 @@ void AudioGraph::reset() {
     wetLpfState_ = 0.0f;
     carousel_.reset();
     sungDirectPath_.reset();
+    guitarSynth_.reset();
     std::fill(postInputBuffer_.begin(), postInputBuffer_.end(), 0.0f);
     std::fill(wetBuffer_.begin(), wetBuffer_.end(), 0.0f);
     std::fill(carrierBuffer_.begin(), carrierBuffer_.end(), 0.0f);
@@ -116,6 +118,11 @@ void AudioGraph::process(const float* in, float* out, std::size_t numSamples) {
         sungDirectPath_.process(postInputBuffer_.data(),
                                 detectedHz_.load(std::memory_order_relaxed),
                                 wetBuffer_.data(), numSamples);
+    } else if (src == WetSource::Synth) {
+        // Guitar-as-synth: shaped guitar + pitch-tracked oscillator.
+        guitarSynth_.process(postInputBuffer_.data(),
+                             detectedHz_.load(std::memory_order_relaxed),
+                             wetBuffer_.data(), numSamples);
     } else if (src == WetSource::Rave) {
         // RAVE branch: route guitar through the neural vocoder. The RaveSynthesizer
         // writes to wetBuffer_; the dry/wet blend is applied via the Mixer's dryWet.

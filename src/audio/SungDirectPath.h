@@ -54,6 +54,10 @@ public:
         clipBank_.setOnsetSensitivityDb(dB);
     }
 
+    // ---- For the simple screen: which grain (vowel) is sounding --------------
+    int        currentGrainIndex() const noexcept { return clipBank_.currentClipIndex(); }
+    int        grainCount() const noexcept        { return clipBank_.bankSize(); }
+
     // ---- Background-render load state for UI -------------------------------
     enum class LoadState { Idle, Loading, Ready };
     LoadState loadState() const noexcept {

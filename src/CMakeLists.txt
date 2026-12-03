@@ -67,6 +67,7 @@ add_library(guitar_dsp_audio STATIC
     audio/Limiter.cpp
     audio/PrerenderCache.cpp
     audio/SungDirectPath.cpp
+    audio/GuitarSynth.cpp
     audio/RaveSynthesizer.cpp
 )
 

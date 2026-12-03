@@ -26,6 +26,10 @@ public:
     bool        midiEnabled() const;
     void        setMidiEnabled(bool);
 
+    // Simple one-screen UI (Sing / Talk / Synth) vs the original full screen.
+    bool        simpleUi() const;
+    void        setSimpleUi(bool);
+
     static juce::File defaultPath();    // ~/Library/.../settings.xml
 
 private:

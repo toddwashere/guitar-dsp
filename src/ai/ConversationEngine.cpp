@@ -61,11 +61,13 @@ void ConversationEngine::setPersona(PersonaId id, std::string custom) {
 void ConversationEngine::workerLoop() {
     while (running_.load()) {
         Job j;
+        std::string askText;
         {
             std::unique_lock lk(qMutex_);
             qCv_.wait(lk, [this]{ return !queue_.empty() || !running_.load(); });
             if (!running_.load()) break;
             j = queue_.front(); queue_.pop();
+            if (j == Job::AskText && !askTexts_.empty()) { askText = std::move(askTexts_.front()); askTexts_.pop(); }
         }
         switch (j) {
             case Job::StartTurn:
@@ -90,6 +92,9 @@ void ConversationEngine::workerLoop() {
                 cancel_.cancel();
                 buf_->clear();
                 state_.store(State::Idle);
+                break;
+            case Job::AskText:
+                if (state_.load() != State::Capturing && !askText.empty()) runAskText(askText);
                 break;
             case Job::TtsFinished:
                 if (state_.load() == State::Speaking) state_.store(State::Idle);
@@ -165,6 +170,46 @@ void ConversationEngine::runEndTurn() {
         lastTimings_.tts = std::chrono::duration_cast<std::chrono::milliseconds>(t3 - t2);
         lastError_.clear();
     }
+}
+
+void ConversationEngine::askText(std::string text) {
+    {
+        std::lock_guard lk(qMutex_);
+        askTexts_.push(std::move(text));
+        queue_.push(Job::AskText);
+    }
+    qCv_.notify_one();
+}
+
+void ConversationEngine::runAskText(const std::string& text) {
+    cancel_.reset();
+    buf_->append(Message::Role::User, text);
+    state_.store(State::Thinking);
+    LlmRequest req;
+    req.messages = personas_->buildMessages(*buf_, personaId_);
+    std::shared_ptr<ILlmClient> activeLlm;
+    { std::lock_guard lk(llmMutex_); activeLlm = llm_; }
+    if (!activeLlm) {
+        { std::lock_guard lk(errorMutex_); lastError_ = "no LLM client"; }
+        state_.store(State::Error); return;
+    }
+    auto reply = activeLlm->generate(req, &cancel_);
+    if (cancel_.isCancelled()) { state_.store(State::Idle); return; }
+    if (!reply.error.empty()) {
+        { std::lock_guard lk(errorMutex_); lastError_ = reply.error; }
+        if (cannedFallback_.load()) {
+            const auto canned = pickCannedReply(static_cast<int>(buf_->snapshot().size()));
+            buf_->append(Message::Role::Assistant, canned);
+            state_.store(State::Speaking);
+            say_(canned);
+            return;
+        }
+        state_.store(State::Error); return;
+    }
+    buf_->append(Message::Role::Assistant, reply.text);
+    state_.store(State::Speaking);
+    say_(reply.text);
+    { std::lock_guard lk(errorMutex_); lastError_.clear(); }
 }
 
 } // namespace guitar_dsp::ai

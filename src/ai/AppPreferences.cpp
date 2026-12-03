@@ -62,6 +62,15 @@ void AppPreferences::setMidiEnabled(bool b) {
     save();
 }
 
+bool AppPreferences::simpleUi() const {
+    return xml_.getBoolAttribute("simple_ui", true);
+}
+
+void AppPreferences::setSimpleUi(bool b) {
+    xml_.setAttribute("simple_ui", b);
+    save();
+}
+
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
              .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");

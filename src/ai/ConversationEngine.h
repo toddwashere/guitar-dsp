@@ -45,6 +45,8 @@ public:
     void cancelTurn();
     void clearConversation();
     void onTtsPlaybackFinished();
+    // Typed (or dictated) question: skips speech-to-text, same LLM + say flow.
+    void askText(std::string text);
 
     State        state()       const noexcept { return state_.load(); }
     std::string  lastError()   const;
@@ -61,7 +63,7 @@ public:
     }
 
 private:
-    enum class Job { StartTurn, EndTurn, Cancel, Clear, TtsFinished };
+    enum class Job { StartTurn, EndTurn, Cancel, Clear, TtsFinished, AskText };
     void enqueue(Job);
     void workerLoop();
     void runEndTurn();
@@ -92,6 +94,8 @@ private:
     std::mutex              qMutex_;
     std::condition_variable qCv_;
     std::queue<Job>         queue_;
+    std::queue<std::string> askTexts_;   // guarded by qMutex_, one per Job::AskText
+    void runAskText(const std::string& text);
     std::atomic<bool>       running_ {true};
 };
 
