@@ -571,3 +571,10 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
 4. Ask the AI in Talk (iPhone needs a cloud AI + TTS; Mac uses Ollama/Piper).
 5. Record your own voice → pack. Packs library + save.
 6. Pitch → MIDI out (C).
+
+**Additions (2026-12-02, later)**
+- D21.10 **Pack bar** on every mode screen, under the mode switch: `[folder · pack name • ▾]  [Save]`. The dot means unsaved changes. Tapping the name opens the **Sounds** sheet.
+- D21.11 **Sounds sheet** (open / new / import): filter Sing · Talk · Synth · All, search, three "new" buttons (Type words, Record voice, Import file), **Mine**, **Built-in**, and "Open from Files…". Each of your own packs has ⋯ → Rename, Duplicate, Share, Delete.
+- D21.12 **Saving rules:** built-ins are read-only; editing one and pressing Save asks for a name and saves a copy into Mine. Your own pack: Save overwrites, ⋯ → Duplicate is "Save as". Switching packs with unsaved changes asks Save / Discard. A pack from Talk typed text or an AI reply starts unsaved ("AI reply (new)") so a good one can be kept.
+- D21.13 **Files:** a pack is one `.gspeak` file (zip: audio + slices + text + manifest; add mode, mix, effect settings, vowel on/off, and an optional pre-baked pitch cache that can be rebuilt). Synth presets are a small settings file in the same library. iPhone: packs live in the app's Documents (visible in the Files app), open from Files/AirDrop. Mac: same folder in Application Support plus drag-and-drop onto the plugin. In a Logic project the plugin state stores the pack's ID and, for small user packs, an embedded copy so projects still open on another machine.
+- D21.14 **Vowel/slice controls:** vowel (or syllable) buttons sit directly under their slice of the waveform; buttons toggle, the waveform only shows playback. Marker dragging and tap-to-hear happen only in **Edit slices** mode (avoids accidental edits while playing; tiny slices are hard to tap). Long clips **scroll sideways** with the playhead kept in view; syllable labels stay readable (minimum width per slice); pinch to zoom in Edit slices.
