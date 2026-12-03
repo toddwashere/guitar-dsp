@@ -149,6 +149,7 @@ inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     m.unmapped = static_cast<audio::KeyedPlayer::Unmapped>(juce::jlimit(0, 3, p.unmapped));
     m.tone = p.tone;
     m.wah = p.wah;
+    m.glide = p.glide;
     for (const auto& k : p.sounds) {
         if (!k.samples || k.samples->empty()) continue;
         audio::KeyedPlayer::Sound s;

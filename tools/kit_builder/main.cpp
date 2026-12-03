@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
         p.unmapped = static_cast<int>(k["unmapped"]);
         p.tone = k.hasProperty("tone") ? static_cast<float>(static_cast<double>(k["tone"])) : 1.0f;
         p.wah  = k.hasProperty("wah")  ? static_cast<float>(static_cast<double>(k["wah"]))  : 0.0f;
+        p.glide = k.hasProperty("glide") && static_cast<bool>(k["glide"]);
         p.mix = 1.0f;
         p.sensitivityDb = -32.0f;
         // Not builtIn here: PackStore refuses to save those. The app marks

@@ -406,9 +406,16 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
         sl->setAccent(P::talk());
         addChildComponent(*sl);
     }
+    glideButton_.setClickingTogglesState(true);
+    glideButton_.setColour(juce::TextButton::buttonColourId, P::surface());
+    glideButton_.setColour(juce::TextButton::buttonOnColourId, P::talk());
+    glideButton_.setColour(juce::TextButton::textColourOffId, P::text2());
+    glideButton_.setColour(juce::TextButton::textColourOnId, P::bg());
+    glideButton_.onClick = [this] { kit_.glide = glideButton_.getToggleState(); installKit_(); };
+    addChildComponent(glideButton_);
     kitEditor_ = std::make_unique<KitEditorView>(processor_,
         [this](const Pack& k) {
-            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah;
+            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah; kit_.glide = k.glide;
             installKit_();
             repaint();
         },
@@ -466,6 +473,7 @@ void SimpleView::updateModeVisibility() {
     wordsButton_.setVisible(kit);
     kitTone_->setVisible(kit);
     kitWah_->setVisible(kit);
+    glideButton_.setVisible(kit);
     const auto a = accent();
     mix_->setLabel(m == Mode::Synth ? "Synth mix" : "Voice mix");
     sensitivity_->setAccent(a);
@@ -487,7 +495,7 @@ void SimpleView::timerCallback() {
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (kitScene()) {
             if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
-                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah;
+                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah; kit_.glide = slot->glide;
             }
             installKit_();
         }
@@ -517,7 +525,10 @@ void SimpleView::timerCallback() {
     if (midi >= 0) lastNoteMidi_ = midi;
 
     sensitivity_->setValueQuietly(processor_.sensitivityDbParam());
-    if (kitScene()) { kitTone_->setValueQuietly(kit_.tone); kitWah_->setValueQuietly(kit_.wah); }
+    if (kitScene()) {
+        kitTone_->setValueQuietly(kit_.tone); kitWah_->setValueQuietly(kit_.wah);
+        glideButton_.setToggleState(kit_.glide, juce::dontSendNotification);
+    }
     mix_->setValueQuietly(processor_.mixWet());
     if (currentMode() == Mode::Synth) {
         const auto s = processor_.synthSettingsFromParams();
@@ -628,6 +639,8 @@ void SimpleView::resized() {
         kitTone_->setBounds(sliders.removeFromLeft((sliders.getWidth() - 16) / 2));
         sliders.removeFromLeft(16);
         kitWah_->setBounds(sliders);
+        t.removeFromTop(10);
+        glideButton_.setBounds(t.removeFromTop(40));
     } else if (m == Mode::Talk) {
         auto t = panel_;
         talkTabs_ = t.removeFromTop(40);
@@ -1155,7 +1168,7 @@ Pack SimpleView::stateAsPack() const {
         }
         case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
         case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
-        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; break;
+        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; p.glide = kit_.glide; break;
     }
     return p;
 }
@@ -1225,7 +1238,7 @@ void SimpleView::applyPack(const Pack& pack) {
                 sayTypedText();
             }
         } else if (pack.mode == Pack::Mode::Kit) {
-            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah;
+            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah; kit_.glide = pack.glide;
             installKit_();
         } else {
             processor_.setSynthSettings(pack.synth);
@@ -1458,7 +1471,7 @@ void SimpleView::installKit_() {
 
 void SimpleView::openKitEditor_(bool adding) {
     Pack k = currentPack();
-    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah;
+    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah; k.glide = kit_.glide;
     kitEditor_->setBounds(getLocalBounds());
     kitEditor_->open(k, adding);
     kitEditor_->setVisible(true);

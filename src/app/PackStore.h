@@ -48,6 +48,7 @@ struct Pack {
     std::vector<KitSound> sounds;
     float tone = 1.0f;                       // Kit: 1 open .. 0 dark (tames harsh sounds)
     float wah  = 0.0f;                       // Kit: plunger-mute "wah" per note (0 off .. 1 full)
+    bool  glide = false;                     // Kit: slides & bends (follow exact pitch)
     int  unmapped = 0;                       // KeyedPlayer::Unmapped: 0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent
     std::string sourceUrl;                   // where imported content came from
 

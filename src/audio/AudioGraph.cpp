@@ -130,7 +130,8 @@ void AudioGraph::process(const float* in, float* out, std::size_t numSamples) {
         // Speak Kit: sounds on notes; unmapped notes can let the guitar through.
         keyedPlayer_.process(postInputBuffer_.data(),
                              detectedNoteMidi_.load(std::memory_order_relaxed),
-                             wetBuffer_.data(), numSamples);
+                             wetBuffer_.data(), numSamples,
+                             detectedHz_.load(std::memory_order_relaxed));
     } else if (src == WetSource::Rave) {
         // RAVE branch: route guitar through the neural vocoder. The RaveSynthesizer
         // writes to wetBuffer_; the dry/wet blend is applied via the Mixer's dryWet.

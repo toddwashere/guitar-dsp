@@ -10,6 +10,8 @@ dedication). No attribution is legally required, but we credit them gladly.
 | Trombone | Versilian Studios, VSCO 2 Community Edition (old trombone, vibrato) | https://github.com/sgossner/VSCO-2-CE |
 | Harmonica | Versilian Community Sample Library (Hohner Special 20 in C, vibrato) | https://github.com/sgossner/VCSL |
 | Party Hits | Versilian Community Sample Library (clap, cowbell, vibraslap, toy train whistle, ratchet, agogo) | https://github.com/sgossner/VCSL |
+| Comedy Tour | VCSL (snare, tom, cymbals, flexatone, slapstick, gong, woodblock, ball whistle, anvil) and VSCO 2 CE (tenor trombone, reshaped into the sad trombone); slide whistles and boing synthesised by Guitar Speak | https://github.com/sgossner/VCSL |
+| Slide Whistle | Synthesised by Guitar Speak | (ours) |
 | Sci-Fi Zaps | Versilian Studios, VSCO 2 CE (Miscellania: zaps, alien, bubbles, siren, glass) | https://github.com/sgossner/VSCO-2-CE |
 
 Versilian asks that the samples not be sold on their own; we don't. The kits

@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
     int lastNote = -2, lastSound = -2; int started = 0, retuned = 0;
     for (int i = 0; i + block <= len; i += block) {
         const auto st = pc.process(in.data() + i, scratch.data(), block);
-        kp.process(in.data() + i, st.midiNote, out.data(), block);
+        kp.process(in.data() + i, st.midiNote, out.data(), block, st.freqHz);
         if (kp.lastNoteMidi() != lastNote || kp.lastSoundIndex() != lastSound || kp.startCount() != started || kp.retuneCount() != retuned) {
             const bool bend = kp.retuneCount() != retuned; retuned = kp.retuneCount();
             lastNote = kp.lastNoteMidi(); lastSound = kp.lastSoundIndex(); started = kp.startCount();

@@ -40,6 +40,7 @@ public:
         Unmapped unmapped = Unmapped::Guitar;
         float tone = 1.0f;    // 1 = open; lower = darker (low-pass 20 kHz .. 1.2 kHz)
         float wah  = 0.0f;    // "plunger mute": each note opens then closes with your playing
+        bool  glide = false;  // slides & bends: the playing sound follows your exact pitch
     };
 
     KeyedPlayer() = default;
@@ -56,7 +57,9 @@ public:
     void setOnsetSensitivityDb(float dB) noexcept;
 
     // Audio thread. detectedMidi < 0 = no pitch yet.
-    void process(const float* guitarIn, int detectedMidi, float* out, std::size_t n) noexcept;
+    // detectedHz (optional) is the tracker's exact frequency, used for glide.
+    void process(const float* guitarIn, int detectedMidi, float* out, std::size_t n,
+                 float detectedHz = 0.0f) noexcept;
 
     // UI: last triggered sound index (-1 none) and note.
     int lastSoundIndex() const noexcept { return lastSound_.load(std::memory_order_relaxed); }
@@ -108,6 +111,10 @@ private:
     int   sinceRelOnset_ = 1 << 20, relDebounce_ = 0;
     int   playingSound_ = -1;
     float noteEnvPeak_ = 0.0f, wahOpen_ = 0.0f, wahOpenStep_ = 0.0f;
+    float wahFollow_ = 0.0f, wahSmooth_ = 0.0f;           // smoothed plunger position
+    float followAtk_ = 0.0f, followRel_ = 0.0f, wahSm_ = 0.0f;
+    float fadeOutStep_ = 0.0f, fadeInStep_ = 0.0f;
+    float glideCoef_ = 0.0f;
     struct Svf {   // TPT state-variable low-pass
         float ic1 = 0.0f, ic2 = 0.0f;
         float lp(float x, float g, float k) noexcept {
