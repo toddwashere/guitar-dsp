@@ -34,7 +34,7 @@ void RaveSynthesizer::releaseResources() {
 
 void RaveSynthesizer::loadModel(const std::string& path) {
     if (worker_.joinable()) {
-        juce::Logger::writeToLog("RaveSynthesizer::loadModel called twice — ignoring subsequent call. "
+        juce::Logger::writeToLog("RaveSynthesizer::loadModel called twice - ignoring subsequent call. "
                                   "Use swapModel() for runtime model changes.");
         return;
     }

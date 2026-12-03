@@ -2,13 +2,31 @@
 # asset path below, so they can never desync.
 set(GUITAR_DSP_PRODUCT_NAME "Guitar Speak")
 
+# Mac: Standalone app + AU (Logic). iPhone: the same plugin as an AUv3 inside a
+# small iOS app (the JUCE standalone, which also hosts it), so other iOS hosts
+# (and the GuitarSpeak SwiftUI app) can load it.
+if(GUITAR_DSP_IOS)
+    set(GUITAR_DSP_FORMATS AUv3 Standalone)
+    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak.plugin)
+    set(GUITAR_DSP_IOS_OPTIONS
+        REQUIRES_FULL_SCREEN TRUE
+        IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        STATUS_BAR_HIDDEN TRUE)
+else()
+    set(GUITAR_DSP_FORMATS Standalone AU)
+    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak)
+    set(GUITAR_DSP_IOS_OPTIONS)
+endif()
+
 juce_add_plugin(guitar_dsp_app
     PRODUCT_NAME "${GUITAR_DSP_PRODUCT_NAME}"
     COMPANY_NAME "Todd B Fisher"
-    BUNDLE_ID com.toddbfisher.guitarspeak
+    BUNDLE_ID ${GUITAR_DSP_BUNDLE_ID}
     PLUGIN_MANUFACTURER_CODE TdBF
     PLUGIN_CODE GtSp
-    FORMATS Standalone AU
+    FORMATS ${GUITAR_DSP_FORMATS}
+    ${GUITAR_DSP_IOS_OPTIONS}
     IS_SYNTH FALSE
     # NEEDS_MIDI_INPUT FALSE so JUCE sets AU_MAIN_TYPE to 'aufx' (Effect),
     # which is the type Logic exposes a Side Chain dropdown for. With
@@ -102,6 +120,38 @@ target_link_libraries(guitar_dsp_app
 # scene layout. Cost: copies all assets every build (<1 MB, negligible).
 set(GUITAR_DSP_ASSETS_SRC  "${CMAKE_SOURCE_DIR}/assets")
 set(GUITAR_DSP_WHISPER_SRC "${CMAKE_SOURCE_DIR}/Resources/whisper")
+
+if(GUITAR_DSP_IOS)
+    # iPhone bundle: assets/ at the top of the app (the AUv3 extension reads the
+    # containing app's copy; see AssetLocator). Leave out what can't run on iOS
+    # (piper/) and the raw VocalSet folder. Pre-baked Sung Direct voices
+    # (assets/prebake, from tools/gspeak_bake) ship so Scene 12 is ready at once;
+    # pick which with -DGUITAR_DSP_IOS_PREBAKE="<hash>.bake;..." (default: all).
+    set(GUITAR_DSP_IOS_PREBAKE "" CACHE STRING "Pre-baked voices to ship on iPhone (empty = all in assets/prebake)")
+    set(_ios_assets "${CMAKE_BINARY_DIR}/ios-bundle/assets")
+    file(REMOVE_RECURSE "${_ios_assets}")
+    foreach(_dir scenes midi personas tts clips)
+        if(EXISTS "${GUITAR_DSP_ASSETS_SRC}/${_dir}")
+            file(COPY "${GUITAR_DSP_ASSETS_SRC}/${_dir}" DESTINATION "${_ios_assets}")
+        endif()
+    endforeach()
+    file(MAKE_DIRECTORY "${_ios_assets}/prebake")
+    if(GUITAR_DSP_IOS_PREBAKE)
+        foreach(_bake ${GUITAR_DSP_IOS_PREBAKE})
+            file(COPY "${GUITAR_DSP_ASSETS_SRC}/prebake/${_bake}" DESTINATION "${_ios_assets}/prebake")
+        endforeach()
+    else()
+        file(GLOB _bakes "${GUITAR_DSP_ASSETS_SRC}/prebake/*.bake")
+        if(_bakes)
+            file(COPY ${_bakes} DESTINATION "${_ios_assets}/prebake")
+        else()
+            message(WARNING "No pre-baked voices in assets/prebake — Scene 12 will render on first use "
+                            "(minutes on iPhone). Run tools/gspeak_bake first (see its CMakeLists.txt).")
+        endif()
+    endif()
+    juce_add_bundle_resources_directory(guitar_dsp_app_Standalone "${_ios_assets}")
+    return()   # everything below is macOS-only (bundle copies, ONNX dylib, AU install)
+endif()
 
 function(guitar_dsp_post_build_copy format_target src_dir dest_subdir)
     set(dest "$<TARGET_FILE_DIR:${format_target}>/../Resources/${dest_subdir}")

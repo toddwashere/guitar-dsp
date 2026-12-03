@@ -263,7 +263,7 @@ std::string PiperTTSSource::statusDetail() const {
         const auto p = binDir / lib;
         if (!fs::exists(p, ec) || ec) {
             return std::string(lib) + " missing next to piper binary at "
-                + binDir.string() + " — the upstream macOS tarball ships "
+                + binDir.string() + " - the upstream macOS tarball ships "
                 "without runtime dylibs; build Piper from source or copy "
                 "the .dylib from a working install";
         }

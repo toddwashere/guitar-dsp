@@ -29,6 +29,15 @@ std::string AssetLocator::assetsRoot() {
         std::error_code ec;
         if (fs::is_directory(resources, ec))
             return resources.string();
+        // iOS bundles are flat: <App>.app/<binary> with assets/ beside it. The AUv3
+        // extension lives at <App>.app/PlugIns/<Ext>.appex/<binary> and reads the
+        // containing app's assets/ (shipped once, not copied into the extension).
+        const auto flat = bin.parent_path() / "assets";
+        if (fs::is_directory(flat, ec))
+            return flat.string();
+        const auto containingApp = bin.parent_path().parent_path().parent_path() / "assets";
+        if (bin.parent_path().extension() == ".appex" && fs::is_directory(containingApp, ec))
+            return containingApp.string();
     }
 
     auto appFile = juce::File::getSpecialLocation(

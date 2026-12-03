@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "DiagnosticPanel.h"
 
 #include "PluginProcessor.h"
@@ -35,7 +36,7 @@ juce::Font makeFont(float height, bool bold = false) {
 
 DiagnosticPanel::DiagnosticPanel(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
-    startTimerHz(kTimerHz);
+    startTimerHz(gspeak::ui::refreshHz(kTimerHz));
 }
 
 DiagnosticPanel::~DiagnosticPanel() {
@@ -100,7 +101,7 @@ void DiagnosticPanel::paint(juce::Graphics& g) {
     g.drawText(statusText, statusRow, juce::Justification::left);
 
     // Gate LED inline at the end of the status text.
-    const auto textWidth = g.getCurrentFont().getStringWidth(statusText);
+    const auto textWidth = juce::roundToInt(juce::GlyphArrangement::getStringWidth(g.getCurrentFont(), statusText));
     auto lampBounds = juce::Rectangle<int>(statusRow.getX() + textWidth + 2,
                                            statusRow.getY() + 4,
                                            14, 14);

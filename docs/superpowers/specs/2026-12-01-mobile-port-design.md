@@ -1,0 +1,537 @@
+# Guitar Speak: mobile port design (iOS first, Android later)
+
+**Status:** Draft, living document · **Started:** 2026-12-01 · **Updated:** 2026-12-02 · **Owner:** Todd B Fisher
+
+This is where we keep the context for taking the Guitar Speak JUCE plugin and standalone app (the *While My Guitar Gently Speaks* instrument) to iPhone, and later to Android, while sharing as much code as possible with the Mac standalone and AU plugin. Update it as decisions change.
+
+---
+
+## 1. Goal
+
+One codebase, several products:
+
+| Product | Status | Notes |
+|---|---|---|
+| macOS Standalone app | Exists | JUCE, CMake |
+| macOS AU (Logic Pro) | Exists | AUv2 `aufx`, "Todd B Fisher > Guitar Speak" |
+| **iOS app** | **Next** | SwiftUI shell around the shared C++ engine |
+| iOS / macOS AUv3 | Later | Lets it run inside GarageBand, AUM, Logic |
+| Android app | A few months out | Not a priority yet, but the code structure has to allow it from day one |
+
+The core sound engine (DSP, scenes, conversation logic) is written once. Each platform plugs in its own versions of the services that depend on the operating system: speech-to-text, LLM, text-to-speech, ML inference, audio I/O, file paths.
+
+---
+
+## 2. Decisions made
+
+| # | Decision | Date |
+|---|---|---|
+| D1 | Minimum iOS is **iOS 27**, on Apple Intelligence-capable iPhones. We don't support older devices, because we get the most built-in ML for free on 27. | 2026-12-01 |
+| D2 | The iOS UI is a **SwiftUI shell** that talks to the C++ engine (Swift/C++ interop). It doesn't reuse the JUCE editor. It should look and feel close to the plugin, with compromises for the smaller screen. | 2026-12-01 |
+| D3 | On iOS, **Apple's on-device frameworks replace** Ollama, Whisper and Piper (mapping in §6). Claude stays available as an optional cloud mode. | 2026-12-01 |
+| D4 | Audio input: **the built-in mic works out of the box**, and external USB-C interfaces are supported, starting with the **iRig Pro Duo I/O** (§8). | 2026-12-01 |
+| D5 | **Android is planned.** Nothing Apple-specific goes into shared code. Android will have more code outside the `apple/` folder, and that's expected. | 2026-12-01 |
+| D6 | **The first iOS deliverable is the "Live Listen" dashboard proof of concept (§13):** press a button, the app listens to guitar and vocals, and shows key, tempo, beats, energy, loudness, instruments and structure live. It's Swift only and doesn't need the C++ engine port. Everything other than loudness is analyzed in rolling chunks; loudness streams. | 2026-12-01 |
+| D7 | **Live analysis runs in three lanes (§15):** chord + single note on every input buffer (our own signal processing, ~43 ms), tempo every 2 s, key/energy/instruments every 6 s. Apple's framework has no chord or note detection, and the first single-lane build took 5–10 s to notice a chord change. | 2026-12-02 |
+| D8 | **Live tab is a proof of concept built on our own fast lane (§16)**, not on Basic Pitch: single notes become fret numbers, chord changes become shape columns with tappable chord diagrams. Full polyphonic transcription (Basic Pitch or a newer guitar model via Core AI) waits behind a swappable interface. | 2026-12-02 |
+| D9 | **The app has four tabs: Live · Songs · Speak · Settings (§17)**, sharing one listener so switching tabs never restarts listening. Live is a glanceable jam companion; the tab lives in Songs, where you record **takes** (audio + chords + notes + bars + key + tempo) and read them as tab or a bar-by-bar chord chart. The take record is where lyrics and the sung melody get added later. | 2026-12-02 |
+
+---
+
+## 3. Open questions
+
+- **Q1. Mac build target.** Should the Mac app and AU also move to the Apple services? Foundation Models and SpeechAnalyzer already work on macOS 26 (Tahoe). Core AI (for RAVE) needs macOS 27. The alternative is keeping Whisper, Ollama and Piper on the Mac. *Leaning:* use the Apple services on the Mac where the OS allows, and keep Ollama as an option for power users.
+- **Q2. Mixing built-in mic and interface.** When a 1-input interface is used (guitar only), how does the voice get in? iOS normally captures from one input device at a time (§8). Options: push-to-talk that switches input, a 2-input interface, or a USB/Bluetooth headset mic.
+- **Q3. How Claude plugs in on iOS.** Keep our C++ `AnthropicClient` (it works as is), or adopt an Anthropic provider for the Foundation Models framework if one ships. Anthropic is listed as a launch partner, but no details have been published as of 2026-12.
+- **Q4. RAVE path.** Convert to Core AI on Apple and keep ONNX Runtime / LiteRT for Android, or keep one ONNX path everywhere?
+- **Q5. Android shell.** Kotlin/Compose shell around the same engine through JNI (probable), or the JUCE UI on Android.
+
+---
+
+## 4. Starting point: the repo as of 2026-12-01
+
+Repo: `github.com/toddwashere/guitar-dsp`, branch `main` (clean, matches origin, last commit 2026-07-04).
+
+- **Build:** CMake + JUCE (submodule), Catch2, whisper.cpp v1.7.4 (submodule). WORLD and ONNX Runtime 1.18 are downloaded at configure time (ONNX for macOS only). Hardcoded to macOS 13 and universal2 (arm64 + x86_64).
+- **Code:** about 18k lines of C++ in `src/`:
+  - `audio/` — vocoder, pitch-tracked carrier, formant shifting/WORLD, onset detection, word/syllable/phoneme players, effects carousel, TTS sources, RAVE synth
+  - `ai/` — Whisper STT, Anthropic and Ollama clients, ConversationEngine, personas
+  - `ml/` — RaveInference (ONNX)
+  - `scenes/`, `midi/` (FCB1010)
+  - `app/` — the JUCE processor and editor plus about 20 panels. `PluginProcessor.cpp` is 1,460 lines and ties everything together.
+- **Interfaces that already exist and will carry the port:** `ITTSSource`, `ITranscriber`, `ILlmClient`, `IHttpTransport`, `IMicCapture`, `IVocoder`.
+- **Mac-only code to isolate:**
+  - `AppleTTSSource.mm` (ObjC++; portable to iOS)
+  - `PiperTTSSource.cpp` (runs Piper as a separate program, which iOS doesn't allow)
+  - ONNX dylib bundling
+  - `~/Library/Logs` logger and `AssetLocator` paths
+  - CMake settings for deployment target and architectures
+  - AU post-build install steps
+- **Tests:** 123 test files. The last run (2026-06-26) had 523 passing and 7 failing:
+  - AnthropicClient and OllamaClient HTTP tests
+  - 2 × PluginState AI defaults
+  - ClipBankPlayer anchor mode
+  - PhonemeSteppedTTSPlayer coda
+- **Cleanup items:**
+  - A stale stash ("pre-merge: stale subagent leakage", scene-11 changes)
+  - `.clone/worktrees/` holds about 98 MB of old build output
+  - Root-level ElevenLabs MP3s are committed, one named `.mp3.mp3`
+  - `.git` is 602 MB because `.gspeak` packs were committed repeatedly (consider Git LFS)
+  - The README still says "standalone macOS app" and shows Phase 5a status
+  - Scene 5 (RAVE) is unfinished
+- **Asset sizes to plan the app download around:** Whisper base.en (~150 MB, not needed on iOS), Piper (~113 MB, not needed on iOS), VocalSet clips (80 MB), `.gspeak` clips (13 MB), prebaked TTS (2 MB).
+
+---
+
+## 5. On-device ML on iOS 27: what's available
+
+| Framework | What it is | Our use |
+|---|---|---|
+| **Foundation Models** | Swift API for Apple's on-device LLM (the same model as Apple Intelligence). Supports structured output (typed Swift values through `@Generable`) and tool calling. In iOS 27: a pluggable `LanguageModel` provider protocol (Gemini via Firebase is available; Anthropic is listed as a partner), an Apple cloud model on Private Cloud Compute (32K context), and image input. | Conversation persona replies. **Structured output can return syllable-split text directly**, which replaces the "please hyphenate" prompt workaround in the README. |
+| **SpeechAnalyzer / SpeechTranscriber** | On-device speech-to-text. The system downloads and manages the model. Available since iOS 26 and macOS 26. Not supported on devices with the older 8-core Neural Engine, and doesn't run in the Simulator. | Replaces whisper.cpp, which drops about 150 MB from the app. |
+| **AVSpeechSynthesizer** | System TTS. `write(_:toBufferCallback:)` hands us audio buffers. **Personal Voice can't be used with the buffer callback.** | Speech source for the vocoder (our `AppleTTSSource.mm` already does this on Mac). |
+| **Core AI** (new in iOS 27 / macOS 27) | Successor to Core ML for running your own models. Converts PyTorch with `coreai-torch`, compiles models ahead of time, comes with Instruments profiling and a curated set of open models (Qwen, Mistral, …). | RAVE neural voice. An optional neural TTS voice. A fallback open LLM if Foundation Models isn't enough. |
+| **Metal 4 tensors / GPU Neural Accelerators** | Low-level tensor ops and ML passes. Neural Accelerators are in the GPU of A19 (iPhone 17) and M5. | Only for custom kernels. Core AI uses it for us. |
+| **MLX Swift** | Apple's open-source array and ML framework; MLX LM runs Hugging Face LLMs. | Research and experiments, not the shipping path. |
+| **Accelerate / BNNSGraph** | CPU ML with strict latency and memory control, meant for real-time signal processing. | The **only** ML that's safe inside the audio callback (e.g., a small neural pitch or onset model). |
+| **Music Understanding** (new in iOS 27) | On-device analysis of key, rhythm, structure, pace, instrument activity and loudness. Takes files or streaming buffers. | Give the LLM musical context ("you're in E minor, ~90 BPM"), drive visuals. *Not* for triggering words on each note: `OnsetDetector` stays. |
+
+**Real-time rule:** nothing other than plain DSP or BNNSGraph runs on the audio thread. LLM, speech-to-text, TTS synthesis and Core AI inference all run on background threads and pass results to the audio thread through lock-free queues. `RaveSynthesizer` and `LockFreeSPSCRing` already work this way.
+
+---
+
+## 6. What each platform uses
+
+| Concern | Interface (shared) | macOS | iOS | Android (future, to verify) |
+|---|---|---|---|---|
+| DSP: vocoder, carousel, pitch, onset, WORLD, players | — (shared C++) | ✅ shared | ✅ shared | ✅ shared |
+| Scenes and scene JSON | — | ✅ | ✅ | ✅ |
+| Conversation flow | `ConversationEngine` (C++) | ✅ | ✅ | ✅ |
+| LLM | `ILlmClient` | Anthropic, Ollama (+ Foundation Models on macOS 26+) | **Foundation Models**; Anthropic as cloud option | On-device model through Android's AI APIs (e.g., Gemini Nano); Anthropic |
+| Speech-to-text | `ITranscriber` | Whisper (+ SpeechAnalyzer on macOS 26+) | **SpeechAnalyzer** | Android on-device recognizer, or keep whisper.cpp |
+| Text-to-speech | `ITTSSource` | Apple, Piper, prebaked | **Apple (AVSpeech)**, prebaked; optional Core AI voice | Android TextToSpeech, prebaked; Piper as a library |
+| Neural inference (RAVE) | new `IInferenceBackend` | ONNX Runtime → Core AI on macOS 27 | **Core AI** | ONNX Runtime Mobile or LiteRT |
+| HTTP | `IHttpTransport` | JUCE | URLSession or JUCE | JUCE or OkHttp |
+| Audio I/O | JUCE AudioDeviceManager | CoreAudio | AVAudioSession (through JUCE or a thin shim) | Oboe / AAudio (JUCE) |
+| MIDI (FCB1010) | `MidiRouter` | CoreMIDI | CoreMIDI (USB-C / BLE MIDI) | Android MIDI (JUCE) |
+| Files, logs, preferences | new `IPlatformPaths` | `~/Library/...` | app sandbox | app-private storage |
+| UI | — | JUCE editor | SwiftUI | Kotlin / Compose (probably) |
+
+---
+
+## 7. Target architecture
+
+```
+src/
+  core/                 # pure C++20. No Apple, Android or UI types. No ObjC.
+    audio/  scenes/  midi/  ai/   (ConversationEngine, personas, buffers)
+    ml/                 # IInferenceBackend + RAVE pre/post-processing
+    platform/           # interfaces only: ILlmClient, ITranscriber, ITTSSource,
+                        #   IInferenceBackend, IHttpTransport, IPlatformPaths, ILogger
+    engine/             # GuitarSpeakEngine: the ONE public API every shell uses
+  platform/
+    apple/              # shared by macOS and iOS: AVSpeech TTS, SpeechAnalyzer,
+                        #   Foundation Models, Core AI, Music Understanding
+                        #   (Swift + a thin ObjC++/C++ bridge)
+    mac/                # Whisper, Ollama, Piper, ONNX Runtime, ~/Library paths
+    ios/                # AVAudioSession routing, sandbox paths, permissions
+    android/            # (later) JNI bridge, Android AI/STT/TTS adapters, Oboe glue
+  apps/
+    juce-plugin/        # today's src/app: JUCE editor + AU/Standalone (Mac)
+    ios/                # Xcode project: SwiftUI shell, Swift adapters, AUv3 later
+    android/            # (later) Gradle project, Compose shell
+```
+
+**Layering rules (this is what makes Android cheap later):**
+1. `core/` compiles and its tests pass with **no** Apple frameworks linked. CI builds it on Linux too, as a guard.
+2. The engine exposes one facade, `GuitarSpeakEngine`, built from C++ value types and callbacks only: no JUCE GUI types, no `std::function`s that capture Swift objects, no ObjC. Swift reaches it through C++ interop, and Android will reach it through JNI. If necessary we add a small C API next to it.
+3. Platform services are **injected** into the engine at startup (dependency injection) and never `#ifdef`'d inside core.
+4. App logic (conversation flow, scene selection, syllable timing) stays in C++, so Android gets it for free. Swift adapters only translate between our interfaces and Apple's APIs.
+5. JUCE remains acceptable in core for DSP and audio-device plumbing (`juce_dsp`, `juce_audio_basics`/`devices`), since JUCE also supports iOS and Android. JUCE GUI code stays in `apps/juce-plugin/`.
+6. Scene JSON stays the single cross-platform source of truth. Mobile-only display hints go in optional fields.
+
+---
+
+## 8. Audio hardware and routing
+
+**How hardware connects:** iPhones with USB-C (iPhone 15 and later) accept **class-compliant USB audio interfaces** directly through the charging port. No drivers are needed; the interface shows up as an AVAudioSession input and output route. Lightning iPhones need Apple's Lightning-to-USB 3 adapter. Bluetooth headsets work for monitoring, but their latency is too high for playing an instrument live.
+
+**iRig Pro Duo I/O (Todd's first interface):**
+- 2 combo XLR / ¼" inputs (mic or instrument Hi-Z) with phantom power
+- 2 × ¼" TRS balanced outputs plus a headphone out
+- MIDI in/out through 2.5 mm breakout cables
+- 24-bit / 48 kHz
+- Powered by 2 × AA batteries, USB bus power, or an optional PSU. Prefer batteries or the PSU on a phone to avoid draining it and causing dropouts.
+- Comes with a USB-C cable for iPhone.
+
+Planned signal flow: guitar → input 1, vocal mic → input 2, iPhone (Guitar Speak) → TRS out → guitar amp. The FCB1010 could connect to the Duo's MIDI in, so no separate MIDI interface is needed.
+
+**Input profiles the app supports:**
+
+| Profile | Guitar source | Voice source | Notes |
+|---|---|---|---|
+| A. Built-in only (default) | Built-in mic (acoustic guitar or amp in the room) | Same built-in mic | Works with no hardware. Headphones recommended to avoid feedback. Conversation uses push-to-talk. |
+| B. 2-input interface (iRig Pro Duo I/O, etc.) | Interface channel 1 | Interface channel 2 | Best experience. The user chooses which channel is which in settings. |
+| C. 1-input interface (iRig HD, etc.) | Interface | Built-in mic, if iOS allows it, otherwise push-to-talk switching the input | iOS normally captures from **one input device at a time**, so mixing the built-in mic with an external interface isn't reliable (Q2). |
+
+**Implementation notes:**
+- Use AVAudioSession category `.playAndRecord` with mode `.measurement` (to avoid voice processing and automatic gain), and request a small buffer (`setPreferredIOBufferDuration`, ~2.5–5 ms).
+- Listen for `routeChangeNotification` so plugging in or unplugging hardware reconfigures channels live.
+- Show the detected route and channel count in a settings screen.
+- JUCE's iOS audio device has a known quirk: it can report only the "iPhone Microphone" channel if the interface was plugged in before launch. Test this early, and if it's a problem, own AVAudioSession setup in Swift.
+- Measure round-trip latency on the actual iPhone with the Duo. The target is under ~15 ms for guitar to feel playable.
+
+---
+
+## 9. Toolchain
+
+- **iOS 27 apps are built with Xcode 27,** which needs **macOS Tahoe 26.6 or later on Apple silicon.** You **don't** need to upgrade to macOS 27 (Golden Gate, released 2026-09-14) to build the iOS app. Update Tahoe to its latest point release and install Xcode 27.
+- macOS 27 only matters if the **Mac app or plugin** is going to use Core AI (Q1/Q4), or for testing those features on the Mac. Xcode 26 doesn't run on macOS 27, so on that machine Xcode 27 becomes mandatory.
+- macOS 27 supports Apple silicon only. Intel Macs stop at Tahoe.
+- Swift 6.4 ships with Xcode 27. Use Swift/C++ interop (`-cxx-interoperability-mode=default`).
+- Build approach: CMake builds the shared static libs for `iphoneos` (generator `-G Xcode -DCMAKE_SYSTEM_NAME=iOS`). The iOS Xcode project links them in. Alternatively, CMake generates the whole Xcode project; decide in Phase 1.
+- SpeechAnalyzer and Foundation Models need a **physical device**: they don't run in the Simulator, or are limited there.
+
+---
+
+## 10. Phased plan
+
+Each phase ends with something that runs.
+
+> **Updated 2026-12-01 (D6):** the iOS work starts with **Phase 1A, the Live Listen dashboard POC (§13)**. It's pure Swift, has no dependency on Phases 0–1, and can run in parallel with them. Phase 2 then grows the POC app into the full app instead of starting a new shell.
+
+**Phase 0: get a known-good baseline (Mac)**
+- Rebuild, run the tests, and fix the 7 failures.
+- Drop or apply the stale stash, remove `.clone/worktrees`, tidy the root-level MP3s, and update the README.
+- *Exit:* tests pass, CI passes, the Standalone and AU work in Logic as before.
+
+**Phase 1: separate core from platform (still Mac only)**
+- Restructure into `core/`, `platform/mac/`, `apps/juce-plugin/` (§7).
+- Add `IInferenceBackend`, `IPlatformPaths`, `ILogger` and the `GuitarSpeakEngine` facade. Move responsibility out of `PluginProcessor` into the engine.
+- Add a Linux CI job that builds `core/` alone.
+- *Exit:* the Mac app behaves identically, core builds on Linux, and core cross-compiles for `iphoneos`.
+
+**Phase 2: iOS app, DSP only**
+- SwiftUI shell with input-profile selection (A/B), the scene list, and the effects carousel and vocoder scenes.
+- Speech from prebaked clips and AVSpeech TTS.
+- FCB1010 support through MIDI.
+- *Exit:* playing guitar through the iRig Pro Duo I/O to the amp, switching scenes, with measured latency.
+
+**Phase 3: on-device AI**
+- `platform/apple/`: SpeechAnalyzer (`ITranscriber`), Foundation Models (`ILlmClient`, with `@Generable` syllable output), AVSpeech TTS.
+- Claude available as a cloud-mode toggle.
+- Decide Q1 (whether the Mac adopts the same adapters).
+- *Exit:* the Conversation scene works fully on-device in airplane mode.
+
+**Phase 4: neural voice and musical context**
+- Convert RAVE to Core AI, then run the Scene 5 soak test on device.
+- Experiment with Music Understanding as context for the LLM and the visuals.
+
+**Phase 5: AUv3 and shipping**
+- iOS AUv3 (GarageBand, AUM), possibly a Mac AUv3.
+- App Store requirements: privacy prompts for mic, speech and Bluetooth.
+- TestFlight.
+
+**Phase 6+: Android**
+- Gradle/Compose shell, JNI to `GuitarSpeakEngine`, Oboe audio, Android adapters (§6).
+- Re-check what Android offers for on-device LLM, speech-to-text and TTS at that point.
+
+---
+
+## 11. Risks
+
+- **Latency on iOS** with a USB interface plus heavy DSP (WORLD, vocoder) at small buffer sizes. Profile early in Phase 2.
+- **Foundation Models quality and guardrails** for the personas: its guardrails may refuse some prompts. Keep Claude as a fallback.
+- **Size of the app bundle:** the VocalSet and `.gspeak` packs (~93 MB). Consider downloading them on demand (Background Assets).
+- **JUCE iOS audio-route quirks.** We may need to own AVAudioSession in Swift.
+- **Built-in mic plus speaker** feeds back. Default to headphones and warn the user.
+- **Apple frameworks are still young:** SpeechTranscriber has had performance reports, and Personal Voice regressions appeared in iOS 26 betas. Wrap everything behind our interfaces so we can swap implementations.
+
+- **Music Understanding on solo guitar.** It's probably tuned for full mixes; key, BPM and instrument detection on a single guitar plus voice still needs to be tested (§13, M0).
+
+---
+
+## 12. Sources
+
+- Foundation Models / iOS 27: https://developer.apple.com/wwdc26/guides/ios/ · https://dev.to/arshtechpro/wwdc-2026-apple-just-opened-the-foundation-models-framework-to-any-llm-provider-5ejn
+- SpeechAnalyzer: https://developer.apple.com/videos/play/wwdc2025/277/ · https://blog.addpipe.com/apple-speechanalyzer-api/ · https://developer.apple.com/forums/thread/806765
+- AVSpeechSynthesizer / Personal Voice buffer limitation: https://developer.apple.com/forums/thread/736148
+- Core AI: https://developer.apple.com/videos/play/wwdc2026/324 · https://infoq.com/news/2026/06/apple-core-ai-wwdc · https://developer.apple.com/videos/play/wwdc2026/326/
+- Metal tensors / Neural Accelerators: https://developer.apple.com/videos/play/wwdc2026/330
+- MLX: https://machinelearning.apple.com/research/exploring-llms-mlx-m5
+- BNNSGraph / Apple ML overview: https://www.developer.apple.com/machine-learning/
+- Music Understanding: https://developer.apple.com/videos/play/wwdc2026/253
+- Xcode 27 requirements: https://developer.apple.com/support/xcode/ · https://blakecrosley.com/blog/xcode-27-release
+- macOS 27 release: https://9to5mac.com/2026/09/09/apple-confirms-macos-27-golden-gate-launch-date-september-14/
+- iRig Pro Duo I/O: https://www.sweetwater.com/store/detail/iRigProDuo · https://www.zzounds.com/item--IKMIRIGPRODUOIO
+- iOS multi-device input limits: https://developer.apple.com/forums/thread/760376 · JUCE quirk: https://forum.juce.com/t/default-iosaudioiodevice-number-of-available-input-channels-is-weird/28730
+
+- Music Understanding API details (result types, streaming = loudness only): https://blakecrosley.com/blog/music-understanding-framework-ios-27 · https://charleswiltgen.github.io/Axiom/skills/integration/music-understanding
+
+---
+
+## 13. Phase 1A: "Live Listen" dashboard POC
+
+**Goal:** open the app, tap **Listen**, play and sing, and watch the screen show what the iPhone hears: key, tempo and beats, energy, loudness, which instruments are active, and where the phrases and sections fall. It shows off Apple's on-device music intelligence, and it's the base the jam companion (§14) builds on.
+
+### What Music Understanding gives us (iOS 27)
+| Analysis | Result | Live? |
+|---|---|---|
+| Key | time ranges → tonic + major/minor (captures key changes) | chunked |
+| Rhythm | timestamp of every beat and bar, plus BPM (empty until 2+ beats are heard) | chunked |
+| Structure | sections ⊃ segments ⊃ phrases (time ranges; no "verse/chorus" labels are documented) | chunked |
+| Pace | energy over time (separate from BPM) | chunked |
+| Instrument activity | presence and intensity per instrument (e.g., drums, bass, vocals) | chunked |
+| Loudness | LUFS integrated, momentary (400 ms), short-term (3 s), and peak dB | **streams every 100 ms** |
+
+One analysis per session, so each chunk gets a new `MusicUnderstandingSession`.
+
+### Scope (in)
+1. **Xcode project** `apps/ios/GuitarSpeak` with SwiftUI, deployment target iOS 27, mic permission string.
+2. **Audio input** (`AudioInputManager`):
+   - AVAudioSession `.playAndRecord` + `.measurement`
+   - Input picker: built-in mic, or USB interface (iRig Pro Duo I/O) with channel assignment (Guitar = ch1, Vocal = ch2)
+   - Handles plugging and unplugging (route change notification)
+   - Shows input level meters for each channel
+3. **Capture**: an AVAudioEngine input tap writes into **rolling ring buffers** (about the last 15 s) for each source (Guitar, Vocal, Mix).
+4. **Analyzer** (`MusicAnalyzer` protocol → `AppleMusicAnalyzer`, so Android can add its own implementation later):
+   - *Stream:* loudness through a custom `AudioProvider`, running continuously.
+   - *Chunked:* every ~3–4 s, analyze the last ~8–12 s for key, rhythm, pace, instrument activity and structure, on a background task.
+   - *Stabilizing:* key is decided by a vote across recent windows (with a confidence/"settling…" state); BPM is a running median; beat timestamps are extrapolated forward so the beat indicator pulses in real time between chunks.
+   - Records how long each analysis takes, for tuning.
+5. **Dashboard UI**:
+   - Large **Listen** button with status (Idle / Listening / Analyzing)
+   - Tiles: **Key** (with confidence), **BPM** + pulsing beat light + bar counter, **Energy/Pace** gauge, **Loudness** meter (momentary/short-term LUFS + peak)
+   - **Instruments** activity bars, with **Vocals** highlighted as "singing detected"
+   - A scrolling **timeline** of the last ~60 s showing phrase, segment and section boundaries and key changes
+   - Debug drawer: analysis time per chunk, window settings, input route
+6. **Session capture**: optionally save the session as a WAV, and run a **full-file analysis** afterwards to compare against the live chunked results (accuracy check).
+
+### Scope (out, for later)
+Speech/LLM, TTS, the vocoder and the C++ engine, scenes/MIDI, note-level pitch readout (could be a stretch goal using our existing C++ pitch detector), AUv3, App Store release.
+
+### Milestones
+| # | Milestone | Exit criteria |
+|---|---|---|
+| M0 | **Spike:** file analysis on device | Analyze a recorded guitar WAV on the iPhone; log key, BPM and instruments plus analysis time. Decides the window and chunk sizes. |
+| M1 | Live input + loudness | Built-in mic + iRig Pro Duo I/O selectable; level meters; live LUFS streaming. |
+| M2 | Chunked key / BPM / beats | Key and BPM tiles update while playing; the beat light pulses steadily. |
+| M3 | Full dashboard | Pace, instruments, structure timeline, debug drawer, session save + full-file comparison. |
+| M4 | Polish | Light and dark mode, layout for the stage, TestFlight build (optional). |
+
+### Prerequisites
+- Mac: macOS Tahoe 26.6+ (Apple silicon) and Xcode 27.
+- iPhone on iOS 27 with Developer Mode on. Music Understanding runs on the device; test on hardware, not the Simulator.
+- An Apple ID is enough to put builds on your own phone. A paid Apple Developer Program membership is needed for TestFlight and the App Store.
+- iRig Pro Duo I/O + USB-C cable; batteries in the Duo.
+
+### Open questions for M0
+- How long a ~10 s chunk takes to analyze (decides how fast the dashboard updates).
+- How accurate key and BPM are on solo guitar, and on sparse or rubato playing.
+- Which instrument categories exist, and whether "guitar" is one of them.
+- Whether analyzing the Guitar and Vocal channels separately or the mix gives better results.
+
+---
+
+## 14. Jam companion ideas (built on Music Understanding)
+
+Grouped by how fast they react:
+
+**Instant (loudness stream)**
+- Dynamics change the voice: picking softly whispers, digging in shouts (persona, voice, or vocoder brightness follows the LUFS level).
+- A hype meter: the guitar reacts to how hard you're playing.
+
+**Every few seconds (rolling 4–16 bar windows)**
+- **Loop, analyze, sing along:** play a riff, then the pitched carrier sings a line **in the detected key**. Sing mode currently snaps to the nearest of all 12 notes; this would snap to the key's scale.
+- **Lyrics that fit the groove:** Foundation Models writes lines with a set number of syllables per bar (structured output), and they're placed on the **beat grid**. New word-sync mode **"Beat"**, next to Latch, Advance and Syllable.
+- Key-aware harmonizer for the choir/pad scene; auto-wah, tremolo and delay synced to tempo.
+- Call and response: when a phrase ends, the guitar answers in the gap.
+- Auto scene switching at section changes, so the foot pedal is optional.
+
+**After the jam (full-file analysis)**
+- Jam recap: the LLM gets key, tempo, sections and energy and discusses the session ("want lyrics for that middle part?").
+- Practice coach: tempo drift from the beat grid ("you rushed the chorus").
+- Backing tracks (existing MP3 import): line up the guitar's speech with the track's bars; use vocal activity to keep the guitar quiet while the singer sings.
+- Auto-select highlight clips (sections + energy) with visuals for social posts or talks.
+
+**Portability:** Music Understanding is Apple-only. Keep it behind the `MusicAnalyzer` / `IMusicAnalyzer` interface; on Android (or if Apple's chunked analysis is too slow) we'd need a C++ key and beat tracker.
+
+---
+
+## 15. What M0 showed, and the three-lane live design (2026-12-02)
+
+### On-device results (iPhone 17 Pro, iOS 27.2, built-in mic)
+| Take | Key | Tempo | Notes |
+|---|---|---|---|
+| Strummed chords, 30 s (unboosted) | **not returned** | 126.5 BPM | Input at -46.7 LUFS: far too quiet. `.measurement` mode turns off automatic gain. |
+| Same, with level boost (+13.6 dB) | **B minor ✓** | 141 BPM | Boosting before analysis fixed key detection. |
+| Bm → G → D → A, slow, 30 s | B minor ✓ | 145.8 | |
+| Bm → G → D → A, fast, 15 s | B minor ✓ | 120.3 | |
+| Mary Had a Little Lamb (G♯ F♯ E B), 15 s | **E major ✓** | 90 | |
+| Strumming + singing, 15 s | B minor ✓ | 72 | Vocal activity 0.61 avg, active 13.3 of 15 s ✓ |
+
+- **Speed:** the first analysis after launch takes ~8–10 s (model loading); after that, 30 s of audio analyzes in ~0.5 s. The app now warms up at launch (`AnalyzerWarmup`).
+- **Instruments:** guitar shows as **other** (the categories are only vocal, drum, bass and other); hard strumming registers partly as drum.
+- **Level:** analysis needs a healthy level, so the app boosts quiet takes to a -1 dBFS peak first (`LevelNormalizer`); near-silence (< -55 dBFS peak) is skipped.
+- Recordings and JSON results are in `apps/ios/test-results/`.
+
+### Why three lanes
+The first live build re-analyzed the last 10 s every 2.5 s and voted across windows. Fine for key, but a new chord took 5–10 s to show, and Music Understanding has no chord or note detection at all. So:
+
+| Lane | Updates | Shows | Built with |
+|---|---|---|---|
+| **Fast** | every 2048 samples (~43 ms) | chord, single note + cents, level | `FastLane` (Swift + Accelerate) on the input tap |
+| **Tempo** | every 2 s, last 8 s | BPM, beat grid → beat light, bar number | Music Understanding, rhythm only |
+| **Context** | every 6 s, last 12 s | key (voted over 3 windows), energy, instruments | Music Understanding |
+
+### Fast-lane algorithm (tuned on the M0 takes)
+- **Chord:** 8192-point Hann FFT every 2048 samples → 12-bin chroma (70–1600 Hz, √magnitude) plus a bass chroma (70–260 Hz) → smoothing (α 0.4) → cosine match against 24 major/minor templates that include 6 overtones per chord tone (decay 0.7) and a root bonus → +0.25 × bass energy at the chord's root → a challenger must beat the current chord by 0.04 for 2 frames. Adaptive gate: within 30 dB of the recent loudest frame and above -75 dBFS.
+  - Result: follows **Bm → G → D → A** on the slow and fast takes, switching about 0.2–0.3 s after each change. Brief **Em** blips appear mid-change (open strings ringing), and B major vs B minor sometimes blips on the first strums.
+  - Overtone-aware templates fixed B vs Bm; the bass-root bonus fixed A vs C♯m.
+- **Single note:** YIN on the newest 4096 samples (70–1200 Hz, threshold 0.15), with a 2-frame hold. It read the Mary Had a Little Lamb take note for note (G♯4 F♯4 E4 F♯4 G♯4 G♯4 G♯4 …).
+- **Reference implementation:** `apps/ios/prototypes/fastlane_reference.py` runs against the takes; the Swift `FastLane` is a line-by-line port. It moves to shared C++ for the Mac plugin and Android.
+
+### Vocals vs. guitar
+- **iRig Pro Duo I/O:** guitar ch 1 → fast lane and chords; vocal ch 2 → singing detection and later speech-to-text. That's the clean separation. Not built yet (today both channels are mixed to mono).
+- **Built-in mic only:** use Music Understanding's vocal activity (it worked on the singing take), plus our own cues later: pitch glides and vibrato (voice) vs. sharp attack and decay (guitar).
+
+### Next
+1. Run the three-lane build on the phone and check how responsive the chords feel.
+2. Per-channel routing for the iRig (guitar → fast lane, vocal → its own analysis).
+3. Use the detected key as a light preference in the chord detector; add 7th chords if needed.
+4. Port `FastLane` to shared C++ (with the Mac plugin's existing pitch tracker).
+5. Polyphonic note transcription (e.g. a Basic Pitch-style model through Core AI) only if needed.
+
+---
+
+## 16. Live tab strip (proof of concept, 2026-12-02)
+
+**What it shows:** an endless six-line tab (first on the Live screen, now in the Songs tab, §17), scrolling right to left over the last 12 s. Single notes appear as fret numbers on their string; each chord change shows its shape as a faint column with the chord name above it. **Tap a chord name** (or the big chord, or a trail chip) for a chord diagram: dots, ×/○, barre and fret number. Bar lines come from the tempo lane's beat grid.
+
+**How:**
+- **Note starts:** spectral-flux peaks on the newest 2048 samples (log magnitude, 70–5000 Hz, above 2 × the recent median + 10, at least 2 frames apart). Each start takes the first confident YIN pitch within 3 frames. Measuring on a short window was the fix for double triggers; repeated notes (G♯ G♯ G♯) now come out separately on the Mary Had a Little Lamb take.
+- **String and fret:** `Fretboard` keeps a 4-fret hand window, treats open strings as free in open position, adds a small cost for jumping strings and prefers low frets. It places each note once and never moves it afterwards. After a chord it moves the hand to that chord's position. On the test take it produces e|4 2 0 2 4 4 4 · 2 2 2 · 4 7 7, a playable, typical fingering.
+- **Chord shapes:** `ChordShapes` has a common voicing for each of the 24 detected chords (open chords where they exist, otherwise E- or A-shape barres), all checked to contain exactly the chord's notes.
+- **Reference:** `fastlane_reference.py` (`note_events`, `Fretboard`, `ascii_tab`) mirrors the Swift version.
+
+**What we checked, and what's still a guess:**
+- **Single notes:** pitch accuracy is high. Fret position is a guess, *a* playable fingering rather than necessarily *yours*.
+- **Chords:** the shown shape is the library voicing, not the exact one played.
+- **Not handled:** bends, slides and hammer-ons (a bend reads as pitch changes).
+
+**Options for polyphonic transcription (later):**
+- **Spotify Basic Pitch** (Apache-2.0; ships Core ML/ONNX). On Todd's slow take it recovered the real voicings (e.g. Bm barre B2 F♯3 B3 D4 F♯4) but added octave ghost notes, and the library hasn't changed in over a year. Fine as a frozen model behind an interface.
+- **Newer guitar-specific research models** (e.g. TART, Fretting-Transformer, 2025) also predict string and fret.
+- **A hexaphonic pickup** (Roland GK / Fishman TriplePlay) would make string detection exact.
+
+---
+
+## 17. App structure and takes (2026-12-02)
+
+**Tabs:**
+- **Live:** compact jam companion. Big chord (tap for the diagram) with recent chords and, when a single note is picked, the note and a tuner. One row of key · tempo (beat dots) · energy. Instruments, then a 60-second chord timeline. The listen button stays pinned at the bottom. The eraser clears the history (chords, timeline, key) for a new song.
+- **Songs:** record panel with the live tab strip; turning the phone sideways while recording makes the tab full screen. Below it, the list of saved takes (title, length, key, BPM, chords). Swipe to delete.
+- **Speak:** placeholder listing the Guitar Speak features coming from the plugin.
+- **Settings** (4th tab, the only settings area): keep screen on, flats, chord shapes in tab, even out take volume, input info, the M0 Lab. A Settings tab fits Apple's guidance: tab bars are for top-level sections, and settings is one of the symbols Apple calls universally recognised.
+- **Take page:** play, scrub bar, *New take*, rename (pencil), ⋯ → share audio / delete (with confirmation). Rotating no longer swaps the page for the recorder; the full-screen tab only appears while recording sideways.
+
+**Takes:**
+- While recording, the input tap also writes the audio to `Documents/Takes/<id>/audio.caf` (`AudioFileSink`, no extra audio engine). Chords, notes, bar lines, key and tempo are collected at the same time, with times relative to the take start.
+- On stop, `TakeStore` saves `take.json` next to the audio. Stopping listening on the Live tab during a take saves it too.
+- **Take page:** play/pause with a playhead; **Tab** view (whole take, scrolls sideways and follows the playhead) and **Chart** view (four bars per row, every chord heard in each bar, current bar highlighted; 4-second blocks when no steady tempo was found). Tap any chord for its diagram. Rename from the toolbar.
+
+**Tab strip fixes (from the first device test):**
+- A chord is only written once it has rung for 0.25 s (0.4 s dropped the D and A on the fast Bm–G–D–A take).
+- Items keep a minimum spacing of 24 pt, and chord names closer than 40 pt are hidden instead of overlapping.
+- The time span scales with the screen width (48 pt per second), so landscape shows more time instead of stretching.
+- **Chords while picking:** single picked notes ring together, so the chord detector keeps reporting chords that nobody strummed. A chord's shape is drawn unless 3 or more picked notes fall within 1 s of it (a strum or the voice can produce the odd stray note; requiring just one hid strummed chords). Under picking, a chord held for at least 1.5 s shows its name only (arpeggios), and shorter ones are hidden and left out of the layout.
+
+**Fast picking:** when the 4096-sample pitch window is unclear after an onset (it can still hold the previous note), the newest 2048 samples are tried too.
+
+**One pluck, one note:** a pluck can make two flux bumps ~90 ms apart (pick noise, then the string), which gave double and triple notes. Each onset now records how much the level jumps at the attack (vs. the quietest of the 3 frames before). Re-picking the same note needs ≥ 4 dB and ≥ 0.15 s since the last one; a different note just mustn't fade. On the Mary take, real notes rose ≥ 5.9 dB and phantoms ≤ 2.7 dB, and the output is exactly the 26-note verse. Stray notes during strumming dropped from 12 to 8, during singing from 28 to 16.
+
+**Hand position (fingering):**
+- *Live:* a detected chord moves the hand to that chord's shape only while strumming. Mid-riff, passing "chords" (a Bm under a 12th-fret E-minor run) had yanked the tab to open position (7 5 3 0).
+- *Saved takes:* `Fretboard.bestFingering` re-chooses string and fret for the whole take at once (dynamic programming), so it can see the notes that come next. Staying inside a 4-fret window is nearly free, shifts cost more, and the fret preference is only a tie-breaker (otherwise many repeats of one note drag the hand down). Older takes are re-fingered when loaded.
+- *Octave slips:* fixed on saved takes only, where the next note is known: a lone note 10+ semitones from both neighbours (which are close to each other) moves by octaves toward them. A look-back-only rule live wrongly "corrected" real moves down the neck.
+- *Low picks:* a low note picked while the last one rings is two pitches at once, so YIN rarely gets under 0.15 and the pick was lost (the chord detector then showed chords). On a pick's last chance, the best YIN dip is accepted if it's a new note under 250 Hz with dip < 0.5, from a dark (high/low band < 3), strong (flux ≥ 13 × median), rising (≥ 4 dB) attack. Low riff: 24 → 32 notes; strummed takes unchanged.
+- *Slow single notes vs. chords:* a single low note's overtones match a chord template (low G → G/Gm), so slow picking down the low E string showed chord shapes. A chord is now also treated as picked when notes keep arriving at ≥ 1 per second (at least 2) for as long as it lasts; strums only throw the odd stray note. Picked takes: 19/20, 21/23, 9/9, 12/14 false chords hidden; strummed takes keep their chords (a long one may lose its shape but keeps its name). The chart view uses the same filter. Tried and rejected: "a note at the chord's start" alone (hid 2–9 real chords per strummed take), attack brightness (picked low notes overlap strums), overtone-series fit (a strum's low root explains most energy too).
+- *Fingering costs:* inside the window only the step from the last note and a little stretch count (charging distance from the window start made 16 repeated notes drag the hand); shifting up puts the new note at the top of the window, not the bottom.
+- *Regression:* `prototypes/regression.py` runs 6 takes (Mary, slow/fast strums, strum + sing, the lab fast riff, the Songs riff take); all pass.
+
+**Playback level:** saved takes are leveled to about -20 dBFS RMS (quiet takes up to +36 dB, loud ones down up to -12 dB) with a soft limiter above 0.8 of full scale. Every take plays back at the same comfortable level, below commercial-music loudness.
+
+**Next:** songwriter mode adds lyrics (SpeechAnalyzer, word timings) under the chords in the Chart view and exports ChordPro; the sung melody follows as a trail and later as notation.
+
+
+---
+
+## 18. Backlog (tabled 2026-12-02, revisit later)
+
+### Take page
+1. **Slow down without changing pitch** (50 % / 75 %; AVAudioUnitTimePitch) for learning fast passages.
+2. **Loop a section:** drag across the tab or chart to repeat it. Together with 1, the biggest practice win.
+3. **Tap a note or bar to jump there;** highlight the note that's playing.
+4. **Editor:** tap a note to fix string, fret or pitch; rename, add or delete a chord; drag a chord's start. Needed before the tab can be trusted for anything you share. Edits are saved in `take.json` and the regression set can use edited takes as ground truth.
+5. **Export:** tab as text/PDF, chords as ChordPro, later MusicXML (notation apps).
+6. **Transpose / capo view.**
+7. **Notes and tags:** a text field (lyric ideas), favourites.
+
+### Speak
+- **Note → sound bite mapping:** assign a specific clip (word, phrase, sound) to each note or fret, so playing a melody "says" a chosen sequence: a way to hold a conversation through the guitar. (Todd, 2026-12-02; idea only.)
+
+### App
+- Settings candidates: tuning reference (A = 440), chord commit speed, iRig channel roles (guitar / vocal).
+- Live: per-channel routing for the iRig Pro Duo I/O.
+
+## 19. Chord detection: honest status and the plan (2026-12-02)
+
+**Status.** The fast lane names chords by matching a 12-note chroma against **24 templates (major and minor triads only)**. It can't name C7, Cmaj7, sus, add9, slash or power chords at all; it snaps them to the nearest triad. It's also thrown off by a phone mic a few feet away, strings ringing between chords and pick noise. In Todd's 2026-12-02 test it got about half the chords of a short take and added others. On clean synthetic audio the same detector gets C and the 0-0-2-0-0-2 shape (Em with F♯ and A on top) right, so most of the loss is real-world audio, not the chord list.
+
+**Why "add every chord" alone won't fix it.** More templates on the same chroma make more chords look alike (Em7 vs G6 contain the same notes; 0-0-2-0-0-2 is Em(add9, add11) or Asus2/E depending on who names it). Template matching tops out well below what a guitarist expects; published chord-recognition systems that learn from data do clearly better, especially on larger vocabularies.
+
+**The plan (in order, each with a pass/fail gate):**
+1. **Build a labelled chord test set** (prerequisite): Todd plays ~30 chords (open, barre, 7ths, sus, his own shapes) 4 strums each in a fixed order, through the phone mic and later the iRig. Score = % of strums named right.
+2. **Guitar-voicing matching:** instead of 24 pitch-class templates, compare against a library of real guitar fingerings (each with its exact string pitches and overtones) on a log-frequency spectrum, plus a key-aware HMM so chords don't flicker. The guitar's own shape limits the search, it separates chords with the same notes in different voicings, and it gives the fingering for the tab directly. Name the result from its notes (C, Cmaj7, Em(add9)…).
+3. **If 2 falls short: note-level transcription** (Basic Pitch-style model through Core AI) → name the chord from the detected notes. Handles any chord; accuracy depends on the note model (Basic Pitch got the right voicings on the Bm take, with octave ghosts).
+4. **iRig direct input** removes room noise and the singer from the guitar signal.
+
+**Gate:** target ≥ 90 % on open and barre triads and ≥ 75 % on 7ths/sus/add chords on the test set via the phone mic. If step 2 plus 3 can't reach that, chord naming stays a "best guess" feature (chord *diagrams* from the player's own edits, not auto-detection) and the app leans on the parts that work (single-note tab, key, tempo, Speak).
+
+---
+
+## 20. Bringing the plugin to the iPhone: AUv3 inside the app (plan, 2026-12-02)
+
+**Goal:** the same Guitar Speak plugin that runs in Logic on the Mac, running on the iPhone with as close to the same behaviour as possible. First target: **Scene 12 "Sung Direct"** (each guitar note triggers a real singer's vowel, ah/eh/ee/oh/oo, re-pitched to the note with WORLD; voices Male 1, Mighty Man, Female 2, Female 8 from VocalSet), with **Scene 11 "Sung Vowels"** (the same vowels through the vocoder) nearly free alongside it.
+
+**How "the plugin inside the app" works on iOS: AUv3.**
+- iOS doesn't load the Mac's AU (`.component`, AUv2). Its plugin format is **AUv3**, an app extension that ships *inside* a container app. The GuitarSpeak iPhone app is that container.
+- JUCE builds AUv3 from the **same plugin source** (`FORMATS AUv3 Standalone` for iOS). Same processor, same scenes JSON, same DSP.
+- **Our app hosts it** with `AVAudioUnit.instantiate(with:)`: mic or iRig → Guitar Speak AU → speakers/amp. On iOS the extension runs in its own process (a little extra overhead; measure latency).
+- **Talking to it:** scene, voice pack, mix and so on are exposed as **AU parameters** (`AUParameterTree`), which SwiftUI reads and sets; presets travel as the AU's `fullState`. The plugin's own JUCE editor can also be shown (`requestViewController`), but on iPhone our own compact SwiftUI "Speak" screen bound to those parameters is the better UI; the JUCE editor stays for iPad and other hosts.
+- **Bonus:** other iOS hosts see it too: GarageBand, AUM, Loopy Pro, Logic Pro for iPad. Logic on the Mac also loads AUv3, so in time one format could cover both (keep AUv2 meanwhile).
+- **Versus linking the C++ engine straight into Swift (§7):** AUv3 is the quickest way to get the plugin's exact behaviour and works in other apps; the `GuitarSpeakEngine` refactor (Phase 1) can come later and wouldn't conflict (the AUv3 is just another wrapper around the same processor).
+
+**What has to change in the plugin build (from reading the code):**
+- **Portable already:** DSP, scenes, ClipBankPlayer, SungDirectPath, WORLD, YIN/onsets, vocoder, `.gspeak` bundles, AppleTTSSource (AVSpeech), CoreMIDI. The only explicitly Mac-only source is PiperTTSSource (runs a separate process; not allowed on iOS).
+- **CMake:** hardcoded macOS 13 / universal2; add an iOS configuration (Xcode generator, `CMAKE_SYSTEM_NAME=iOS`, arm64, iOS 27) and AUv3 + Standalone formats.
+- **Leave out on iOS for v1** (a `GUITAR_DSP_MOBILE` option): Piper, Ollama (no local server on the phone), whisper.cpp + its 150 MB model (SpeechAnalyzer replaces it later), ONNX Runtime / RAVE (Scene 5; Core AI later), the Scene 4 mic sidechain. `guitar_dsp_audio` currently links `guitar_dsp_ml` (ONNX), so that needs a stub.
+- **Files:** `AssetLocator` and `PrerenderCache` use JUCE "user app data". The app and the extension are separate sandboxes, so voice packs and bake caches go in a shared **App Group** container.
+- **Memory:** WORLD pre-renders 37 pitch variants (±18 semitones) of every grain, held in memory as float. Roughly 100+ MB per voice at 48 kHz; fine on a Mac, too much to hold several in an extension. Load only the selected voice; store variants as 16-bit (and possibly 24 kHz, enough for vowels).
+- **Pre-render time:** ~5 min per voice on the Mac, single-threaded, once (cached by bundle hash). On iPhone: render on first use in the background across all cores with a progress bar (the plugin already has "Loading vocals…"), or ship one default voice pre-baked in the app.
+- **Feedback:** built-in mic + speaker feeds back; headphones or the iRig to an amp for real use.
+
+**Milestones:**
+- **S0** iOS build of the plugin as an AUv3 with the v1 subset (Scenes 11 and 12, one voice pack). Todd builds in Xcode and pastes errors, as before.
+- **S1** Speak tab hosts it: input → AU → output; voice picker (4 voices), Sung Direct / Sung Vowels switch, mix; "Preparing voice…" progress.
+- **S2** Memory, bake time and latency on the iPhone 17 Pro; headphone and iRig checks.
+- **S3** More scenes: Say Text (AVSpeech → vocoder), Singing Mary, Vocal Guitar, then Conversation with Foundation Models + SpeechAnalyzer.
+
+**Unknowns:** this repo has never been built for iOS, so S0 will surface compile and link errors; out-of-process AUv3 latency and extension memory limits on the phone have to be measured.
+
+**Progress 2026-12-02 (evening):**
+- Feature flags: `AppPreferences::midiEnabled()` (off on iPhone, on on Mac). With it off, no MIDI router, no device polling, and the picker shows "(MIDI off)". MidiRouter logs only when its line changes.
+- Redraw rates: `src/app/UiRate.h` caps meter/readout timers at 15 Hz on iPhone (Mac unchanged).
+- Idle CPU of the plugin's standalone app on iPhone 17 Pro: ~205% (Debug) → ~108% (RelWithDebInfo) → ~55% (MIDI off) → ~47% (15 Hz redraws). Memory ~90 MB.
+- Host parameters exposed by the plugin: scene, voice, vowelAh..vowelOo, sensitivity (synced both ways at 15 Hz).
+- GuitarSpeak Speak tab (Option B): native controls bound to those parameters (scene, voice, vowels, sensitivity, volume), speaker-feedback guard, "Plugin screen" sheet for everything else. Builds; awaiting a headphone test.

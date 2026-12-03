@@ -24,7 +24,7 @@ SayPanel::SayPanel(PluginProcessor& processor) : processor_(processor) {
     genOldBtn_.onClick  = [this] { generateSong(ai::PersonaId::SongOldGuitar); };
     genRockBtn_.onClick = [this] { generateSong(ai::PersonaId::SongRockingGuitar); };
     saveBtn_.onClick    = [this] { saveCurrentSong(); };
-    loadCombo_.setTextWhenNothingSelected("Load saved song…");
+    loadCombo_.setTextWhenNothingSelected("Load saved song...");
     loadCombo_.setTextWhenNoChoicesAvailable("(no saved songs)");
     loadCombo_.onChange = [this] { loadSelectedSong(); };
     addAndMakeVisible(genOldBtn_);
@@ -85,7 +85,7 @@ void SayPanel::say() {
     pendingExpiryMs_ = juce::Time::currentTimeMillis() + kSynthTimeoutMs;
 
     sayButton_.setEnabled(false);
-    sayButton_.setButtonText("…");
+    sayButton_.setButtonText("...");
     input_.setEnabled(false);
 
     processor_.enqueueSayText(text);
@@ -163,7 +163,7 @@ void SayPanel::generateSong(ai::PersonaId p) {
     songGenerating_ = true;
     genOldBtn_.setEnabled(false);
     genRockBtn_.setEnabled(false);
-    statusLabel_.setText("Generating song (5-15s)…", juce::dontSendNotification);
+    statusLabel_.setText("Generating song (5-15s)...", juce::dontSendNotification);
 
     // safeThis: SayPanel lives as long as the editor; if the editor is
     // closed mid-flight the callback is still safe to fire because
@@ -201,7 +201,7 @@ void SayPanel::onSongResponse(const juce::String& text, const juce::String& erro
 void SayPanel::saveCurrentSong() {
     const auto current = input_.getText().trim().toStdString();
     if (current.empty()) {
-        statusLabel_.setText("Nothing to save — text box is empty.",
+        statusLabel_.setText("Nothing to save - text box is empty.",
                              juce::dontSendNotification);
         return;
     }

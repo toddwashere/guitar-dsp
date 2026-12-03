@@ -121,7 +121,7 @@ void SungDirectPanel::setLoadStatus(LoadStatus status, int progressPercent) {
             break;
         case LoadStatus::Loading: {
             loadStatusLabel_.setVisible(true);
-            const auto txt = juce::String("Loading vocals… ")
+            const auto txt = juce::String("Loading vocals... ")
                            + juce::String(progressPercent) + "%";
             loadStatusLabel_.setText(txt, juce::dontSendNotification);
             break;

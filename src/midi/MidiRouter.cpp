@@ -62,8 +62,12 @@ void MidiRouter::refresh() {
             if (!names.empty()) names += ", ";
             names += w.name.toStdString();
         }
-        std::fprintf(stderr, "[MidiRouter] wanted=[%s] (of %d available)\n",
-                     names.c_str(), (int)infos.size());
+        // Only when it changes: the 2 s hot-plug poll used to print this forever.
+        const std::string line = "wanted=[" + names + "] (of " + std::to_string(infos.size()) + " available)";
+        if (line != lastLogLine_) {
+            std::fprintf(stderr, "[MidiRouter] %s\n", line.c_str());
+            lastLogLine_ = line;
+        }
     }
 
     // Close any open inputs that aren't in `wanted`.

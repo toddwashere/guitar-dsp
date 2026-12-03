@@ -49,9 +49,16 @@ public:
     // bundle that produced them — a re-built bundle gets a different hash.
     static std::string hashBytes(const void* data, std::size_t numBytes);
 
-    // Cache file path for a given bundle hash, under the user's app-data
-    // directory. Creates the parent directory if missing.
+    // Cache file path for a given bundle hash. A pre-baked file shipped with the
+    // app (see addSearchDirectory / tools/gspeak_bake) wins if it exists;
+    // otherwise the path is under the user's app-data directory (created if
+    // missing), where a first-activation render gets written.
     static juce::File pathForHash(const std::string& bundleHash);
+
+    // Read-only directories holding pre-baked <hash>.bake files, checked before
+    // the app-data cache (e.g. <assets>/prebake in the app bundle). Call at
+    // startup, from the message thread.
+    static void addSearchDirectory(const juce::File& directory);
 
     // Try to load a cache file. Returns nullopt if missing, header mismatch,
     // semitone-range mismatch, or any I/O error.

@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "SpectrumAnalyzer.h"
 
 #include "PluginProcessor.h"
@@ -35,7 +36,7 @@ float freqToNormX(float hz) {
 SpectrumAnalyzer::SpectrumAnalyzer(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
     std::fill(displayDb_.begin(), displayDb_.end(), kMinDb);
-    startTimerHz(kTimerHz);
+    startTimerHz(gspeak::ui::refreshHz(kTimerHz));
 }
 
 SpectrumAnalyzer::~SpectrumAnalyzer() { stopTimer(); }

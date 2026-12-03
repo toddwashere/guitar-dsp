@@ -48,6 +48,20 @@ void AppPreferences::setCannedFallbackOnLlmError(bool b) {
     save();
 }
 
+bool AppPreferences::midiEnabled() const {
+#if JUCE_IOS
+    constexpr bool platformDefault = false;
+#else
+    constexpr bool platformDefault = true;
+#endif
+    return xml_.getBoolAttribute("midi_enabled", platformDefault);
+}
+
+void AppPreferences::setMidiEnabled(bool b) {
+    xml_.setAttribute("midi_enabled", b);
+    save();
+}
+
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
              .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");

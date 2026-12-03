@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "WaveformView.h"
 
 #include "PluginProcessor.h"
@@ -31,7 +32,7 @@ const juce::Colour kLabel        = juce::Colour::fromRGB(120, 130, 150);
 
 WaveformView::WaveformView(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
-    startTimerHz(kTimerHz);
+    startTimerHz(gspeak::ui::refreshHz(kTimerHz));
 
     saveButton_.onClick   = [this] { onSavePressed_(); };
     loadButton_.onClick   = [this] { onLoadPressed_(); };

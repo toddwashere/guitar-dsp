@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "app/ConversationPanel.h"
 #include <cstdio>
 
@@ -18,7 +19,7 @@ ConversationPanel::ConversationPanel(ai::ConversationEngine& e,
     recordBtn_.onClick = [this]{ onRecord(); };
     clearBtn_.onClick  = [this]{ onClear(); };
     recomposeTranscript();
-    startTimerHz(20);
+    startTimerHz(gspeak::ui::refreshHz(20));
 }
 
 void ConversationPanel::resized() {

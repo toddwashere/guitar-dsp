@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "WordReadout.h"
 
 #include "PluginProcessor.h"
@@ -8,7 +9,7 @@ namespace guitar_dsp {
 
 WordReadout::WordReadout(PluginProcessor& processor) : processor_(processor) {
     setOpaque(true);
-    startTimerHz(30);
+    startTimerHz(gspeak::ui::refreshHz(30));
 }
 
 WordReadout::~WordReadout() { stopTimer(); }

@@ -65,6 +65,8 @@ private:
     std::unique_ptr<AiSettingsPanel>   aiSettingsPanel_;
     juce::TextButton                   toggleAiSettingsBtn_ {"Settings"};
     juce::TextButton                   qaButton_ {"Q&A"};
+    juce::TextButton                   soundButton_;   // output mute; iPhone only
+    void updateSoundButton_();
 
     // Persona to restore when the Q&A toggle is turned off. Captured at the
     // moment the toggle is engaged; reflects whatever was active before.

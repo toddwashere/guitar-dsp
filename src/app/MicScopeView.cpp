@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "MicScopeView.h"
 #include "PluginProcessor.h"
 #include <algorithm>
@@ -15,7 +16,7 @@ const juce::Colour kLabel      = juce::Colour::fromRGB(120, 130, 145);
 MicScopeView::MicScopeView(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
     snapshot_.assign(processor_.micScopeBuffer().capacity(), 0.0f);
-    startTimerHz(30);
+    startTimerHz(gspeak::ui::refreshHz(30));
 }
 
 MicScopeView::~MicScopeView() { stopTimer(); }

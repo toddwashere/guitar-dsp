@@ -55,6 +55,12 @@ public:
     bool isBusesLayoutSupported(const BusesLayout& layouts) const override;
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
+    // Output mute (the "Sound" button). Silences what the plugin sends out but
+    // keeps listening, so meters and note detection still work. The iPhone
+    // standalone app starts muted: its built-in mic + speaker feed back.
+    bool isOutputMuted() const noexcept { return outputMuted_.load(std::memory_order_relaxed); }
+    void setOutputMuted(bool muted) noexcept { outputMuted_.store(muted, std::memory_order_relaxed); }
+
     // Override only to log — Logic may renegotiate channels or layouts under
     // the plugin (e.g. after a project load, sample-rate change, or sidechain
     // hookup). These transitions can silently break audio if state isn't
@@ -465,6 +471,7 @@ private:
     audio::MicCapture micCapture_;
     std::vector<float> monoScratch_;
 
+    std::atomic<bool>  outputMuted_ {false};
     std::atomic<float> inputPeak_   {0.0f};
     std::atomic<float> outputPeak_  {0.0f};
     std::atomic<float> gateGain_    {1.0f};
@@ -554,6 +561,29 @@ private:
     std::atomic<int>           silenceBlockStreak_ {0};
     class SilenceWatchdog;
     std::unique_ptr<SilenceWatchdog> silenceWatchdog_;
+
+    // ---- Host-visible parameters (AU / AUv3 parameter tree, Logic automation) ----
+    // The iPhone app's Speak screen drives the plugin through these. Kept in step
+    // both ways by ParameterSync (message thread, 15 Hz): a host change is applied
+    // to the scene engine; a change made in the plugin UI or by MIDI is written
+    // back to the parameter.
+public:
+    static constexpr int kMaxSceneId = 14;
+    static constexpr int kMaxVoiceIndex = 3;
+    static constexpr int kNumVowels = 5;   // ah eh ee oh oo (sung scenes 11/12)
+private:
+    juce::AudioParameterInt*   sceneParam_       = nullptr;
+    juce::AudioParameterInt*   voiceParam_       = nullptr;
+    juce::AudioParameterBool*  vowelParams_[kNumVowels] {};
+    juce::AudioParameterFloat* sensitivityParam_ = nullptr;
+    int           appliedScene_       = -1;
+    int           appliedVoice_       = -1;
+    std::uint32_t appliedVowelMask_   = 0x1F;
+    float         appliedSensitivity_ = 0.0f;
+    void createHostParameters_();
+    void syncHostParameters_();
+    class ParameterSync;
+    std::unique_ptr<ParameterSync> parameterSync_;
 
     // Conversational AI subsystem.
     std::unique_ptr<ai::AppPreferences>     prefs_;

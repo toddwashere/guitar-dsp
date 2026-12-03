@@ -56,7 +56,7 @@ private:
     // Song-generation controls.
     juce::TextButton genOldBtn_   {"Gen: Old Guitar"};
     juce::TextButton genRockBtn_  {"Gen: Rocking"};
-    juce::TextButton saveBtn_     {"Save…"};
+    juce::TextButton saveBtn_     {"Save..."};
     juce::ComboBox   loadCombo_;
     juce::Label      statusLabel_;
 

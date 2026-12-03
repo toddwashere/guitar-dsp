@@ -25,6 +25,10 @@ if(TARGET world)
 endif()
 
 # ---- ONNX Runtime (RAVE inference, scene 5) -----------------------------
+# Not on iPhone: src/ml uses RaveInferenceStub.cpp there (Core AI later).
+if(GUITAR_DSP_IOS)
+    return()
+endif()
 set(ONNX_VERSION "1.18.0")
 set(GUITAR_DSP_ONNX_VERSION "${ONNX_VERSION}" CACHE INTERNAL "ONNX Runtime version for bundling")
 if(APPLE)

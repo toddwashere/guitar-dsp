@@ -20,6 +20,12 @@ public:
     bool        cannedFallbackOnLlmError() const;
     void        setCannedFallbackOnLlmError(bool);
 
+    // MIDI foot-controller support (FCB1010 / any CoreMIDI input). When off, the
+    // plugin doesn't scan or open MIDI devices at all. Default: on for Mac, off on
+    // iPhone (no pedal there; the scan just costs CPU and log lines).
+    bool        midiEnabled() const;
+    void        setMidiEnabled(bool);
+
     static juce::File defaultPath();    // ~/Library/.../settings.xml
 
 private:

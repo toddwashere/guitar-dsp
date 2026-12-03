@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "app/RavePanel.h"
 
 namespace guitar_dsp::app {
@@ -72,7 +73,7 @@ RavePanel::RavePanel(audio::AudioGraph& graph,
         addAndMakeVisible(modelPicker_);
     }
 
-    startTimerHz(30);
+    startTimerHz(gspeak::ui::refreshHz(30));
 }
 
 void RavePanel::resized() {

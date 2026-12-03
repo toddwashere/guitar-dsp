@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "Oscilloscope.h"
 
 #include "PluginProcessor.h"
@@ -21,7 +22,7 @@ int findRisingZeroCrossing(const float* samples, int searchLength) {
 
 Oscilloscope::Oscilloscope(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
-    startTimerHz(kTimerHz);
+    startTimerHz(gspeak::ui::refreshHz(kTimerHz));
 }
 
 Oscilloscope::~Oscilloscope() { stopTimer(); }

@@ -1,3 +1,4 @@
+#include "UiRate.h"
 #include "NoteReadout.h"
 
 #include "PluginProcessor.h"
@@ -20,7 +21,7 @@ juce::String noteName(int midi) {
 
 NoteReadout::NoteReadout(PluginProcessor& p) : processor_(p) {
     setOpaque(true);
-    startTimerHz(30);
+    startTimerHz(gspeak::ui::refreshHz(30));
 }
 
 NoteReadout::~NoteReadout() { stopTimer(); }

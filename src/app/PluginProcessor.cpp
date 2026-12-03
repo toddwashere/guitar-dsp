@@ -47,7 +47,7 @@ public:
             ++stalledTicks_;
             if (stalledTicks_ == 8 && !stallLogged_) {  // 8 ticks @ 4 Hz = 2s
                 stallLogged_ = true;
-                log::warn("audio thread stopped — no processBlock for >2s; scene="
+                log::warn("audio thread stopped - no processBlock for >2s; scene="
                           + juce::String(p_.activeSceneId())
                           + " inCh="  + juce::String(p_.getLastInputChannelCount())
                           + " outCh=" + juce::String(p_.getLastOutputChannelCount()));
@@ -95,6 +95,83 @@ private:
     bool silenceLogged_ = false;
 };
 
+class PluginProcessor::ParameterSync : public juce::Timer {
+public:
+    explicit ParameterSync(PluginProcessor& p) : p_(p) { startTimerHz(15); }
+    ~ParameterSync() override { stopTimer(); }
+    void timerCallback() override { p_.syncHostParameters_(); }
+private:
+    PluginProcessor& p_;
+};
+
+void PluginProcessor::createHostParameters_() {
+    addParameter(sceneParam_ = new juce::AudioParameterInt(
+        juce::ParameterID{"scene", 1}, "Scene", 0, kMaxSceneId, 13));
+    addParameter(voiceParam_ = new juce::AudioParameterInt(
+        juce::ParameterID{"voice", 1}, "Voice", 0, kMaxVoiceIndex, 0));
+    static const char* const vowelIds[kNumVowels]   = {"vowelAh", "vowelEh", "vowelEe", "vowelOh", "vowelOo"};
+    static const char* const vowelNames[kNumVowels] = {"Vowel Ah", "Vowel Eh", "Vowel Ee", "Vowel Oh", "Vowel Oo"};
+    for (int i = 0; i < kNumVowels; ++i)
+        addParameter(vowelParams_[i] = new juce::AudioParameterBool(
+            juce::ParameterID{vowelIds[i], 1}, vowelNames[i], true));
+    addParameter(sensitivityParam_ = new juce::AudioParameterFloat(
+        juce::ParameterID{"sensitivity", 1}, "Note sensitivity",
+        juce::NormalisableRange<float>(-60.0f, 0.0f, 0.5f), -32.0f,
+        juce::AudioParameterFloatAttributes().withLabel("dB")));
+}
+
+void PluginProcessor::syncHostParameters_() {
+    // Scene. A parameter change since the last sync = the host asked; otherwise
+    // mirror whatever the plugin is doing (UI click, MIDI, restored state).
+    const int engineScene = sceneEngine_.getActiveSceneId();
+    const int wantScene = sceneParam_->get();
+    if (wantScene != appliedScene_) {
+        appliedScene_ = wantScene;
+        if (wantScene != engineScene) {
+            log::info("scene -> " + juce::String(wantScene) + " (host parameter)");
+            sceneEngine_.activateScene(wantScene);
+        }
+    } else if (engineScene >= 0 && engineScene <= kMaxSceneId && engineScene != wantScene) {
+        appliedScene_ = engineScene;
+        *sceneParam_ = engineScene;
+    }
+
+    // Voice pack for the current scene.
+    const int engineVoice = activeVoiceIndex();
+    const int wantVoice = voiceParam_->get();
+    if (wantVoice != appliedVoice_) {
+        appliedVoice_ = wantVoice;
+        if (wantVoice != engineVoice) setActiveVoiceIndex(wantVoice);
+    } else if (engineVoice >= 0 && engineVoice <= kMaxVoiceIndex && engineVoice != wantVoice) {
+        appliedVoice_ = engineVoice;
+        *voiceParam_ = engineVoice;
+    }
+
+    // Vowel on/off switches (sung scenes).
+    std::uint32_t wantMask = 0;
+    for (int i = 0; i < kNumVowels; ++i)
+        if (vowelParams_[i]->get()) wantMask |= (1u << i);
+    const std::uint32_t engineMask = sungVowelMask() & 0x1Fu;
+    if (wantMask != appliedVowelMask_) {
+        appliedVowelMask_ = wantMask;
+        if (wantMask != engineMask) setSungVowelMask(wantMask);
+    } else if (engineMask != wantMask) {
+        appliedVowelMask_ = engineMask;
+        for (int i = 0; i < kNumVowels; ++i) *vowelParams_[i] = ((engineMask >> i) & 1u) != 0;
+    }
+
+    // Note-onset sensitivity.
+    const float engineSens = onsetSensitivityDb();
+    const float wantSens = sensitivityParam_->get();
+    if (std::abs(wantSens - appliedSensitivity_) > 0.01f) {
+        appliedSensitivity_ = wantSens;
+        if (std::abs(wantSens - engineSens) > 0.01f) setOnsetSensitivityDb(wantSens);
+    } else if (std::abs(engineSens - wantSens) > 0.01f) {
+        appliedSensitivity_ = engineSens;
+        *sensitivityParam_ = engineSens;
+    }
+}
+
 class PluginProcessor::HostMidiPoller : public juce::Timer {
 public:
     explicit HostMidiPoller(PluginProcessor& p) : p_(p) { startTimerHz(30); }
@@ -141,6 +218,20 @@ PluginProcessor::PluginProcessor()
     log::init();
     log::info("PluginProcessor ctor wrapperType=" + juce::String((int)wrapperType));
 
+    // Pre-baked Sung Direct voices (tools/gspeak_bake → <repo>/prebake/<hash>.bake)
+    // load instantly instead of the ~5 min first-activation WORLD render.
+    // iPhone: <app>/assets/prebake (the iOS build stages <repo>/prebake there).
+    // Mac dev builds: read <repo>/prebake in place (not copied into the bundles,
+    // it's ~450 MB). An installed AU in Logic falls back to its app-data cache.
+    if (const auto shipped = AssetLocator::resolveRelativePath("prebake"); ! shipped.empty())
+        audio::PrerenderCache::addSearchDirectory(juce::File(juce::String(shipped)));
+    if (const auto source = AssetLocator::resolveSourceRelativePath("../prebake"); ! source.empty())
+        audio::PrerenderCache::addSearchDirectory(juce::File(juce::String(source)));
+
+    prefs_ = std::make_unique<ai::AppPreferences>(ai::AppPreferences::defaultPath());
+
+    // MIDI is optional (see AppPreferences::midiEnabled): off by default on iPhone.
+    if (prefs_->midiEnabled())
     midiRouter_ = std::make_unique<midi::MidiRouter>(
         [this, weakAlive = std::weak_ptr<std::atomic<bool>>(alive_)]
         (const juce::MidiMessage& msg) {
@@ -201,8 +292,18 @@ PluginProcessor::PluginProcessor()
     // "audio thread stopped firing processBlock" — one log line per event.
     silenceWatchdog_ = std::make_unique<SilenceWatchdog>(*this);
 
+    // Host-visible parameters (scene, voice, vowels, sensitivity) and their sync.
+#if JUCE_IOS
+    if (juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone)
+        setOutputMuted(true);
+#endif
+    createHostParameters_();
+    appliedScene_ = sceneParam_->get();
+    appliedVoice_ = voiceParam_->get();
+    appliedSensitivity_ = sensitivityParam_->get();
+    parameterSync_ = std::make_unique<ParameterSync>(*this);
+
     // Conversational AI subsystem.
-    prefs_ = std::make_unique<ai::AppPreferences>(ai::AppPreferences::defaultPath());
 
     whisper_ = std::make_unique<ai::WhisperTranscriber>(
         juce::File(juce::String(AssetLocator::whisperModelPath())));
@@ -222,6 +323,7 @@ PluginProcessor::~PluginProcessor() {
     // already queued by MidiRouter will see this and bail out instead
     // of dereferencing a half-destroyed `this`.
     alive_->store(false, std::memory_order_release);
+    parameterSync_.reset();   // stop syncing before the scene engine and graph go away
     log::info("PluginProcessor dtor");
 }
 
@@ -387,7 +489,7 @@ bool PluginProcessor::tryAutoLoadGspeak_(const scenes::Scene& scene) {
     if (path.empty()) {
         if (ttsStatusBar_)
             ttsStatusBar_->flashMessage(
-                juce::String(resolved) + " missing — using fallback", 5000);
+                juce::String(resolved) + " missing - using fallback", 5000);
         return false;
     }
     juce::File file(path);
@@ -395,7 +497,7 @@ bool PluginProcessor::tryAutoLoadGspeak_(const scenes::Scene& scene) {
     if (!loaded.has_value()) {
         if (ttsStatusBar_)
             ttsStatusBar_->flashMessage(
-                juce::String(resolved) + " missing — using fallback", 5000);
+                juce::String(resolved) + " missing - using fallback", 5000);
         return false;
     }
 
@@ -825,6 +927,12 @@ std::string PluginProcessor::takePendingAutoSay() {
 }
 
 void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages) {
+    // Clears the output on every way out of this function while muted.
+    struct OutputMuteGuard {
+        juce::AudioBuffer<float>& b; const bool muted;
+        ~OutputMuteGuard() { if (muted) b.clear(); }
+    } outputMuteGuard { buffer, isOutputMuted() };
+
     // Plugin host MIDI -> pending scene (applied on the message thread by
     // HostMidiPoller). Lock-free; safe on the audio thread.
     if (wrapperType != wrapperType_Standalone) {

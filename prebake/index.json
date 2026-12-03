@@ -1,0 +1,41 @@
+{
+  "tool": "gspeak_bake",
+  "voices": [
+    {
+      "gspeak": "scene11_sung_m1.gspeak",
+      "bake": "3b37d1dd031233f1fb6fd80221d4bdc8.bake",
+      "bundleHash": "3b37d1dd031233f1fb6fd80221d4bdc8",
+      "sampleRate": 48000,
+      "grains": 16,
+      "semitoneRange": 18,
+      "bytes": 108090036
+    },
+    {
+      "gspeak": "scene11_sung_m10.gspeak",
+      "bake": "dd8f8f7720eceb307f13e029af2001d1.bake",
+      "bundleHash": "dd8f8f7720eceb307f13e029af2001d1",
+      "sampleRate": 48000,
+      "grains": 19,
+      "semitoneRange": 18,
+      "bytes": 112246368
+    },
+    {
+      "gspeak": "scene11_sung_f2.gspeak",
+      "bake": "be393955f5a9a63d9bc1b9af6848ceec.bake",
+      "bundleHash": "be393955f5a9a63d9bc1b9af6848ceec",
+      "sampleRate": 48000,
+      "grains": 19,
+      "semitoneRange": 18,
+      "bytes": 112352928
+    },
+    {
+      "gspeak": "scene11_sung_f8.gspeak",
+      "bake": "ddcf70d42ef92f1c90af5ced9fa67f6d.bake",
+      "bundleHash": "ddcf70d42ef92f1c90af5ced9fa67f6d",
+      "sampleRate": 48000,
+      "grains": 19,
+      "semitoneRange": 18,
+      "bytes": 111571488
+    }
+  ]
+}

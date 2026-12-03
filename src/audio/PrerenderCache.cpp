@@ -5,6 +5,8 @@
 #include <fstream>
 #include <iostream>
 #include <vector>
+#include <algorithm>
+#include <mutex>
 
 namespace guitar_dsp::audio {
 
@@ -60,7 +62,27 @@ std::string PrerenderCache::hashBytes(const void* data, std::size_t numBytes) {
     return std::string(hex);
 }
 
+namespace {
+std::mutex& searchLock() { static std::mutex m; return m; }
+std::vector<juce::File>& searchDirectories() { static std::vector<juce::File> dirs; return dirs; }
+}
+
+void PrerenderCache::addSearchDirectory(const juce::File& directory) {
+    std::lock_guard<std::mutex> lock(searchLock());
+    auto& dirs = searchDirectories();
+    if (std::find(dirs.begin(), dirs.end(), directory) == dirs.end())
+        dirs.push_back(directory);
+}
+
 juce::File PrerenderCache::pathForHash(const std::string& bundleHash) {
+    {
+        // Pre-baked voices shipped with the app (tools/gspeak_bake) come first.
+        std::lock_guard<std::mutex> lock(searchLock());
+        for (const auto& dir : searchDirectories()) {
+            const auto shipped = dir.getChildFile(juce::String(bundleHash) + ".bake");
+            if (shipped.existsAsFile()) return shipped;
+        }
+    }
     const auto root = juce::File::getSpecialLocation(
         juce::File::userApplicationDataDirectory)
         .getChildFile("Guitar Speak")
@@ -169,7 +191,7 @@ bool PrerenderCache::write(const juce::File& bakeFile,
     const int numRatios = 2 * semitoneRange + 1;
     for (const auto& g : grains) {
         if (! g.grain || g.grain->preRendered.empty()) {
-            std::cerr << "[PrerenderCache] empty grain — skipping write\n";
+            std::cerr << "[PrerenderCache] empty grain - skipping write\n";
             return false;
         }
         const auto& pr0 = g.grain->preRendered[0];

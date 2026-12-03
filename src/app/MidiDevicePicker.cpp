@@ -22,8 +22,13 @@ MidiDevicePicker::MidiDevicePicker(PluginProcessor& processor)
     combo_.onChange = [this] { onSelectionChange(); };
     addAndMakeVisible(combo_);
 
-    refreshItems();
-    startTimerHz(kPollHz);
+    if (processor_.appPreferences().midiEnabled()) {
+        refreshItems();
+        startTimerHz(kPollHz);
+    } else {
+        combo_.setTextWhenNothingSelected("(MIDI off)");
+        combo_.setEnabled(false);
+    }
 }
 
 MidiDevicePicker::~MidiDevicePicker() {

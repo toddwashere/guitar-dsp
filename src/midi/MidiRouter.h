@@ -67,6 +67,7 @@ private:
     MessageCallback callback_;
     juce::String    preferredName_;  // empty = auto-pick
     std::vector<std::unique_ptr<juce::MidiInput>> openInputs_;
+    std::string lastLogLine_;
 };
 
 } // namespace guitar_dsp::midi

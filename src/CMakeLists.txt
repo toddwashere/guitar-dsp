@@ -12,6 +12,18 @@ target_compile_features(guitar_dsp_util PUBLIC cxx_std_20)
 
 target_link_libraries(guitar_dsp_util PUBLIC juce::juce_core)
 
+# iPhone (GUITAR_DSP_IOS): Piper and whisper.cpp can't ship there, so the same
+# classes are built from stand-ins that report "not available on iPhone".
+if(GUITAR_DSP_IOS)
+    set(GUITAR_DSP_PIPER_SOURCE   audio/PiperTTSSourceStub.cpp)
+    set(GUITAR_DSP_WHISPER_SOURCE ai/WhisperTranscriberStub.cpp)
+    set(GUITAR_DSP_WHISPER_LIB)
+else()
+    set(GUITAR_DSP_PIPER_SOURCE   audio/PiperTTSSource.cpp)
+    set(GUITAR_DSP_WHISPER_SOURCE ai/WhisperTranscriber.cpp)
+    set(GUITAR_DSP_WHISPER_LIB    whisper)
+endif()
+
 # Audio module library — pure C++, no JUCE dependency.
 # Modules added here as they are implemented.
 add_library(guitar_dsp_audio STATIC
@@ -22,7 +34,7 @@ add_library(guitar_dsp_audio STATIC
     audio/TTSClipPlayer.cpp
     audio/PrebakedTTSSource.cpp
     audio/AppleTTSSource.mm
-    audio/PiperTTSSource.cpp
+    ${GUITAR_DSP_PIPER_SOURCE}
     audio/TTSPrewarmer.cpp
     audio/TTSSynthChain.cpp
     audio/Crusher.cpp
@@ -98,7 +110,7 @@ add_library(guitar_dsp_ai STATIC
     ai/JuceHttpTransport.cpp
     ai/AnthropicClient.cpp
     ai/OllamaClient.cpp
-    ai/WhisperTranscriber.cpp
+    ${GUITAR_DSP_WHISPER_SOURCE}
     ai/ConversationEngine.cpp
 )
 
@@ -111,7 +123,7 @@ target_link_libraries(guitar_dsp_ai
         juce::juce_core
         juce::juce_events
     PRIVATE
-        whisper
+        ${GUITAR_DSP_WHISPER_LIB}
 )
 
 add_library(guitar_dsp_midi STATIC

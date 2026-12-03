@@ -25,7 +25,12 @@ PluginEditor::PluginEditor(PluginProcessor& p)
     // per-scene + view toggles now hide most chrome by default.
     setSize(720, 620);
     setResizable(true, true);
+#if JUCE_IOS
+    // iPhone in landscape is about 874 x 402 points: let the editor fill it.
+    setResizeLimits(320, 320, 1800, 1200);
+#else
     setResizeLimits(520, 420, 1800, 1200);
+#endif
     addAndMakeVisible(diagnosticPanel_);
     addAndMakeVisible(sceneIndicator_);
     addAndMakeVisible(wordReadout_);
@@ -69,6 +74,15 @@ PluginEditor::PluginEditor(PluginProcessor& p)
         processor_.personaRegistry(),
         processor_.httpTransport());
     addChildComponent(*aiSettingsPanel_);   // hidden by default (overlay)
+
+#if JUCE_IOS
+    addAndMakeVisible(soundButton_);
+    soundButton_.onClick = [this] {
+        processor_.setOutputMuted(!processor_.isOutputMuted());
+        updateSoundButton_();
+    };
+    updateSoundButton_();
+#endif
 
     addAndMakeVisible(toggleAiSettingsBtn_);
     toggleAiSettingsBtn_.setClickingTogglesState(true);
@@ -262,6 +276,10 @@ void PluginEditor::resized() {
     if (conversationPanel_) conversationPanel_->setVisible(showChat);
 
     // --- Top fixed band --------------------------------------------------
+#if JUCE_IOS
+    // Big, always-there Sound button so feedback can be stopped in one tap.
+    soundButton_.setBounds(bounds.removeFromTop(44).reduced(6, 4).removeFromRight(160));
+#endif
     diagnosticPanel_.setBounds(bounds.removeFromTop(62));
     sceneIndicator_.setBounds(bounds.removeFromTop(48));
     if (showWordReadout) wordReadout_.setBounds(bounds.removeFromTop(44));
@@ -359,6 +377,13 @@ bool PluginEditor::keyPressed(const juce::KeyPress& key, juce::Component*) {
         default: break;
     }
     return false;
+}
+
+void PluginEditor::updateSoundButton_() {
+    const bool muted = processor_.isOutputMuted();
+    soundButton_.setButtonText(muted ? "Sound off - tap for on" : "Sound on - tap to mute");
+    soundButton_.setColour(juce::TextButton::buttonColourId,
+                           muted ? juce::Colour(0xff3a3f4a) : juce::Colour(0xffb3261e));
 }
 
 } // namespace guitar_dsp

@@ -109,7 +109,7 @@ void ConversationEngine::runEndTurn() {
         // Most common cause in Logic: sidechain mic not routed → silent buffer.
         // In standalone: input device is mono, or mic level is too low.
         { std::lock_guard lk(errorMutex_);
-          lastError_ = "didn't hear anything — check mic input (Logic: enable Side Chain in plugin window)"; }
+          lastError_ = "didn't hear anything - check mic input (Logic: enable Side Chain in plugin window)"; }
         state_.store(State::Error); return;
     }
 

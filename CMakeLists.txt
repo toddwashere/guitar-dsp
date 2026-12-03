@@ -1,16 +1,36 @@
 cmake_minimum_required(VERSION 3.22)
+
+# iPhone: only an optimised-with-symbols configuration. Xcode's Debug config runs
+# JUCE at -O0 (5-10x slower audio code; ~200% CPU at idle on the phone) and stops
+# on every JUCE assertion; RelWithDebInfo is -O2 -g with assertions off, still
+# debuggable. Must be set before project().
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(CMAKE_CONFIGURATION_TYPES "RelWithDebInfo" CACHE STRING "" FORCE)
+endif()
 project(guitar_dsp VERSION 0.1.0 LANGUAGES C CXX OBJCXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# macOS deployment target — must support AVSpeechSynthesizer neural voices
-set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "macOS deployment target")
+# iPhone build: cmake -G Xcode -DCMAKE_SYSTEM_NAME=iOS (see apps/ios/README.md,
+# "Plugin on iPhone"). Builds the plugin as an AUv3 inside a small iOS app; the
+# Mac-only pieces (Piper, whisper.cpp, ONNX/RAVE) are swapped for stand-ins.
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(GUITAR_DSP_IOS ON)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "27.0" CACHE STRING "iOS deployment target")
+    set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "iOS architectures")
+    set(GUITAR_DSP_AUTO_FETCH_ASSETS OFF CACHE BOOL "" FORCE)
+    add_compile_definitions(GUITAR_DSP_IOS=1)
+else()
+    set(GUITAR_DSP_IOS OFF)
+    # macOS deployment target — must support AVSpeechSynthesizer neural voices
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "macOS deployment target")
 
-# Build the universal2 binary on macOS for portability
-if(APPLE)
-    set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+    # Build the universal2 binary on macOS for portability
+    if(APPLE)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "macOS architectures")
+    endif()
 endif()
 
 # Optional sanitizers for debug builds
@@ -74,8 +94,10 @@ add_subdirectory(external)
 # Pull in JUCE
 add_subdirectory(external/JUCE)
 
-# Pull in Catch2
+# Pull in Catch2 (tests are Mac/desktop only)
+if(NOT GUITAR_DSP_IOS)
 add_subdirectory(external/Catch2)
+endif()
 
 # Pull in whisper.cpp (STT). Skip its examples + tests + server — we only need the lib.
 # Disable native-arch optimisation: we build universal2 (arm64 + x86_64) so -march=native
@@ -89,14 +111,18 @@ set(GGML_NATIVE            OFF CACHE BOOL "" FORCE)
 # has narrowing-conversion errors that break compilation with our Clang flags.
 set(GGML_METAL             OFF CACHE BOOL "" FORCE)
 set(GGML_BLAS              OFF CACHE BOOL "" FORCE)
+if(NOT GUITAR_DSP_IOS)   # iPhone: SpeechAnalyzer later; WhisperTranscriberStub.cpp meanwhile
 add_subdirectory(external/whisper.cpp)
+endif()
 
 # Application source tree
 add_subdirectory(src)
 
+if(NOT GUITAR_DSP_IOS)
 # Tools (fixture generators, offline test harnesses)
 add_subdirectory(tools)
 
 # Test tree
 enable_testing()
 add_subdirectory(tests)
+endif()

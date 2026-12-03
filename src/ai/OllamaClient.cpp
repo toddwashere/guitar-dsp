@@ -8,7 +8,7 @@ OllamaClient::OllamaClient(IHttpTransport& h, std::string e, std::string m)
     : http_(h), endpoint_(std::move(e)), modelTag_(std::move(m)) {}
 
 std::string OllamaClient::displayName() const {
-    return modelTag_ + " (local — Ollama)";
+    return modelTag_ + " (local - Ollama)";
 }
 
 std::string OllamaClient::statusText() const {
@@ -45,7 +45,7 @@ LlmReply OllamaClient::generate(const LlmRequest& req, CancellationToken* cancel
     LlmReply out;
     if (resp.status == 0)   { out.error = "Ollama: not running"; return out; }
     if (resp.status == 404) {
-        out.error = "model not found locally — run: ollama pull " + modelTag_;
+        out.error = "model not found locally - run: ollama pull " + modelTag_;
         return out;
     }
     if (resp.status >= 500) { out.error = "Ollama service error"; return out; }

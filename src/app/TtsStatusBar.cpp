@@ -76,7 +76,7 @@ void TtsStatusBar::mouseDown(const juce::MouseEvent& e) {
                 .withMessage(ok ? detail
                                 : detail + "\n\n"
                                   "These status pills are read-only "
-                                  "indicators — selecting which engine plays "
+                                  "indicators - selecting which engine plays "
                                   "is done by the active scene.")
                 .withButton("OK"),
             nullptr);
@@ -84,7 +84,7 @@ void TtsStatusBar::mouseDown(const juce::MouseEvent& e) {
 
     if (applePillRect_.contains(e.getPosition())) {
         info("Apple TTS", true,
-             "AVSpeechSynthesizer — bundled with macOS. Always available "
+             "AVSpeechSynthesizer - bundled with macOS. Always available "
              "in the standalone; in an AU host it depends on the host "
              "pumping its main run loop (Logic does; auval does not).");
         return;
