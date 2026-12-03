@@ -486,6 +486,7 @@ void SimpleView::timerCallback() {
     }
 
     repaint(card_);
+    repaint(packBar_);
 }
 
 // ---------------------------------------------------------------------------
@@ -678,6 +679,11 @@ void SimpleView::paintPackBar(juce::Graphics& g) {
     auto mc = moreBtn_.toFloat().withSizeKeepingCentre(22.0f, 22.0f);
     g.setColour(P::text2()); g.drawEllipse(mc, 1.6f);
     for (int i = -1; i <= 1; ++i) g.fillEllipse(mc.getCentreX() + 4.5f * static_cast<float>(i) - 1.3f, mc.getCentreY() - 1.3f, 2.6f, 2.6f);
+    if (currentMode() != Mode::Other && isDirty()) {   // unsaved changes
+        const auto dot = juce::Rectangle<float>(static_cast<float>(moreBtn_.getRight()) - 13.0f, static_cast<float>(moreBtn_.getY()) + 5.0f, 8.0f, 8.0f);
+        g.setColour(P::surface()); g.fillEllipse(dot.expanded(2.0f));
+        g.setColour(accent()); g.fillEllipse(dot);
+    }
 }
 
 void SimpleView::paintCard(juce::Graphics& g) {
@@ -915,35 +921,6 @@ void SimpleView::paintSynthScope(juce::Graphics& g, juce::Rectangle<int> r) {
 }
 
 // ---------------------------------------------------------------------------
-juce::String SimpleView::packName() const {
-    const auto& s = processor_.sceneEngine().getActiveScene();
-    switch (currentMode()) {
-        case Mode::Sing: {
-            const int idx = processor_.activeVoiceIndex();
-            if (idx >= 0 && idx < static_cast<int>(s.voicePacks.size()))
-                return juce::String(s.voicePacks[static_cast<std::size_t>(idx)].label);
-            return "Voice";
-        }
-        case Mode::Talk: {
-            auto t = sayText_.getText().trim().replaceCharacters("\n", " ");
-            return t.isEmpty() ? juce::String("New phrase") : t.upToFirstOccurrenceOf(",", false, false).substring(0, 32);
-        }
-        case Mode::Synth: {
-            const auto cur = processor_.synthSettingsFromParams();
-            for (const auto& p : audio::GuitarSynth::presets()) {
-                const auto& q = p.settings;
-                if (q.sound == cur.sound && std::abs(q.tone - cur.tone) < 0.006f && std::abs(q.drive - cur.drive) < 0.006f
-                    && std::abs(q.glide - cur.glide) < 0.006f && std::abs(q.space - cur.space) < 0.006f
-                    && std::abs(q.wah - cur.wah) < 0.006f && std::abs(q.talk - cur.talk) < 0.006f
-                    && std::abs(q.sub - cur.sub) < 0.006f)
-                    return p.name;
-            }
-            return "Custom (unsaved)";
-        }
-        default: return juce::String(s.name);
-    }
-}
-
 juce::String SimpleView::outputText() const {
     switch (currentMode()) {
         case Mode::Sing: {
@@ -1013,57 +990,242 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Packs
+Pack::Mode SimpleView::packMode() const {
+    switch (currentMode()) {
+        case Mode::Talk:  return Pack::Mode::Talk;
+        case Mode::Synth: return Pack::Mode::Synth;
+        default:          return Pack::Mode::Sing;
+    }
+}
+
+Pack SimpleView::stateAsPack() const {
+    Pack p;
+    p.mode = packMode();
+    p.mix = processor_.mixWet();
+    p.sensitivityDb = processor_.sensitivityDbParam();
+    switch (p.mode) {
+        case Pack::Mode::Sing: {
+            p.voiceIndex = processor_.activeVoiceIndex();
+            const auto& s = processor_.sceneEngine().getActiveScene();
+            if (p.voiceIndex >= 0 && p.voiceIndex < static_cast<int>(s.voicePacks.size()))
+                p.voiceLabel = s.voicePacks[static_cast<std::size_t>(p.voiceIndex)].label;
+            p.vowelMask = processor_.sungVowelMask();
+            break;
+        }
+        case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
+        case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
+    }
+    return p;
+}
+
+Pack& SimpleView::currentPack() {
+    auto& slot = current_[static_cast<std::size_t>(packMode())];
+    if (!slot) {
+        // Nothing loaded yet: describe what's playing as a built-in.
+        Pack p = stateAsPack();
+        p.builtIn = true;
+        if (p.mode == Pack::Mode::Sing) p.name = p.voiceLabel.empty() ? "Voice" : p.voiceLabel;
+        else if (p.mode == Pack::Mode::Talk) p.name = "New phrase";
+        else {
+            p.name = "Custom";
+            for (const auto& pr : audio::GuitarSynth::presets()) {
+                Pack q = p; q.synth = pr.settings;
+                if (q.sameSettings(p)) { p.name = pr.name; break; }
+            }
+        }
+        p.id = Pack::idFromSeed(std::string("builtin/") + Pack::modeName(p.mode) + "/" + p.name);
+        slot = p;
+    }
+    return *slot;
+}
+
+bool SimpleView::isDirty() const {
+    const auto& slot = current_[static_cast<std::size_t>(packMode())];
+    return slot.has_value() && !slot->sameSettings(stateAsPack());
+}
+
+juce::String SimpleView::packName() const {
+    if (currentMode() == Mode::Other) return juce::String(processor_.sceneEngine().getActiveScene().name);
+    const auto& slot = current_[static_cast<std::size_t>(packMode())];
+    if (slot) return juce::String(slot->name);
+    return const_cast<SimpleView*>(this)->currentPack().name;
+}
+
+void SimpleView::applyPack(const Pack& pack) {
+    const Mode want = pack.mode == Pack::Mode::Sing ? Mode::Sing
+                    : pack.mode == Pack::Mode::Talk ? Mode::Talk : Mode::Synth;
+    const bool switching = currentMode() != want;
+    if (switching) setMode(want);
+    current_[static_cast<std::size_t>(pack.mode)] = pack;
+
+    auto apply = [this, pack] {
+        processor_.setMixWet(pack.mix);
+        processor_.setSensitivityDb(pack.sensitivityDb);
+        if (pack.mode == Pack::Mode::Sing) {
+            const auto& s = processor_.sceneEngine().getActiveScene();
+            int idx = pack.voiceIndex;
+            for (std::size_t i = 0; i < s.voicePacks.size(); ++i)
+                if (!pack.voiceLabel.empty() && s.voicePacks[i].label == pack.voiceLabel) idx = static_cast<int>(i);
+            if (idx != processor_.activeVoiceIndex()) processor_.setActiveVoiceIndex(idx);
+            processor_.setSungVowelMask(pack.vowelMask);
+        } else if (pack.mode == Pack::Mode::Talk) {
+            if (sayText_.getText().trim() != juce::String(pack.text).trim()) {
+                sayText_.setText(juce::String(pack.text), false);
+                sayTypedText();
+            }
+        } else {
+            processor_.setSynthSettings(pack.synth);
+        }
+        repaint();
+    };
+    apply();
+    // A mode switch resets the mix to the scene's default a moment later on the
+    // audio side; apply again once that has happened.
+    if (switching) {
+        juce::Component::SafePointer<SimpleView> safe(this);
+        juce::Timer::callAfterDelay(400, [safe, apply] { if (safe != nullptr) apply(); });
+    }
+}
+
+void SimpleView::askName(const juce::String& title, const juce::String& initial,
+                         std::function<void(juce::String)> onOk) {
+    nameDialog_ = std::make_unique<juce::AlertWindow>(title, "", juce::MessageBoxIconType::NoIcon, this);
+    nameDialog_->addTextEditor("name", initial, "Name");
+    nameDialog_->addButton("OK", 1, juce::KeyPress(juce::KeyPress::returnKey));
+    nameDialog_->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+    juce::Component::SafePointer<SimpleView> safe(this);
+    nameDialog_->enterModalState(true, juce::ModalCallbackFunction::create([safe, onOk](int result) {
+        if (safe == nullptr || safe->nameDialog_ == nullptr) return;
+        const auto name = safe->nameDialog_->getTextEditorContents("name").trim();
+        if (result == 1 && name.isNotEmpty()) onOk(name);
+    }), false);
+}
+
+void SimpleView::savePack(bool asCopy) {
+    auto& cur = currentPack();
+    if (cur.builtIn || asCopy) {
+        const juce::String suggestion = juce::String(store_.uniqueName(cur.builtIn ? cur.name + " (mine)" : cur.name + " 2"));
+        askName(asCopy || !cur.builtIn ? "Save a copy" : "Save as your own", suggestion, [this](juce::String name) {
+            Pack p = stateAsPack();
+            p.name = name.toStdString();
+            p.id = Pack::newId();
+            p.builtIn = false;
+            if (store_.save(p)) { current_[static_cast<std::size_t>(p.mode)] = p; repaint(); }
+        });
+        return;
+    }
+    Pack p = stateAsPack();
+    p.id = cur.id; p.name = cur.name; p.file = cur.file; p.author = cur.author; p.licence = cur.licence;
+    p.version = cur.version + 1;
+    if (store_.save(p)) { cur = p; repaint(); }
+}
+
+void SimpleView::renamePack() {
+    auto& cur = currentPack();
+    if (cur.builtIn) return;
+    askName("Rename", juce::String(cur.name), [this](juce::String name) {
+        auto& c = currentPack();
+        if (store_.rename(c, name.toStdString())) repaint();
+    });
+}
+
+void SimpleView::deletePack() {
+    auto& cur = currentPack();
+    if (cur.builtIn) return;
+    const auto name = juce::String(cur.name);
+    juce::Component::SafePointer<SimpleView> safe(this);
+    juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::WarningIcon, "Delete \"" + name + "\"?",
+        "It goes to the Trash.", "Delete", "Cancel", this,
+        juce::ModalCallbackFunction::create([safe](int result) {
+            if (safe == nullptr || result != 1) return;
+            auto& c = safe->currentPack();
+            if (safe->store_.remove(c)) {
+                safe->current_[static_cast<std::size_t>(safe->packMode())].reset();
+                safe->repaint();
+            }
+        }));
+}
+
+void SimpleView::importPack() {
+    chooser_ = std::make_unique<juce::FileChooser>("Open a sound", juce::File::getSpecialLocation(juce::File::userHomeDirectory),
+                                                   "*.gspeak");
+    juce::Component::SafePointer<SimpleView> safe(this);
+    chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                          [safe](const juce::FileChooser& fc) {
+        if (safe == nullptr) return;
+        const auto f = fc.getResult();
+        if (!f.existsAsFile()) return;
+        if (auto p = safe->store_.import(f)) safe->applyPack(*p);
+        else juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open that file",
+                 "It isn't a Guitar Speak sound, or it's from a newer version.");
+    });
+}
+
 void SimpleView::showPackMenu() {
     juce::PopupMenu menu;
     const Mode m = currentMode();
+    if (m == Mode::Other) { setMode(Mode::Sing); return; }
+    const auto mode = packMode();
+    const auto curId = currentPack().id;
+
+    const auto mine = store_.list(mode);
+    menu.addSectionHeader("Mine");
+    if (mine.empty()) menu.addItem("Nothing saved yet: use the ... menu to save", false, false, [] {});
+    for (const auto& p : mine)
+        menu.addItem(juce::String(p.name), true, p.id == curId, [this, p] { applyPack(p); });
+
+    menu.addSectionHeader("Built-in");
+    auto builtIn = [&](Pack p) {
+        p.builtIn = true;
+        p.id = Pack::idFromSeed(std::string("builtin/") + Pack::modeName(p.mode) + "/" + p.name);
+        menu.addItem(juce::String(p.name), true, p.id == curId, [this, p] { applyPack(p); });
+    };
     if (m == Mode::Sing) {
         const auto& s = processor_.sceneEngine().getActiveScene();
-        menu.addSectionHeader("Built-in voices");
-        for (std::size_t i = 0; i < s.voicePacks.size(); ++i)
-            menu.addItem(juce::String(s.voicePacks[i].label), true,
-                         static_cast<int>(i) == processor_.activeVoiceIndex(),
-                         [this, i] { processor_.setActiveVoiceIndex(static_cast<int>(i)); repaint(); });
-    } else if (m == Mode::Synth) {
-        menu.addSectionHeader("Built-in presets");
-        for (const auto& p : audio::GuitarSynth::presets()) {
-            const auto settings = p.settings;
-            menu.addItem(p.name, [this, settings] {
-                processor_.setSynthSettings(settings);
-                if (replayOnChange_) processor_.requestReplay();
-                repaint();
-            });
+        for (std::size_t i = 0; i < s.voicePacks.size(); ++i) {
+            Pack p; p.mode = Pack::Mode::Sing; p.name = s.voicePacks[i].label;
+            p.voiceIndex = static_cast<int>(i); p.voiceLabel = s.voicePacks[i].label;
+            p.vowelMask = 0x1f; p.mix = s.mixer.dryWet; p.sensitivityDb = -32.0f;
+            builtIn(p);
         }
-    } else if (m == Mode::Talk) {
+    } else if (m == Mode::Synth) {
+        for (const auto& pr : audio::GuitarSynth::presets()) {
+            Pack p; p.mode = Pack::Mode::Synth; p.name = pr.name; p.synth = pr.settings;
+            p.mix = processor_.sceneEngine().getActiveScene().mixer.dryWet; p.sensitivityDb = -32.0f;
+            builtIn(p);
+        }
+    } else {
         menu.addItem("Type new words", [this] { askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
         menu.addItem("Ask the AI", [this] { askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
     }
     menu.addSeparator();
-    menu.addItem("Your own sounds and Open from Files (coming next)", false, false, [] {});
+    menu.addItem(juce::String::fromUTF8("Open from a file\xe2\x80\xa6"), [this] { importPack(); });
+#if ! JUCE_IOS
+    menu.addItem("Show sounds folder", [this] { store_.folder().createDirectory(); store_.folder().revealToUser(); });
+#endif
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(packName_)));
 }
 
 void SimpleView::showMoreMenu() {
+    if (currentMode() == Mode::Other) return;
+    auto& cur = currentPack();
+    const bool dirty = isDirty();
     juce::PopupMenu menu;
-    menu.addSectionHeader(packName());
-    menu.addItem("Save", false, false, [] {});
-    menu.addItem(juce::String::fromUTF8("Save a copy\xe2\x80\xa6"), false, false, [] {});
-    menu.addItem(juce::String::fromUTF8("Rename\xe2\x80\xa6"), false, false, [] {});
-    if (currentMode() == Mode::Synth)
-        menu.addItem("Undo changes", [this] {
-            for (const auto& p : audio::GuitarSynth::presets())
-                if (packName() == p.name || true) {   // back to the scene's starting preset
-                    const auto& preset = processor_.sceneEngine().getActiveScene().synth.preset;
-                    for (const auto& q : audio::GuitarSynth::presets())
-                        if (preset == q.name) { processor_.setSynthSettings(q.settings); break; }
-                    break;
-                }
-            repaint();
-        });
-    menu.addItem(juce::String::fromUTF8("Share\xe2\x80\xa6"), false, false, [] {});
+    menu.addSectionHeader(juce::String(cur.name) + (dirty ? juce::String::fromUTF8(" \xc2\xb7 unsaved changes") : juce::String()));
+    if (cur.builtIn)
+        menu.addItem(juce::String::fromUTF8("Save as your own\xe2\x80\xa6"), [this] { savePack(false); });
+    else
+        menu.addItem("Save", dirty, false, [this] { savePack(false); });
+    menu.addItem(juce::String::fromUTF8("Save a copy\xe2\x80\xa6"), [this] { savePack(true); });
+    menu.addItem(juce::String::fromUTF8("Rename\xe2\x80\xa6"), !cur.builtIn, false, [this] { renamePack(); });
+    menu.addItem("Undo changes", dirty, false, [this] { applyPack(currentPack()); });
+#if ! JUCE_IOS
+    menu.addItem(juce::String::fromUTF8("Show in Finder"), !cur.builtIn, false, [this] { currentPack().file.revealToUser(); });
+#endif
     menu.addSeparator();
-    menu.addItem(juce::String::fromUTF8("Delete\xe2\x80\xa6"), false, false, [] {});
-    menu.addSeparator();
-    menu.addItem("(Saving your own sounds is coming next)", false, false, [] {});
+    menu.addItem(juce::String::fromUTF8("Delete\xe2\x80\xa6"), !cur.builtIn, false, [this] { deletePack(); });
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(moreBtn_)));
 }
 

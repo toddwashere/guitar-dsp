@@ -1,0 +1,83 @@
+#pragma once
+
+#include <juce_core/juce_core.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "audio/GuitarSynth.h"
+
+namespace guitar_dsp::app {
+
+// A saved sound ("pack"): design doc §21 (D21.6, D21.12–15, D21.27).
+// One .gspeak file per pack. Today packs hold settings only:
+//   Sing  = which built-in voice + vowels on/off + mix + sensitivity
+//   Talk  = the words + mix + sensitivity (the phrase is re-made on load)
+//   Synth = synth settings + mix + sensitivity
+// Packs with their own audio (recorded voice, edited slices) come next and use
+// the same file, adding audio.wav beside manifest.json.
+struct Pack {
+    enum class Mode { Sing, Talk, Synth };
+
+    std::string id;                 // "gs_" + 16 letters/digits, kept through renames
+    std::string name;
+    Mode        mode = Mode::Sing;
+    bool        builtIn = false;    // built-ins are never written to disk
+
+    float         mix = 0.6f;       // 0..1 wet
+    float         sensitivityDb = -32.0f;
+    int           voiceIndex = 0;   // Sing: index into the scene's voice packs
+    std::string   voiceLabel;       // Sing: label, so a reordered list still finds it
+    std::uint32_t vowelMask = 0x1f; // Sing
+    std::string   text;             // Talk
+    audio::GuitarSynth::Settings synth;  // Synth
+
+    std::string author;
+    std::string licence = "Personal use";
+    int         version = 1;
+    juce::File  file;               // where it lives (user packs only)
+
+    static std::string newId();                               // random gs_ + 16
+    static std::string idFromSeed(const std::string& seed);   // stable, for built-ins
+    static bool        isValidId(const std::string& id);
+    static const char* modeName(Mode m);
+    static std::optional<Mode> modeFromName(const juce::String& s);
+
+    juce::var toVar() const;
+    static std::optional<Pack> fromVar(const juce::var& v);
+
+    // True when the playable settings match (names/ids ignored): used for the
+    // "unsaved changes" dot.
+    bool sameSettings(const Pack& o) const;
+};
+
+class PackStore {
+public:
+    explicit PackStore(juce::File folder = defaultFolder());
+
+    static juce::File defaultFolder();   // Mac: ~/Library/Application Support/Guitar Speak/Sounds
+                                         // iPhone: Documents/Sounds (visible in the Files app)
+    const juce::File& folder() const noexcept { return folder_; }
+
+    std::vector<Pack> list(Pack::Mode mode) const;   // sorted by name
+    std::vector<Pack> listAll() const;
+
+    // Writes the pack; gives it an id and a file name if it has none.
+    // A name already used by another pack gets " 2", " 3"… added.
+    bool save(Pack& p);
+    bool remove(const Pack& p);
+    bool rename(Pack& p, const std::string& newName);
+    // Copies a .gspeak from anywhere into the store. Returns the imported pack.
+    std::optional<Pack> import(const juce::File& src);
+
+    static std::optional<Pack> read(const juce::File& f);
+    std::string uniqueName(const std::string& wanted, const std::string& exceptId = {}) const;
+
+private:
+    juce::File fileFor(const std::string& name) const;
+    juce::File folder_;
+};
+
+} // namespace guitar_dsp::app

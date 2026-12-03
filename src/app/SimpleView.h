@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "PluginProcessor.h"
+#include "PackStore.h"
 
 namespace guitar_dsp::app {
 
@@ -60,6 +61,19 @@ private:
     void sayTypedText();
     void askAi();
     juce::String packName() const;
+
+    // Packs (design doc §21): what's loaded per mode, and the state right now.
+    Pack::Mode packMode() const;
+    Pack stateAsPack() const;                 // current settings as a pack
+    Pack& currentPack();                      // loaded (or built-in) pack for this mode
+    bool isDirty() const;
+    void applyPack(const Pack& p);
+    void savePack(bool asCopy);
+    void renamePack();
+    void deletePack();
+    void importPack();
+    void askName(const juce::String& title, const juce::String& initial,
+                 std::function<void(juce::String)> onOk);
     juce::String outputText() const;     // what the last note produced: "Ah", "lo", "Saw"
 
     void paintHeader(juce::Graphics&);
@@ -100,6 +114,11 @@ private:
     std::vector<float> scope_;
 
     std::unique_ptr<juce::LookAndFeel_V4> lnf_;
+
+    PackStore store_;
+    std::array<std::optional<Pack>, 3> current_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    std::unique_ptr<juce::AlertWindow> nameDialog_;
 };
 
 } // namespace guitar_dsp::app
