@@ -2,6 +2,7 @@
 
 #include "UiRate.h"
 #include "KitUi.h"
+#include "SfzImport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1282,13 +1283,30 @@ void SimpleView::deletePack() {
 
 void SimpleView::importPack() {
     chooser_ = std::make_unique<juce::FileChooser>("Open a Speak Kit", juce::File::getSpecialLocation(juce::File::userHomeDirectory),
-                                                   "*.gspeak");
+                                                   "*.gspeak;*.sfz");
     juce::Component::SafePointer<SimpleView> safe(this);
     chooser_->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                           [safe](const juce::FileChooser& fc) {
         if (safe == nullptr) return;
         const auto f = fc.getResult();
         if (!f.existsAsFile()) return;
+        if (f.hasFileExtension("sfz")) {
+            juce::String err;
+            auto kit = SfzImport::load(f, safe->processor_.recordingSampleRate(), err);
+            if (!kit) {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't use that SFZ", err);
+                return;
+            }
+            kit->builtIn = true;   // not saved yet: "Save as your own" keeps it
+            kit->id = Pack::idFromSeed("sfz/" + f.getFullPathName().toStdString());
+            safe->applyPack(*kit);
+            juce::String note = juce::String(static_cast<int>(kit->sounds.size())) + " sounds on notes. Licence: "
+                              + juce::String(kit->licence)
+                              + (kit->licence == "unknown" ? " (fine for your own use; it won't be shared)." : ".");
+            if (err.isNotEmpty()) note << "\n" << err;
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Imported " + juce::String(kit->name), note);
+            return;
+        }
         if (auto p = safe->store_.import(f)) safe->applyPack(*p);
         else juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open that file",
                  "It isn't a Speak Kit, or it's from a newer version.");
