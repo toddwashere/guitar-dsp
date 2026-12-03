@@ -113,6 +113,7 @@ private:
     float inLevel_ = 0.0f, outLevel_ = 0.0f;
     int lastNoteMidi_ = -1;
     int lastSceneId_ = -2;
+    juce::int64 settleUntil_ = 0;
     std::vector<float> scope_;
 
     std::unique_ptr<juce::LookAndFeel_V4> lnf_;

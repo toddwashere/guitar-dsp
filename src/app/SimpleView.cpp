@@ -446,9 +446,21 @@ void SimpleView::timerCallback() {
     }
     if (sceneId != lastSceneId_) {
         lastSceneId_ = sceneId;
+        settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (currentMode() == Mode::Talk && sayText_.getText().isEmpty())
             sayText_.setText(processor_.activeSceneTtsText(), false);
         updateModeVisibility();
+    }
+
+    // While a mode switch settles, keep the built-in description in step with
+    // what's actually loaded so it doesn't show as "unsaved".
+    if (juce::Time::currentTimeMillis() < settleUntil_ && currentMode() != Mode::Other) {
+        auto& slot = current_[static_cast<std::size_t>(packMode())];
+        if (slot && slot->builtIn && !slot->sameSettings(stateAsPack())) {
+            Pack p = stateAsPack();
+            p.builtIn = true; p.name = slot->name; p.id = slot->id;
+            slot = p;
+        }
     }
 
     inLevel_  = 0.8f * inLevel_  + 0.2f * gainToMeter(processor_.getInputPeak());
