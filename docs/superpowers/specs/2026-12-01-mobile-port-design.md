@@ -626,3 +626,9 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
   ```
   File names are the root note when the sound follows pitch or sits on one note; clashes get `-2`, `-3`. The manifest is the truth (each sound points at its `file`), so the names are for people, and older files with other names still load. Sing/Talk/Synth packs keep the same manifest without a `sounds/` folder.
 - Build order: keyed kits + pluck-to-assign + table/fretboard views + SFZ import, then the guided voice recorder, then starter kits from CC0 libraries, then an online kit library.
+
+### 22.x Notes from 2026-12-03 (kit ideas, sources, sharing)
+
+- **Later: upload your own kits to a central server** (Todd's request). Kits are already single `.gspeak` files with id, author and licence in the manifest, so an online library is "upload a file + list/search manifests". Needs: accounts, a licence choice at upload (default CC0 for own recordings; non-commercial/unknown never shared, D22.5), moderation, and dedupe by `gs_` id.
+- **Comedy sources (bundle-safe):** VCSL/VSCO (CC0, already used); BigSoundBank (CC0/WTFPL/public domain, no conditions: crickets #1020, applause #2479, laughter); Freesound only with the CC0 filter; OpenGameArt CC0 items; Kenney (CC0, UI/impact). **Not bundle-safe:** Pixabay and Mixkit (no standalone redistribution), Zapsplat free tier, Sonniss GDC bundles (no re-publishing raw sounds), BBC RemArc (non-commercial), ElevenLabs free tier (attribution).
+- **Kit ideas:** Comedy Tour (built), Slide Whistle (built), Game Show (ding/buzzer/drumroll/applause), Cartoon Foley (boing, zip, bonk, splat), Animal Choir (cats/dogs/goats, pitched), 8-bit Arcade (synthesised), Sci-Fi/Theremin (glide), Horror (stingers, creaks), Sports Arena (organ stabs, air horn synth, crowd), Beatbox (record your own mouth sounds, low strings = kick/snare/hat), Your Band's Catchphrases (record), Kids' Storytime (animal + magic sounds).
