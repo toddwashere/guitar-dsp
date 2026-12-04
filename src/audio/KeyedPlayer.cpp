@@ -327,7 +327,10 @@ bool KeyedPlayer::attackOnset_(float x) noexcept {
     hfHistPos_ = (hfHistPos_ + 1) % static_cast<int>(hfHist_.size());
     // A pick attack: a sudden jump in high-frequency energy. Ringing strings
     // beat in level but stay smooth up there.
-    if (e > 4.0f * avg + 1e-7f && e > 2e-6f && hfSince_ > hfDebounce_) { hfSince_ = 0; return true; }
+    // The pick often touches the string ~50 ms before the note: a much bigger
+    // attack inside the debounce window takes over.
+    const bool jump = e > 4.0f * avg + 1e-7f && e > 2e-6f;
+    if (jump && (hfSince_ > hfDebounce_ || e > 3.0f * hfLastTrig_)) { hfSince_ = 0; hfLastTrig_ = e; return true; }
     return false;
 }
 

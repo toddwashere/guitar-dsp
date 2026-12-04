@@ -115,6 +115,7 @@ private:
     int   hfCount_ = 0, hfFrame_ = 256, hfSince_ = 1 << 20, hfDebounce_ = 0;
     std::array<float, 8> hfHist_ {};
     int   hfHistPos_ = 0;
+    float hfLastTrig_ = 0.0f;   // energy at the last attack (a much bigger one may follow a scrape)
     float muteFadeStep_ = 0.0f;
     int   pendingOnsetSamples_ = -1;   // counting down while waiting for a pitch
     int   maxWaitSamples_ = 0;
