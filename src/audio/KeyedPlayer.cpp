@@ -33,6 +33,8 @@ void KeyedPlayer::prepare(double sampleRate, int /*blockSize*/) {
     ringLockout_ = static_cast<int>(sampleRate_ * 0.04);
     hfFrame_ = std::max(64, static_cast<int>(sampleRate_ * 0.005));
     hfDebounce_ = static_cast<int>(sampleRate_ * 0.06);
+    lowCoef_ = 1.0f - std::exp(-2.0f * 3.14159265f * 250.0f / static_cast<float>(sampleRate_));
+    legatoNeed_ = static_cast<int>(sampleRate_ * 0.04);
     muteFadeStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.15);
     glideCoef_   = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.012));
     levelAtk_    = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.008));
@@ -116,6 +118,8 @@ void KeyedPlayer::start_(int midi) noexcept {
         }
     }
     currentMidi_ = midi;
+    recent_[static_cast<std::size_t>(recentPos_)] = {midi, clock_};
+    recentPos_ = (recentPos_ + 1) % static_cast<int>(recent_.size());
     starts_.fetch_add(1, std::memory_order_relaxed);
     lastNote_.store(midi, std::memory_order_relaxed);
     double rate = 1.0;
@@ -200,39 +204,51 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
         else { stableNote_ = detectedMidi; stableSamples_ = 0; }
 
         const bool ring = active_->letRing;
-        const bool attack = ring && attackOnset_(x);
+        ++clock_;
+        // Pick attacks (high-frequency click) or low-string plucks (low-band jump).
+#ifdef KP_NO_LOW
+        const bool attack = attackOnset_(x);
+#else
+        const bool attack = attackOnset_(x) | lowOnset_(x);
+#endif
         if (ring) {
             newNote_.push(x);
             // Strings muted: let everything fade (notes ring only while you let them).
             quietSamples_ = fastEnv_ < 0.0025f ? quietSamples_ + 1 : 0;
             if (quietSamples_ == muteHold_)
                 for (auto& v : voices_) if (v.active() && v.fadeStep >= 0.0f) v.fadeStep = -muteFadeStep_;
-        }
-        if (ring && sinceRingOnset_ < (1 << 20)) ++sinceRingOnset_;
-        // Any pluck (re)starts the check, so a real pluck replaces a false one
-        // still being analysed; only right after a sound starts is it locked.
+            if (attack) newNote_.markOnset();
+            while (newNote_.hasResult()) {
+                const auto r = newNote_.popResult();
 #ifdef KP_DEBUG
-        if (ring && attack) std::fprintf(stderr, "t=%.3f onset abs=%d rel=%d locked=%d collecting=%d\n", (dbgPos_ + i) / sampleRate_, absOnset, relOnset, sinceRingOnset_ <= ringLockout_, newNote_.collecting());
+                std::fprintf(stderr, "t=%.3f   detect share %.2f notes", (dbgPos_ + i) / sampleRate_, r.newShare);
+                for (int k = 0; k < r.count; ++k) std::fprintf(stderr, " %d", r.notes[k]);
+                std::fprintf(stderr, "\n");
 #endif
-        if (ring && attack && sinceRingOnset_ > ringLockout_) {
-            newNote_.markOnset();
-            staleNote_ = prevBlockMidi_ >= 0 ? prevBlockMidi_ : currentMidi_;
-        }
-        if (ring && newNote_.ready()) {
-            int note = newNote_.result();
-            // The tracker settles on a fresh note an octave away: trust its octave.
-            if (note >= 0 && stableNote_ >= 0 && stableNote_ != staleNote_
-                && (std::abs(stableNote_ - note) == 12 || std::abs(stableNote_ - note) == 24))
-                note = stableNote_;
-            // Not really a new note (a string settling, a bump): ignore it.
+                if (r.newShare < 0.06f) continue;   // a string settling or a bump, not a note
+                for (int k = 0; k < r.count; ++k) {
+                    const int note = r.notes[k];
+                    // Overlapping analyses of one sweep report the same note: once is enough.
+                    if (note < 40 || note > 88 || startedWithin_(note, sampleRate_ * 0.15)) continue;
+                    start_(note);
+                }
+            }
+            // Hammer-ons, pull-offs, slides: a new steady pitch with no pick
+            // attack. Hops between strings that are already ringing are ignored.
+#ifndef KP_NO_LEGATO
+            if (stableNote_ >= 40 && stableNote_ <= 88 && stableNote_ != legatoLast_
+                && stableSamples_ >= legatoNeed_ && fastEnv_ > 0.004f && !newNote_.collecting()) {
+                legatoLast_ = stableNote_;
+                if (!sounding_(stableNote_) && !startedWithin_(stableNote_, sampleRate_ * 0.4)) {
 #ifdef KP_DEBUG
-            std::fprintf(stderr, "t=%.3f   detect -> %d share %.2f conf %.2f tracker %d stale %d\n", (dbgPos_ + i) / sampleRate_, note, newNote_.newShare(), newNote_.confidence(), stableNote_, staleNote_);
+                    std::fprintf(stderr, "t=%.3f   legato %d\n", (dbgPos_ + i) / sampleRate_, stableNote_);
 #endif
-            if (newNote_.newShare() < 0.06f) note = -1;
-            newNote_.consume();
-            if (note >= 40 && note <= 88) { start_(note); sinceRingOnset_ = 0; }
+                    start_(stableNote_);
+                }
+            }
+#endif
         }
-        if (!ring && (absOnset || relOnset) && pendingOnsetSamples_ < 0) {
+        if (!ring && (absOnset || attack) && pendingOnsetSamples_ < 0) {
             pendingOnsetSamples_ = 0;
             // What the tracker says right now is (mostly) the old note.
             staleNote_ = prevBlockMidi_ >= 0 ? prevBlockMidi_ : currentMidi_;
@@ -247,7 +263,8 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
                 note = stableNote_ >= 0 ? stableNote_ : (detectedMidi >= 0 ? detectedMidi : currentMidi_);
             if (note != -2) { start_(note); pendingOnsetSamples_ = -1; }
         } else if (!ring && !active_->glide && currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
-                   && stableSamples_ >= changeNeed_ && fastEnv_ > 0.004f) {
+                   && stableSamples_ >= changeNeed_ && fastEnv_ > 0.004f
+                   && !startedWithin_(stableNote_, sampleRate_ * 1.5)) {
             changeNote_(stableNote_);
         }
 
@@ -312,6 +329,37 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
 #endif
 }
 
+bool KeyedPlayer::lowOnset_(float x) noexcept {
+    // Low strings plucked softly (thumb) have little click: watch the low band too.
+    lowLp_ += lowCoef_ * (x - lowLp_);
+    lowAcc_ += lowLp_ * lowLp_;
+    if (lowSince_ < (1 << 20)) ++lowSince_;
+    if (++lowCount_ < hfFrame_) return false;
+    const float e = lowAcc_ / static_cast<float>(hfFrame_);
+    lowAcc_ = 0.0f; lowCount_ = 0;
+    float avg = 0.0f;
+    for (float h : lowHist_) avg += h;
+    avg /= static_cast<float>(lowHist_.size());
+    lowHist_[static_cast<std::size_t>(lowHistPos_)] = e;
+    lowHistPos_ = (lowHistPos_ + 1) % static_cast<int>(lowHist_.size());
+#ifndef KP_LOW_RATIO
+#define KP_LOW_RATIO 6.0f
+#endif
+    if (e > KP_LOW_RATIO * avg + 1e-7f && e > 1e-5f && lowSince_ > hfDebounce_) { lowSince_ = 0; return true; }
+    return false;
+}
+
+bool KeyedPlayer::startedWithin_(int midi, double samples) const noexcept {
+    for (const auto& r : recent_)
+        if (r.midi == midi && static_cast<double>(clock_ - r.at) < samples) return true;
+    return false;
+}
+
+bool KeyedPlayer::sounding_(int midi) const noexcept {
+    for (const auto& v : voices_) if (v.active() && v.fadeStep >= 0.0f && v.midi == midi) return true;
+    return false;
+}
+
 bool KeyedPlayer::attackOnset_(float x) noexcept {
     const float d = x - hfPrevX_;
     hfPrevX_ = x;
@@ -329,7 +377,10 @@ bool KeyedPlayer::attackOnset_(float x) noexcept {
     // beat in level but stay smooth up there.
     // The pick often touches the string ~50 ms before the note: a much bigger
     // attack inside the debounce window takes over.
-    const bool jump = e > 4.0f * avg + 1e-7f && e > 2e-6f;
+#ifndef KP_HF_RATIO
+#define KP_HF_RATIO 4.0f
+#endif
+    const bool jump = e > KP_HF_RATIO * avg + 1e-7f && e > 2e-6f;
     if (jump && (hfSince_ > hfDebounce_ || e > 3.0f * hfLastTrig_)) { hfSince_ = 0; hfLastTrig_ = e; return true; }
     return false;
 }

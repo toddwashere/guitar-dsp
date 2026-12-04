@@ -89,7 +89,10 @@ private:
     void start_(int midi) noexcept;
     void changeNote_(int midi) noexcept;     // pitch moved with no new pluck
     bool relativeOnset_(float x) noexcept;
-    bool attackOnset_(float x) noexcept;     // let ring: pick-attack (high-frequency) onsets
+    bool attackOnset_(float x) noexcept;     // pick-attack (high-frequency) onsets
+    bool lowOnset_(float x) noexcept;        // low-band onsets (soft low-string plucks)
+    bool startedWithin_(int midi, double samples) const noexcept;
+    bool sounding_(int midi) const noexcept;
 
     double sampleRate_ = 48000.0;
     OnsetDetector onset_;
@@ -116,6 +119,13 @@ private:
     std::array<float, 8> hfHist_ {};
     int   hfHistPos_ = 0;
     float hfLastTrig_ = 0.0f;   // energy at the last attack (a much bigger one may follow a scrape)
+    float lowLp_ = 0.0f, lowAcc_ = 0.0f, lowCoef_ = 0.0f;
+    int   lowCount_ = 0, lowSince_ = 1 << 20, lowHistPos_ = 0;
+    std::array<float, 8> lowHist_ {};
+    struct Recent { int midi = -1; long long at = 0; };
+    std::array<Recent, 16> recent_ {};
+    int   recentPos_ = 0, legatoNeed_ = 0, legatoLast_ = -1;
+    long long clock_ = 0;
     float muteFadeStep_ = 0.0f;
     int   pendingOnsetSamples_ = -1;   // counting down while waiting for a pitch
     int   maxWaitSamples_ = 0;
