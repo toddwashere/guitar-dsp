@@ -22,6 +22,12 @@ endif()
 
 # .gspeak Speak Kits open with Guitar Speak from Finder / AirDrop / Files (design doc D23.2).
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/GSpeakDocumentType.plist" GUITAR_DSP_DOC_PLIST)
+if(GUITAR_DSP_IOS)
+    # iPhone: copy opened files into Documents/Inbox (KitInbox picks them up).
+    # macOS refuses this key, so it's added on iOS only.
+    string(REPLACE "<!-- IOS_ONLY_KEYS -->" "<key>LSSupportsOpeningDocumentsInPlace</key><false/>"
+           GUITAR_DSP_DOC_PLIST "${GUITAR_DSP_DOC_PLIST}")
+endif()
 
 juce_add_plugin(guitar_dsp_app
     PRODUCT_NAME "${GUITAR_DSP_PRODUCT_NAME}"

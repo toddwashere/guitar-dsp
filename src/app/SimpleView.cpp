@@ -620,7 +620,6 @@ void SimpleView::resized() {
     }
     r.removeFromBottom(12);
     if (capture_ != nullptr) {   // Capture row, just above the bottom card
-        capture_->setVisible(currentMode() != Mode::Other);
         capture_->setBounds(r.removeFromBottom(40));
         r.removeFromBottom(12);
     }

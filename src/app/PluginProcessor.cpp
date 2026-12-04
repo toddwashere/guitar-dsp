@@ -203,7 +203,7 @@ void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
             }
             pos = 0;
         }
-        const float fade = std::min({1.0f, static_cast<float>(pos) / fadeN, static_cast<float>(len - pos) / fadeN});
+        const float fade = std::min({1.0f, static_cast<float>(pos) / static_cast<float>(fadeN), static_cast<float>(len - pos) / static_cast<float>(fadeN)});
         mono[i] = takeBuf_[static_cast<std::size_t>(pos)] * fade;   // the take replaces the live input
         ++pos;
     }

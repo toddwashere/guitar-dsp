@@ -180,9 +180,9 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
             k.name = so->getProperty("name").toString().toStdString();
             auto n = [so](const char* key, double def) { return so->hasProperty(key) ? static_cast<double>(so->getProperty(key)) : def; };
             // Untrusted numbers: clamp before converting (huge or NaN doubles don't fit an int).
-            auto note = [&n](const char* key, int def) {
-                const double v = n(key, def);
-                return std::isfinite(v) ? juce::jlimit(0, 127, static_cast<int>(juce::jlimit(-1.0, 200.0, v))) : def;
+            auto note = [&n](const char* field, int def) {
+                const double x = n(field, def);
+                return std::isfinite(x) ? juce::jlimit(0, 127, static_cast<int>(juce::jlimit(-1.0, 200.0, x))) : def;
             };
             k.lo = note("lo", 40);
             k.hi = juce::jmax(k.lo, note("hi", k.lo));

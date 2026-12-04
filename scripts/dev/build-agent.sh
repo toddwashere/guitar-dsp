@@ -53,6 +53,15 @@ standalone_app() {
     find "$REPO/build-mac" -path "*RelWithDebInfo/Standalone/*.app" -maxdepth 8 -type d 2>/dev/null | head -1
 }
 
+# Quit the Mac standalone by bundle id ("Guitar Speak" alone also matches the
+# iPhone build installed on this Mac). Force-quit if it doesn't go in 5 s.
+quit_app() {
+    osascript -e 'tell application id "com.toddbfisher.guitarspeak" to quit' 2>/dev/null
+    for _ in 1 2 3 4 5; do pgrep -f "Standalone/Guitar Speak.app/Contents/MacOS" >/dev/null || return 0; sleep 1; done
+    pkill -f "Standalone/Guitar Speak.app/Contents/MacOS" && echo "Force-quit the old instance"
+    return 0
+}
+
 run_task() {   # $1 = task name (already validated)
     case "$1" in
         configure-mac) cmake -S "$REPO" -B "$REPO/build-mac" ;;
@@ -60,10 +69,10 @@ run_task() {   # $1 = task name (already validated)
                              --target guitar_dsp_app_Standalone guitar_dsp_app_AU -- -quiet ;;
         build-standalone) cmake --build "$REPO/build-mac" --config RelWithDebInfo \
                              --target guitar_dsp_app_Standalone -- -quiet ;;
-        run-mac)       osascript -e 'quit app "Guitar Speak"' 2>/dev/null; sleep 1
+        run-mac)       quit_app; sleep 1
                        app="$(standalone_app)"; [ -n "$app" ] || { echo "No built app yet: run build-mac"; return 1; }
                        echo "Opening $app"; open "$app" ;;
-        quit-mac)      osascript -e 'quit app "Guitar Speak"' ;;
+        quit-mac)      quit_app ;;
         configure-ios) cmake -S "$REPO" -B "$REPO/build-ios" ;;
         build-ios)     cmake --build "$REPO/build-ios" --config RelWithDebInfo \
                              --target guitar_dsp_app_Standalone -- -quiet -allowProvisioningUpdates ;;
