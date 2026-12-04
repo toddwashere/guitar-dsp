@@ -431,6 +431,10 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addChildComponent(*kitEditor_);
 
     updateModeVisibility();
+    capture_ = std::make_unique<CaptureBar>(processor_);
+    capture_->accent = [this] { return accent(); };
+    addAndMakeVisible(*capture_);
+    if (!getLocalBounds().isEmpty()) resized();
     startTimerHz(refreshHzForUi());
 }
 
@@ -615,6 +619,11 @@ void SimpleView::resized() {
         mix_->setBounds(b);
     }
     r.removeFromBottom(12);
+    if (capture_ != nullptr) {   // Capture row, just above the bottom card
+        capture_->setVisible(currentMode() != Mode::Other);
+        capture_->setBounds(r.removeFromBottom(40));
+        r.removeFromBottom(12);
+    }
 
     const Mode m = currentMode();
     // Readout card.

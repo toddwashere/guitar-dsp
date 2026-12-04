@@ -114,6 +114,24 @@ public:
     }
     std::vector<float> takeInputRecording();     // stops, returns what was recorded
     double recordingSampleRate() const noexcept { return recSampleRate_; }
+
+    // Capture (design doc D23.3): record the dry guitar, then play it back
+    // through whatever mode/kit is on, as if you were playing it again (loop
+    // optional). The take replaces the live input while it plays. 60 s buffer,
+    // allocated in prepareToPlay; message thread controls, audio thread copies.
+    static constexpr double kCaptureSeconds = 60.0;
+    void   captureRecord();                       // record from now (stops playback)
+    void   capturePlay();                         // play the take from the start
+    void   captureStop() noexcept;                // stop recording or playing
+    void   captureClear();                        // forget the take
+    void   captureSetLoop(bool on) noexcept { capLoop_.store(on, std::memory_order_release); }
+    bool   captureLooping() const noexcept { return capLoop_.load(std::memory_order_acquire); }
+    bool   captureIsRecording() const noexcept { return takeRec_.load(std::memory_order_acquire); }
+    bool   captureIsPlaying() const noexcept { return takePlay_.load(std::memory_order_acquire); }
+    double captureSeconds() const noexcept;       // length of the take
+    double capturePositionSeconds() const noexcept;
+    std::vector<float> captureTake();             // copy of the take (stops recording first)
+    bool   captureLoad(std::vector<float> mono, double sampleRate);   // replaces the take
     float  detectedPitchHz() const noexcept { return graph_.detectedHz(); }
 
     // True when the user has routed a sidechain source for the mic input bus.
@@ -626,6 +644,10 @@ private:
     // ---- Replay last note (audio thread state) ---------------------------
     void captureAndReplay_(float* mono, int numSamples) noexcept;
     void recordInput_(const float* mono, int numSamples) noexcept;
+    void captureProcess_(float* mono, int numSamples) noexcept;
+    std::vector<float> takeBuf_;
+    std::atomic<int>  takeLen_ {0}, takePos_ {0};
+    std::atomic<bool> takeRec_ {false}, takePlay_ {false}, capLoop_ {false};
     std::vector<float> recBuf_;
     std::atomic<int>  recPos_ {0}, recLimit_ {0};
     std::atomic<bool> recOn_ {false};

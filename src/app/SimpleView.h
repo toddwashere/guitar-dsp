@@ -12,6 +12,7 @@
 #include "PackStore.h"
 #include "EditSlicesView.h"
 #include "KitEditorView.h"
+#include "CaptureBar.h"
 
 namespace guitar_dsp::app {
 
@@ -144,6 +145,7 @@ private:
     juce::TextButton editKitButton_ {"Edit kit"}, wordsButton_ {"Back to words"};
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::ScopedMessageBox shareBox_;
+    std::unique_ptr<CaptureBar> capture_;   // record a riff, play it through any sound (D23.3)
     std::unique_ptr<juce::AlertWindow> nameDialog_;
 };
 
