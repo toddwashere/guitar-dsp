@@ -1,6 +1,6 @@
 # Guitar Speak: mobile port design (iOS first, Android later)
 
-**Status:** Draft, living document · **Started:** 2026-12-01 · **Updated:** 2026-12-02 · **Owner:** Todd B Fisher
+**Status:** Draft, living document · **Started:** 2026-12-01 · **Updated:** 2026-12-04 · **Owner:** Todd B Fisher
 
 This is where we keep the context for taking the Guitar Speak JUCE plugin and standalone app (the *While My Guitar Gently Speaks* instrument) to iPhone, and later to Android, while sharing as much code as possible with the Mac standalone and AU plugin. Update it as decisions change.
 
@@ -14,7 +14,7 @@ One codebase, several products:
 |---|---|---|
 | macOS Standalone app | Exists | JUCE, CMake |
 | macOS AU (Logic Pro) | Exists | AUv2 `aufx`, "Todd B Fisher > Guitar Speak" |
-| **iOS app** | **Next** | SwiftUI shell around the shared C++ engine |
+| **iOS app** | **Next** | The same JUCE UI as the Mac (D23.1), hosted in the iOS app |
 | iOS / macOS AUv3 | Later | Lets it run inside GarageBand, AUM, Logic |
 | Android app | A few months out | Not a priority yet, but the code structure has to allow it from day one |
 
@@ -27,7 +27,7 @@ The core sound engine (DSP, scenes, conversation logic) is written once. Each pl
 | # | Decision | Date |
 |---|---|---|
 | D1 | Minimum iOS is **iOS 27**, on Apple Intelligence-capable iPhones. We don't support older devices, because we get the most built-in ML for free on 27. | 2026-12-01 |
-| D2 | The iOS UI is a **SwiftUI shell** that talks to the C++ engine (Swift/C++ interop). It doesn't reuse the JUCE editor. It should look and feel close to the plugin, with compromises for the smaller screen. | 2026-12-01 |
+| D2 | ~~The iOS UI is a SwiftUI shell~~ **Revised 2026-12-04 (D23.1): one JUCE UI everywhere** (Mac, iPhone, iPad, later Android/Windows), with responsive layouts and a thin native shell only for system features. The existing SwiftUI Live Listen / Songs screens stay for now; no new screens are built in SwiftUI. | 2026-12-01, rev. 2026-12-04 |
 | D3 | On iOS, **Apple's on-device frameworks replace** Ollama, Whisper and Piper (mapping in §6). Claude stays available as an optional cloud mode. | 2026-12-01 |
 | D4 | Audio input: **the built-in mic works out of the box**, and external USB-C interfaces are supported, starting with the **iRig Pro Duo I/O** (§8). | 2026-12-01 |
 | D5 | **Android is planned.** Nothing Apple-specific goes into shared code. Android will have more code outside the `apple/` folder, and that's expected. | 2026-12-01 |
@@ -44,7 +44,7 @@ The core sound engine (DSP, scenes, conversation logic) is written once. Each pl
 - **Q2. Mixing built-in mic and interface.** When a 1-input interface is used (guitar only), how does the voice get in? iOS normally captures from one input device at a time (§8). Options: push-to-talk that switches input, a 2-input interface, or a USB/Bluetooth headset mic.
 - **Q3. How Claude plugs in on iOS.** Keep our C++ `AnthropicClient` (it works as is), or adopt an Anthropic provider for the Foundation Models framework if one ships. Anthropic is listed as a launch partner, but no details have been published as of 2026-12.
 - **Q4. RAVE path.** Convert to Core AI on Apple and keep ONNX Runtime / LiteRT for Android, or keep one ONNX path everywhere?
-- **Q5. Android shell.** Kotlin/Compose shell around the same engine through JNI (probable), or the JUCE UI on Android.
+- **Q5. Android shell.** ~~Kotlin/Compose shell~~ Settled by D23.1: the JUCE UI on Android too, with a thin Kotlin shell for system features.
 
 ---
 
@@ -115,7 +115,7 @@ Repo: `github.com/toddwashere/guitar-dsp`, branch `main` (clean, matches origin,
 | Audio I/O | JUCE AudioDeviceManager | CoreAudio | AVAudioSession (through JUCE or a thin shim) | Oboe / AAudio (JUCE) |
 | MIDI (FCB1010) | `MidiRouter` | CoreMIDI | CoreMIDI (USB-C / BLE MIDI) | Android MIDI (JUCE) |
 | Files, logs, preferences | new `IPlatformPaths` | `~/Library/...` | app sandbox | app-private storage |
-| UI | — | JUCE editor | SwiftUI | Kotlin / Compose (probably) |
+| UI | — | JUCE editor | JUCE editor (D23.1); SwiftUI for the existing Live/Songs screens | JUCE editor + thin Kotlin shell |
 
 ---
 
@@ -632,3 +632,17 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
 - **Later: upload your own kits to a central server** (Todd's request). Kits are already single `.gspeak` files with id, author and licence in the manifest, so an online library is "upload a file + list/search manifests". Needs: accounts, a licence choice at upload (default CC0 for own recordings; non-commercial/unknown never shared, D22.5), moderation, and dedupe by `gs_` id.
 - **Comedy sources (bundle-safe):** VCSL/VSCO (CC0, already used); BigSoundBank (CC0/WTFPL/public domain, no conditions: crickets #1020, applause #2479, laughter); Freesound only with the CC0 filter; OpenGameArt CC0 items; Kenney (CC0, UI/impact). **Not bundle-safe:** Pixabay and Mixkit (no standalone redistribution), Zapsplat free tier, Sonniss GDC bundles (no re-publishing raw sounds), BBC RemArc (non-commercial), ElevenLabs free tier (attribution).
 - **Kit ideas:** Comedy Tour (built), Slide Whistle (built), Game Show (ding/buzzer/drumroll/applause), Cartoon Foley (boing, zip, bonk, splat), Animal Choir (cats/dogs/goats, pitched), 8-bit Arcade (synthesised), Sci-Fi/Theremin (glide), Horror (stingers, creaks), Sports Arena (organ stabs, air horn synth, crowd), Beatbox (record your own mouth sounds, low strings = kick/snare/hat), Your Band's Catchphrases (record), Kids' Storytime (animal + magic sounds).
+
+---
+
+## 23. One UI, kit sharing, capture and the live note model (decisions 2026-12-04)
+
+- **D23.1 One UI everywhere.** The product's screens (Sing/Talk/Synth, Speak Kits, kit editor, recorder) are custom-drawn JUCE components, where native UI frameworks add little. Building them again in SwiftUI and later Compose would triple the work and drift apart. So the JUCE UI is the UI on every platform, with **responsive layouts** (desktop / tablet / phone: same components, rearranged, touch-sized targets, no hover or right-click dependence). A **thin native shell** covers system features only: share sheet, document picker, permissions, in-app purchase, Sign in with Apple/Google later. JUCE's `ContentSharer` already covers the iOS/Android share sheet. Accepted costs: less native feel (scroll physics, Dynamic Type, VoiceOver is weaker in JUCE), and phone layouts must be designed, not shrunk. Existing SwiftUI Live Listen / Songs screens are kept until there is a reason to move them.
+- **D23.2 Kit sharing in stages.**
+  - *Stage 0 (now):* `.gspeak` is a registered document type on Mac and iOS (opening a file imports the kit); **Share kit…** (share sheet on iOS/Android, save-as on desktop) and **Open kit…**. No backend. Imported kits are untrusted files: size limits, safe unzip (no path traversal, no zip bombs), manifest validation, every WAV must decode.
+  - *Stage 1 (later, Todd decides when):* official kit library as static files on a CDN plus an `index.json`; also how the iPhone app ships few kits and downloads the rest.
+  - *Stage 2 (after the curated kits are solid):* community uploads. Thin backend (Todd's leaning: Better Auth with Apple/Google sign-in, a small Next.js or Node API, minimal web UI for admin/user management); UI stays in the app/plugin. Needs upload validation, licence choice at upload (D22.5), moderation (filter, report, block, contact info: required by Apple for user-generated content), DMCA takedown process, in-app account deletion. Not allowed to delay the first release.
+- **D23.3 Capture, not a looper (yet).** A simple **Capture** panel: record the dry guitar, replay it through the current mode/kit, loop toggle, save WAV. Dry input is stored so a take can be auditioned through any kit (fast kit browsing and tuning). Takes are files, never inside the plugin state (keeps Logic projects small). Deferred: multi-layer looper (overdubs, tempo sync) and transcription to notes/tab (that depends on the live note model being good; offline transcription then comes cheaply).
+- **D23.4 Live note detection: a trained model in a separate repo** (`guitar-live-notes`, run in its own chat). Hand-built detection on Todd's real let-ring takes scores precision 42 % / recall 29 %; Basic Pitch run live needs ~93 ms look-ahead (P 89 % / R 48 %, ~156 ms delay). Target: note-onset F1 ≥ 80 % at ≤ 40 ms latency, precision-first (a wrong note is worse than a missed one). Causal CNN+GRU sized for **RTNeural** (one C++ path on macOS, iOS, Android, Windows, Linux), ONNX secondary, trained on GuitarSet + Guitar-TECHS (both CC BY 4.0; attribution in the model card), optional string head for later string/fret detection. Todd's takes stay a **blind test set**, scored here with `tools/riff_eval` + `score.py`. **Integration into the app only after the model beats the gate on those takes.**
+- **Datasets for later instruments** (2026-12-04 survey): bass — IDMT-SMT-Bass (research terms, not for shipped weights), Slakh2100 (CC BY 4.0, synthetic); voice — vocadito (small), MIR-ST500 (YouTube audio, not usable), VocalNotes (non-commercial); ukulele — nothing notable (fine-tune from guitar or record). The repo stays guitar-only for now; fork or extend later.
+
