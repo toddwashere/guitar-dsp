@@ -41,6 +41,9 @@ public:
         float tone = 1.0f;    // 1 = open; lower = darker (low-pass 20 kHz .. 1.2 kHz)
         float wah  = 0.0f;    // "plunger mute": each note opens then closes with your playing
         bool  glide = false;  // slides & bends: the playing sound follows your exact pitch
+        float glideMs = 12.0f;      // how quickly it follows (theremin swoops: ~70 ms)
+        bool  legato = false;       // a new pluck keeps the playing sound going (no restart)
+        bool  followLevel = false;  // the sound's volume follows your strings (mute = silence)
     };
 
     KeyedPlayer() = default;
@@ -115,6 +118,7 @@ private:
     float followAtk_ = 0.0f, followRel_ = 0.0f, wahSm_ = 0.0f;
     float fadeOutStep_ = 0.0f, fadeInStep_ = 0.0f;
     float glideCoef_ = 0.0f;
+    float levelFollow_ = 0.0f, levelAtk_ = 0.0f, levelRel_ = 0.0f;
     struct Svf {   // TPT state-variable low-pass
         float ic1 = 0.0f, ic2 = 0.0f;
         float lp(float x, float g, float k) noexcept {

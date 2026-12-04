@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
     m.unmapped = static_cast<audio::KeyedPlayer::Unmapped>(kit->unmapped);
     m.tone = argc > 3 ? static_cast<float>(atof(argv[3])) : kit->tone;
     m.wah  = argc > 4 ? static_cast<float>(atof(argv[4])) : kit->wah;
-    m.glide = kit->glide;
+    m.glide = kit->glide; m.glideMs = kit->glideMs; m.legato = kit->legato; m.followLevel = kit->followLevel;
     for (auto& k : kit->sounds) {
         auto c = std::make_shared<audio::TTSClip>(); c->sampleRate = k.sampleRate; c->samples = *k.samples;
         m.sounds.push_back({k.name, c, k.lo, k.hi, k.root, k.followPitch, k.gain});

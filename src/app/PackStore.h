@@ -49,6 +49,9 @@ struct Pack {
     float tone = 1.0f;                       // Kit: 1 open .. 0 dark (tames harsh sounds)
     float wah  = 0.0f;                       // Kit: plunger-mute "wah" per note (0 off .. 1 full)
     bool  glide = false;                     // Kit: slides & bends (follow exact pitch)
+    float glideMs = 12.0f;                   // Kit: glide speed (theremin ~70 ms)
+    bool  legato = false;                    // Kit: a new pluck carries on the playing sound
+    bool  followLevel = false;               // Kit: volume follows the strings
     int  unmapped = 0;                       // KeyedPlayer::Unmapped: 0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent
     std::string sourceUrl;                   // where imported content came from
 

@@ -26,6 +26,8 @@ void KeyedPlayer::prepare(double sampleRate, int /*blockSize*/) {
     fadeOutStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.045);   // overlap old and new sounds
     fadeInStep_  = 1.0f / static_cast<float>(sampleRate_ * 0.004);
     glideCoef_   = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.012));
+    levelAtk_    = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.008));
+    levelRel_    = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.150));
     guitarStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.01);   // 10 ms guitar fades
     reset();
 }
@@ -37,7 +39,7 @@ void KeyedPlayer::reset() {
     currentMidi_ = -1;
     stableNote_ = staleNote_ = prevBlockMidi_ = -1; stableSamples_ = 0;
     fastEnv_ = slowEnv_ = 0.0f; relArmed_ = true; sinceRelOnset_ = 1 << 20;
-    playingSound_ = -1; noteEnvPeak_ = 0.0f; wahOpen_ = 0.0f; wahFollow_ = wahSmooth_ = 0.0f;
+    playingSound_ = -1; noteEnvPeak_ = 0.0f; wahOpen_ = 0.0f; wahFollow_ = wahSmooth_ = 0.0f; levelFollow_ = 0.0f;
     toneF_ = toneF2_ = wahF_ = Svf{};
     guitarGain_ = guitarTarget_ = 1.0f;
 }
@@ -89,6 +91,20 @@ int KeyedPlayer::pick(const Map& m, int midi, double& rate) {
 }
 
 void KeyedPlayer::start_(int midi) noexcept {
+    // Legato kits (theremin, slide whistle): if the same sound is still going,
+    // a new pluck just carries on; the glide moves the pitch.
+    if (active_ && active_->legato && playingSound_ >= 0) {
+        double r = 1.0;
+        if (pick(*active_, midi, r) == playingSound_) {
+            for (const auto& v : voices_) {
+                if (!v.active() || v.fadeStep < 0.0f || v.sound != &active_->sounds[static_cast<std::size_t>(playingSound_)]) continue;
+                currentMidi_ = midi;
+                lastNote_.store(midi, std::memory_order_relaxed);
+                noteEnvPeak_ = std::max(fastEnv_, 1e-4f);
+                return;
+            }
+        }
+    }
     currentMidi_ = midi;
     starts_.fetch_add(1, std::memory_order_relaxed);
     lastNote_.store(midi, std::memory_order_relaxed);
@@ -99,6 +115,7 @@ void KeyedPlayer::start_(int midi) noexcept {
     // Re-articulate: the plunger dips partway for the new syllable instead of
     // slamming shut (a full close on every note sounded choppy).
     noteEnvPeak_ = std::max(std::max(fastEnv_, noteEnvPeak_ * 0.6f), 1e-4f);
+    if (active_ && active_->followLevel) noteEnvPeak_ = std::max(fastEnv_, 1e-4f);
     wahOpen_ = std::min(wahOpen_, 0.45f);
 
     // Fade out whatever is playing (20 ms), start the new sound in the other slot.
@@ -143,6 +160,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
     const float gTone = std::tan(pi * std::min(toneHz, sr * 0.45f) / sr);
     const float wahAmt = std::clamp(active_->wah, 0.0f, 1.0f);
     const bool  glide = active_->glide && detectedHz > 30.0f;
+    const double gCoef = std::exp(-1.0 / (sampleRate_ * std::clamp(static_cast<double>(active_->glideMs), 1.0, 500.0) / 1000.0));
 
     for (std::size_t i = 0; i < n; ++i) {
         const float x = in[i];
@@ -187,13 +205,21 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
                 const double rootHz = 440.0 * std::pow(2.0, (v.sound->root - 69) / 12.0);
                 const double srRatio = v.sound->clip->sampleRate > 0.0 ? v.sound->clip->sampleRate / sampleRate_ : 1.0;
                 const double target = std::clamp(detectedHz / rootHz * srRatio, 0.125, 8.0);
-                v.rate = glideCoef_ * v.rate + (1.0 - glideCoef_) * target;
+                v.rate = gCoef * v.rate + (1.0 - gCoef) * target;
             }
             v.pos += v.rate;
             if (v.fadeStep < 0.0f) { v.fade += v.fadeStep; if (v.fade <= 0.0f) v = Voice{}; }
             else if (v.fadeStep > 0.0f) { v.fade += v.fadeStep; if (v.fade >= 1.0f) { v.fade = 1.0f; v.fadeStep = 0.0f; } }
         }
 
+        if (active_->followLevel) {
+            // Volume follows the strings: swells with the pick, silent when muted.
+            noteEnvPeak_ = std::max(noteEnvPeak_, fastEnv_);
+            const float target = std::clamp(1.4f * fastEnv_ / std::max(noteEnvPeak_, 1e-4f), 0.0f, 1.0f);
+            const float c = target > levelFollow_ ? levelAtk_ : levelRel_;
+            levelFollow_ = c * levelFollow_ + (1.0f - c) * target;
+            y *= levelFollow_;
+        }
         if (toneOn) y = toneF2_.lp(toneF_.lp(y, gTone, 1.414f), gTone, 1.414f);   // 24 dB/oct
         if (wahAmt > 0.0f) {
             // Plunger mute: opens over ~70 ms after the note starts, then closes

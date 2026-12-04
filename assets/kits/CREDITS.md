@@ -11,6 +11,9 @@ dedication). No attribution is legally required, but we credit them gladly.
 | Harmonica | Versilian Community Sample Library (Hohner Special 20 in C, vibrato) | https://github.com/sgossner/VCSL |
 | Party Hits | Versilian Community Sample Library (clap, cowbell, vibraslap, toy train whistle, ratchet, agogo) | https://github.com/sgossner/VCSL |
 | Comedy Tour | VCSL (snare, tom, cymbals, flexatone, slapstick, gong, woodblock, ball whistle, anvil) and VSCO 2 CE (tenor trombone, reshaped into the sad trombone); slide whistles and boing synthesised by Guitar Speak | https://github.com/sgossner/VCSL |
+| Comedy Tour (audience) | BigSoundBank.com, CC0 / public domain: #1020 Field cricket, #2103 Delirious laughter 13, #2479 Applause concert bar 1 (sources in scripts/starter_kits/sources/bigsoundbank) | https://bigsoundbank.com |
+| Comedy Tour (game show) | VCSL glockenspiel and woodblock, VSCO 2 CE trumpets; buzzer and beeps synthesised | https://github.com/sgossner/VCSL |
+| Theremin | Synthesised by Guitar Speak | (ours) |
 | Slide Whistle | Synthesised by Guitar Speak | (ours) |
 | Sci-Fi Zaps | Versilian Studios, VSCO 2 CE (Miscellania: zaps, alien, bubbles, siren, glass) | https://github.com/sgossner/VSCO-2-CE |
 
