@@ -176,13 +176,17 @@ std::vector<float> PluginProcessor::takeInputRecording() {
 }
 
 void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
+    recBlockN_ = 0;
+    overlayN_ = 0;
     const int cap = static_cast<int>(takeBuf_.size());
     if (cap == 0) return;
     if (takeRec_.load(std::memory_order_acquire)) {
         int len = takeLen_.load(std::memory_order_relaxed);
-        const int n = std::min(numSamples, cap - len);
+        const int n = std::max(0, std::min(numSamples, cap - len));
         for (int i = 0; i < n; ++i) takeBuf_[static_cast<std::size_t>(len + i)] = mono[i];
-        len += std::max(0, n);
+        recBlockStart_ = len;   // the heard version of these samples is written after the engine
+        recBlockN_ = n;
+        len += n;
         takeLen_.store(len, std::memory_order_release);
         if (len >= cap) takeRec_.store(false, std::memory_order_release);
         return;   // you hear yourself live while recording
@@ -190,30 +194,51 @@ void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
     if (!takePlay_.load(std::memory_order_acquire)) return;
     const int len = takeLen_.load(std::memory_order_acquire);
     if (len <= 0) { takePlay_.store(false, std::memory_order_release); return; }
+    const auto mode = static_cast<CapturePlayback>(capMode_.load(std::memory_order_acquire));
+    const bool overlay = mode != CapturePlayback::ThroughCurrent;
+    const bool useWet = mode == CapturePlayback::AsRecorded && wetLen_.load(std::memory_order_acquire) >= len;
+    const float* src = useWet ? wetBuf_.data() : takeBuf_.data();
     const bool loop = capLoop_.load(std::memory_order_acquire);
     const int fadeN = std::max(1, static_cast<int>(recSampleRate_ * 0.005));   // 5 ms: no click at the ends
+    const int n = overlay ? std::min(numSamples, static_cast<int>(overlay_.size())) : numSamples;
     int pos = takePos_.load(std::memory_order_relaxed);
-    for (int i = 0; i < numSamples; ++i) {
+    int i = 0;
+    for (; i < n; ++i) {
         if (pos >= len) {
-            if (!loop) {
-                for (int j = i; j < numSamples; ++j) mono[j] = 0.0f;
-                takePlay_.store(false, std::memory_order_release);
-                pos = 0;
-                break;
-            }
+            if (!loop) { takePlay_.store(false, std::memory_order_release); pos = 0; break; }
             pos = 0;
         }
-        const float fade = std::min({1.0f, static_cast<float>(pos) / static_cast<float>(fadeN), static_cast<float>(len - pos) / static_cast<float>(fadeN)});
-        mono[i] = takeBuf_[static_cast<std::size_t>(pos)] * fade;   // the take replaces the live input
+        const float fade = std::min({1.0f, static_cast<float>(pos) / static_cast<float>(fadeN),
+                                     static_cast<float>(len - pos) / static_cast<float>(fadeN)});
+        const float s = src[static_cast<std::size_t>(pos)] * fade;
+        if (overlay) overlay_[static_cast<std::size_t>(i)] = s;   // added to the output after the engine
+        else mono[i] = s;                                         // the take replaces the live input
         ++pos;
     }
+    if (overlay) {
+        overlayN_ = i;
+    } else {
+        for (; i < numSamples; ++i) mono[i] = 0.0f;   // the take ended mid-block
+    }
     takePos_.store(pos, std::memory_order_release);
+}
+
+void PluginProcessor::captureAfterGraph_(float* out, int numSamples) noexcept {
+    if (recBlockN_ > 0 && recBlockStart_ + recBlockN_ <= static_cast<int>(wetBuf_.size())) {
+        const int n = std::min(recBlockN_, numSamples);
+        for (int i = 0; i < n; ++i) wetBuf_[static_cast<std::size_t>(recBlockStart_ + i)] = out[i];
+        wetLen_.store(recBlockStart_ + n, std::memory_order_release);
+    }
+    for (int i = 0; i < std::min(overlayN_, numSamples); ++i) out[i] += overlay_[static_cast<std::size_t>(i)];
+    recBlockN_ = 0;
+    overlayN_ = 0;
 }
 
 void PluginProcessor::captureRecord() {
     takePlay_.store(false, std::memory_order_release);
     takeRec_.store(false, std::memory_order_release);
     takeLen_.store(0, std::memory_order_release);
+    wetLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
     takeRec_.store(true, std::memory_order_release);
@@ -233,10 +258,11 @@ void PluginProcessor::captureSeek(double seconds) noexcept {
     takePos_.store(juce::jlimit(0, len - 1, static_cast<int>(seconds * recSampleRate_)), std::memory_order_release);
 }
 
-float PluginProcessor::capturePeak(int start, int end) const noexcept {
-    end = std::min({end, takeLen_.load(std::memory_order_acquire), static_cast<int>(takeBuf_.size())});
+float PluginProcessor::capturePeak(int start, int end, bool heard) const noexcept {
+    const auto& buf = heard ? wetBuf_ : takeBuf_;
+    end = std::min({end, (heard ? wetLen_ : takeLen_).load(std::memory_order_acquire), static_cast<int>(buf.size())});
     float m = 0.0f;
-    for (int i = std::max(0, start); i < end; ++i) m = std::max(m, std::abs(takeBuf_[static_cast<std::size_t>(i)]));
+    for (int i = std::max(0, start); i < end; ++i) m = std::max(m, std::abs(buf[static_cast<std::size_t>(i)]));
     return m;
 }
 
@@ -249,6 +275,7 @@ void PluginProcessor::captureClear() {
     captureStop();
     juce::Thread::sleep(2);
     takeLen_.store(0, std::memory_order_release);
+    wetLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
 }
@@ -262,32 +289,39 @@ double PluginProcessor::capturePositionSeconds() const noexcept {
     return recSampleRate_ > 0.0 ? takePos_.load(std::memory_order_acquire) / recSampleRate_ : 0.0;
 }
 
-std::vector<float> PluginProcessor::captureTake() {
+std::vector<float> PluginProcessor::captureTake(bool heard) {
     takeRec_.store(false, std::memory_order_release);
-    juce::Thread::sleep(2);   // the audio thread may be finishing a block; it only writes below takeLen_
-    const int n = std::min(takeLen_.load(std::memory_order_acquire), static_cast<int>(takeBuf_.size()));
-    return std::vector<float>(takeBuf_.begin(), takeBuf_.begin() + std::max(0, n));
+    juce::Thread::sleep(5);   // the audio thread may be finishing a block; it only writes below the lengths
+    const auto& buf = heard ? wetBuf_ : takeBuf_;
+    const int n = std::min((heard ? wetLen_ : takeLen_).load(std::memory_order_acquire), static_cast<int>(buf.size()));
+    return std::vector<float>(buf.begin(), buf.begin() + std::max(0, n));
 }
 
-bool PluginProcessor::captureLoad(std::vector<float> mono, double sampleRate) {
-    if (mono.empty() || takeBuf_.empty() || !(sampleRate > 0.0)) return false;
+bool PluginProcessor::captureLoad(std::vector<float> dry, std::vector<float> heard, double sampleRate) {
+    if (dry.empty() || takeBuf_.empty() || !(sampleRate > 0.0)) return false;
     captureStop();
-    juce::Thread::sleep(5);   // let the audio thread see the stop before the buffer changes
-    // Resample to the running rate (linear is fine for auditioning a take).
+    juce::Thread::sleep(5);   // let the audio thread see the stop before the buffers change
+    // Resample to the running rate (linear is fine for playing a take back).
     const double ratio = sampleRate / recSampleRate_;
-    const int outN = std::min(static_cast<int>(takeBuf_.size()),
-                              static_cast<int>(static_cast<double>(mono.size()) / ratio));
-    for (int i = 0; i < outN; ++i) {
-        const double src = i * ratio;
-        const auto a = static_cast<std::size_t>(src);
-        const auto b = std::min(a + 1, mono.size() - 1);
-        const float t = static_cast<float>(src - static_cast<double>(a));
-        takeBuf_[static_cast<std::size_t>(i)] = mono[a] + (mono[b] - mono[a]) * t;
-    }
-    takeLen_.store(outN, std::memory_order_release);
+    auto fill = [&](const std::vector<float>& in, std::vector<float>& out) {
+        if (in.empty()) return 0;
+        const int n = std::min(static_cast<int>(out.size()), static_cast<int>(static_cast<double>(in.size()) / ratio));
+        for (int i = 0; i < n; ++i) {
+            const double s = i * ratio;
+            const auto a = static_cast<std::size_t>(s);
+            const auto b = std::min(a + 1, in.size() - 1);
+            const float t = static_cast<float>(s - static_cast<double>(a));
+            out[static_cast<std::size_t>(i)] = in[a] + (in[b] - in[a]) * t;
+        }
+        return n;
+    };
+    const int n = fill(dry, takeBuf_);
+    const int w = fill(heard, wetBuf_);
+    takeLen_.store(n, std::memory_order_release);
+    wetLen_.store(w >= n ? n : 0, std::memory_order_release);   // a shorter heard version is ignored
     takePos_.store(0, std::memory_order_release);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
-    return outN > 0;
+    return n > 0;
 }
 
 void PluginProcessor::captureAndReplay_(float* mono, int numSamples) noexcept {
@@ -579,8 +613,13 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     {   // Capture take: keep it across re-prepares at the same rate.
         const auto takeN = static_cast<std::size_t>(sampleRate * kCaptureSeconds);
         takeRec_.store(false); takePlay_.store(false);
-        if (takeBuf_.size() != takeN) { takeBuf_.assign(takeN, 0.0f); takeLen_.store(0); }
+        if (takeBuf_.size() != takeN || wetBuf_.size() != takeN) {
+            takeBuf_.assign(takeN, 0.0f); wetBuf_.assign(takeN, 0.0f);
+            takeLen_.store(0); wetLen_.store(0);
+        }
         takePos_.store(0);
+        overlay_.assign(static_cast<std::size_t>(std::max(samplesPerBlock, 8192)), 0.0f);
+        recBlockN_ = 0; overlayN_ = 0;
     }
 
     // Replay-last-note buffers (1.5 s each) and the plucked-E2 stand-in.
@@ -1707,6 +1746,10 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
     }
+
+    // Capture: write the heard version of a take being recorded; mix in a take
+    // playing back on top (AsRecorded / RawGuitar).
+    captureAfterGraph_(monoScratch_.data(), numSamples);
 
     // Slice preview from the editor ("Hear lo"), straight to the output.
     {

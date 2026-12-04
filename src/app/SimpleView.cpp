@@ -433,6 +433,13 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     updateModeVisibility();
     capture_ = std::make_unique<CaptureBar>(processor_);
     capture_->accent = [this] { return accent(); };
+    capture_->describeSound = [this]() -> juce::String {   // what a take was recorded with
+        const auto m = currentMode();
+        if (m == Mode::Other) return {};
+        const juce::String mode = kitScene() ? "Kit" : m == Mode::Sing ? "Sing" : m == Mode::Talk ? "Talk" : "Synth";
+        const juce::String name(currentPack().name);
+        return name.isNotEmpty() ? name + " (" + mode + ")" : mode;
+    };
     addAndMakeVisible(*capture_);
     if (!getLocalBounds().isEmpty()) resized();
     startTimerHz(refreshHzForUi());
@@ -1516,14 +1523,22 @@ void SimpleView::showMoreMenu() {
 #if ! JUCE_IOS
     menu.addItem(juce::String::fromUTF8("Show in Finder"), !cur.builtIn, false, [this] { currentPack().file.revealToUser(); });
 #endif
-    if (!cur.author.empty() || !cur.licence.empty() || !cur.sourceUrl.empty())
-        menu.addItem(juce::String::fromUTF8("About this kit\xe2\x80\xa6"), [this] {
+    // Sing voices are VocalSet recordings (CC BY 4.0: commercial use is fine
+    // with credit), whatever an older saved pack says.
+    const bool vocalSet = cur.mode == Pack::Mode::Sing;
+    if (vocalSet || !cur.author.empty() || !cur.licence.empty() || !cur.sourceUrl.empty())
+        menu.addItem(juce::String::fromUTF8(vocalSet ? "About this voice\xe2\x80\xa6" : "About this kit\xe2\x80\xa6"), [this, vocalSet] {
             const auto& c = currentPack();
+            const std::string author  = vocalSet ? "VocalSet singers (Wilkins, Seetharaman, Wahl & Pardo, 2018)" : c.author;
+            const std::string licence = vocalSet ? "CC BY 4.0" : c.licence;
+            const std::string source  = vocalSet ? "https://doi.org/10.5281/zenodo.1442513" : c.sourceUrl;
             juce::String t;
-            if (!c.author.empty()) t << "Sounds by " << juce::String(c.author) << "\n";
-            if (!c.licence.empty()) t << "Licence: " << juce::String(c.licence)
-                << (c.licence == "CC0" ? " (free for any use)" : c.licence == "unknown" ? " (your own use only; won't be shared)" : "") << "\n";
-            if (!c.sourceUrl.empty()) t << juce::String(c.sourceUrl);
+            if (!author.empty()) t << "Sounds by " << juce::String(author) << "\n";
+            if (!licence.empty()) t << "Licence: " << juce::String(licence)
+                << (licence == "CC0" ? " (free for any use)"
+                    : licence.rfind("CC BY", 0) == 0 && licence.find("NC") == std::string::npos ? " (free for any use, including commercial, with credit)"
+                    : licence == "unknown" ? " (your own use only; won't be shared)" : "") << "\n";
+            if (!source.empty()) t << juce::String(source);
             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, juce::String(c.name), t);
         });
     menu.addSeparator();

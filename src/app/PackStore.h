@@ -57,7 +57,7 @@ struct Pack {
     std::string sourceUrl;                   // where imported content came from
 
     std::string author;
-    std::string licence = "Personal use";
+    std::string licence;                // empty = not stated (your own sounds)
     int         version = 1;
     juce::File  file;               // where it lives (user packs only)
 

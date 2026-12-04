@@ -115,19 +115,28 @@ public:
     std::vector<float> takeInputRecording();     // stops, returns what was recorded
     double recordingSampleRate() const noexcept { return recSampleRate_; }
 
-    // Capture (design doc D23.3): record the dry guitar, then play it back
-    // through whatever mode/kit is on, as if you were playing it again (loop
-    // optional). The take replaces the live input while it plays. 60 s buffer,
-    // allocated in prepareToPlay; message thread controls, audio thread copies.
+    // Capture (design doc D23.3): every take keeps two versions, the dry
+    // guitar and the sound as you heard it (output before the volume). Play
+    // it back three ways (message thread controls, audio thread copies; 60 s
+    // buffers allocated in prepareToPlay):
+    //  - AsRecorded: the heard version plays on top of the output and you keep
+    //    playing live through whatever is on now (jam over a Synth riff in Talk)
+    //  - ThroughCurrent: the dry take replaces the live input, so it is played
+    //    again through the current mode/kit (audition kits without the guitar)
+    //  - RawGuitar: the dry take plays on top of the output, untouched
+    enum class CapturePlayback { AsRecorded = 0, ThroughCurrent = 1, RawGuitar = 2 };
     static constexpr double kCaptureSeconds = 60.0;
     void   captureRecord();                       // record from now (stops playback)
     void   capturePlay(double fromSeconds = 0.0);  // play the take (from a point)
     void   captureSeek(double seconds) noexcept;   // move the playhead (keeps playing)
+    void   captureSetPlayback(CapturePlayback m) noexcept { capMode_.store(static_cast<int>(m), std::memory_order_release); }
+    CapturePlayback capturePlayback() const noexcept { return static_cast<CapturePlayback>(capMode_.load(std::memory_order_acquire)); }
+    bool   captureHasHeardVersion() const noexcept { return wetLen_.load(std::memory_order_acquire) > 0; }
     // For drawing the take: its length in samples, the biggest |sample| in a
-    // range (reads the buffer below the recorded length only), and a counter
-    // that changes whenever the take is replaced (record / open / clear).
+    // range of the dry (or heard) version, and a counter that changes whenever
+    // the take is replaced (record / open / clear).
     int    captureLengthSamples() const noexcept { return takeLen_.load(std::memory_order_acquire); }
-    float  capturePeak(int start, int end) const noexcept;
+    float  capturePeak(int start, int end, bool heard = false) const noexcept;
     int    captureVersion() const noexcept { return takeVersion_.load(std::memory_order_acquire); }
     void   captureStop() noexcept;                // stop recording or playing
     void   captureClear();                        // forget the take
@@ -137,8 +146,10 @@ public:
     bool   captureIsPlaying() const noexcept { return takePlay_.load(std::memory_order_acquire); }
     double captureSeconds() const noexcept;       // length of the take
     double capturePositionSeconds() const noexcept;
-    std::vector<float> captureTake();             // copy of the take (stops recording first)
-    bool   captureLoad(std::vector<float> mono, double sampleRate);   // replaces the take
+    std::vector<float> captureTake(bool heard = false);   // copy (stops recording first)
+    // Replaces the take. heard may be empty (a plain recording): AsRecorded
+    // then plays the dry version.
+    bool   captureLoad(std::vector<float> dry, std::vector<float> heard, double sampleRate);
     float  detectedPitchHz() const noexcept { return graph_.detectedHz(); }
 
     // True when the user has routed a sidechain source for the mic input bus.
@@ -651,9 +662,12 @@ private:
     // ---- Replay last note (audio thread state) ---------------------------
     void captureAndReplay_(float* mono, int numSamples) noexcept;
     void recordInput_(const float* mono, int numSamples) noexcept;
-    void captureProcess_(float* mono, int numSamples) noexcept;
-    std::vector<float> takeBuf_;
-    std::atomic<int>  takeLen_ {0}, takePos_ {0}, takeVersion_ {0};
+    void captureProcess_(float* mono, int numSamples) noexcept;      // before the sound engine
+    void captureAfterGraph_(float* out, int numSamples) noexcept;    // after it, before volume
+    std::vector<float> takeBuf_, wetBuf_, overlay_;
+    std::atomic<int>  takeLen_ {0}, takePos_ {0}, takeVersion_ {0}, wetLen_ {0};
+    std::atomic<int>  capMode_ {0};
+    int recBlockStart_ = 0, recBlockN_ = 0, overlayN_ = 0;           // audio thread only
     std::atomic<bool> takeRec_ {false}, takePlay_ {false}, capLoop_ {false};
     std::vector<float> recBuf_;
     std::atomic<int>  recPos_ {0}, recLimit_ {0};
