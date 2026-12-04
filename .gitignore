@@ -83,3 +83,6 @@ xcuserdata/
 *.xcuserstate
 build-mac/
 build-kits/
+
+# Mac build agent requests/logs (scripts/dev/build-agent.sh)
+.agent/
