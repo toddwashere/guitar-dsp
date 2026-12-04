@@ -215,14 +215,29 @@ void PluginProcessor::captureRecord() {
     takeRec_.store(false, std::memory_order_release);
     takeLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
+    takeVersion_.fetch_add(1, std::memory_order_acq_rel);
     takeRec_.store(true, std::memory_order_release);
 }
 
-void PluginProcessor::capturePlay() {
+void PluginProcessor::capturePlay(double fromSeconds) {
     takeRec_.store(false, std::memory_order_release);
-    if (takeLen_.load(std::memory_order_acquire) <= 0) return;
-    takePos_.store(0, std::memory_order_release);
+    const int len = takeLen_.load(std::memory_order_acquire);
+    if (len <= 0) return;
+    takePos_.store(juce::jlimit(0, len - 1, static_cast<int>(fromSeconds * recSampleRate_)), std::memory_order_release);
     takePlay_.store(true, std::memory_order_release);
+}
+
+void PluginProcessor::captureSeek(double seconds) noexcept {
+    const int len = takeLen_.load(std::memory_order_acquire);
+    if (len <= 0) return;
+    takePos_.store(juce::jlimit(0, len - 1, static_cast<int>(seconds * recSampleRate_)), std::memory_order_release);
+}
+
+float PluginProcessor::capturePeak(int start, int end) const noexcept {
+    end = std::min({end, takeLen_.load(std::memory_order_acquire), static_cast<int>(takeBuf_.size())});
+    float m = 0.0f;
+    for (int i = std::max(0, start); i < end; ++i) m = std::max(m, std::abs(takeBuf_[static_cast<std::size_t>(i)]));
+    return m;
 }
 
 void PluginProcessor::captureStop() noexcept {
@@ -235,6 +250,7 @@ void PluginProcessor::captureClear() {
     juce::Thread::sleep(2);
     takeLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
+    takeVersion_.fetch_add(1, std::memory_order_acq_rel);
 }
 
 double PluginProcessor::captureSeconds() const noexcept {
@@ -270,6 +286,7 @@ bool PluginProcessor::captureLoad(std::vector<float> mono, double sampleRate) {
     }
     takeLen_.store(outN, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
+    takeVersion_.fetch_add(1, std::memory_order_acq_rel);
     return outN > 0;
 }
 

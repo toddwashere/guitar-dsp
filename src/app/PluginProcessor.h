@@ -121,7 +121,14 @@ public:
     // allocated in prepareToPlay; message thread controls, audio thread copies.
     static constexpr double kCaptureSeconds = 60.0;
     void   captureRecord();                       // record from now (stops playback)
-    void   capturePlay();                         // play the take from the start
+    void   capturePlay(double fromSeconds = 0.0);  // play the take (from a point)
+    void   captureSeek(double seconds) noexcept;   // move the playhead (keeps playing)
+    // For drawing the take: its length in samples, the biggest |sample| in a
+    // range (reads the buffer below the recorded length only), and a counter
+    // that changes whenever the take is replaced (record / open / clear).
+    int    captureLengthSamples() const noexcept { return takeLen_.load(std::memory_order_acquire); }
+    float  capturePeak(int start, int end) const noexcept;
+    int    captureVersion() const noexcept { return takeVersion_.load(std::memory_order_acquire); }
     void   captureStop() noexcept;                // stop recording or playing
     void   captureClear();                        // forget the take
     void   captureSetLoop(bool on) noexcept { capLoop_.store(on, std::memory_order_release); }
@@ -646,7 +653,7 @@ private:
     void recordInput_(const float* mono, int numSamples) noexcept;
     void captureProcess_(float* mono, int numSamples) noexcept;
     std::vector<float> takeBuf_;
-    std::atomic<int>  takeLen_ {0}, takePos_ {0};
+    std::atomic<int>  takeLen_ {0}, takePos_ {0}, takeVersion_ {0};
     std::atomic<bool> takeRec_ {false}, takePlay_ {false}, capLoop_ {false};
     std::vector<float> recBuf_;
     std::atomic<int>  recPos_ {0}, recLimit_ {0};

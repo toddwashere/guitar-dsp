@@ -46,12 +46,13 @@ CaptureBar::CaptureBar(PluginProcessor& p) : processor_(p) {
     moreBtn_.onClick = [this] { showMenu(); };
 
     refresh();
-    startTimerHz(10);
+    startTimerHz(20);
 }
 
 CaptureBar::~CaptureBar() { stopTimer(); }
 
 void CaptureBar::paint(juce::Graphics& g) {
+    paintWave(g);
     g.setColour(kMuted);
     g.setFont(juce::FontOptions(14.0f));
     g.drawText(timeText_, timeArea_, juce::Justification::centred);
@@ -61,8 +62,90 @@ void CaptureBar::paint(juce::Graphics& g) {
     }
 }
 
+void CaptureBar::paintWave(juce::Graphics& g) {
+    const auto area = waveArea_.toFloat();
+    g.setColour(kSurface);
+    g.fillRoundedRectangle(area, 10.0f);
+    g.setColour(kBorder);
+    g.drawRoundedRectangle(area.reduced(0.5f), 10.0f, 1.0f);
+    const bool rec = processor_.captureIsRecording();
+    const int len = peaksSamples_;
+    if (len <= 0 || peaks_.empty()) {
+        g.setColour(kMuted.withAlpha(0.6f));
+        g.setFont(juce::FontOptions(13.0f));
+        g.drawText(rec ? "Listening..." : "Your recording shows up here", waveArea_, juce::Justification::centred);
+        return;
+    }
+    const auto inner = area.reduced(10.0f, 6.0f);
+    // While recording, the take grows into a 10 s view (then keeps filling it).
+    const double sr = processor_.recordingSampleRate();
+    const double viewSamples = rec ? std::max(static_cast<double>(len), sr * 10.0) : static_cast<double>(len);
+    const double played = processor_.captureIsPlaying() ? processor_.capturePositionSeconds() * sr : -1.0;
+    const auto on = rec ? kRec : (accent ? accent() : juce::Colour(0xff3eafff));
+    float loudest = 0.02f;
+    for (auto p : peaks_) loudest = std::max(loudest, p);
+    const int bars = std::max(1, static_cast<int>(inner.getWidth() / 3.0f));
+    const float mid = inner.getCentreY();
+    for (int b = 0; b < bars; ++b) {
+        const double s0 = viewSamples * b / bars, s1 = viewSamples * (b + 1) / bars;
+        if (s0 >= len) break;
+        const int p0 = static_cast<int>(s0) / kPeakBlock;
+        const int p1 = std::max(p0 + 1, std::min(static_cast<int>(peaks_.size()), static_cast<int>(s1) / kPeakBlock + 1));
+        float pk = 0.0f;
+        for (int i = p0; i < p1 && i < static_cast<int>(peaks_.size()); ++i) pk = std::max(pk, peaks_[static_cast<std::size_t>(i)]);
+        const float h = std::max(1.5f, (inner.getHeight() * 0.5f) * std::sqrt(pk / loudest));   // sqrt: quiet parts stay visible
+        const float x = inner.getX() + static_cast<float>(b) * inner.getWidth() / static_cast<float>(bars);
+        const bool done = rec || (played >= 0.0 && s0 <= played);
+        g.setColour(done ? on : kMuted.withAlpha(0.55f));
+        g.fillRect(juce::Rectangle<float>(x, mid - h, 2.0f, 2.0f * h));
+    }
+    if (played >= 0.0) {   // playhead
+        const float x = inner.getX() + static_cast<float>(played / viewSamples) * inner.getWidth();
+        g.setColour(kText);
+        g.fillRect(juce::Rectangle<float>(x - 1.0f, area.getY() + 3.0f, 2.0f, area.getHeight() - 6.0f));
+    }
+}
+
+void CaptureBar::updatePeaks() {
+    const int version = processor_.captureVersion();
+    const int len = processor_.captureLengthSamples();
+    if (version != peaksVersion_ || len < peaksSamples_) {   // a new take: start over
+        peaksVersion_ = version;
+        peaks_.clear();
+        peaksSamples_ = 0;
+    }
+    if (len == peaksSamples_) return;
+    // Recompute the last (partial) block, then every new one.
+    int start = (peaksSamples_ / kPeakBlock) * kPeakBlock;
+    peaks_.resize(static_cast<std::size_t>(start / kPeakBlock));
+    for (; start < len; start += kPeakBlock)
+        peaks_.push_back(processor_.capturePeak(start, std::min(len, start + kPeakBlock)));
+    peaksSamples_ = len;
+}
+
+void CaptureBar::seekTo(int x) {
+    const int len = processor_.captureLengthSamples();
+    if (len <= 0 || processor_.captureIsRecording()) return;
+    const auto inner = waveArea_.toFloat().reduced(10.0f, 6.0f);
+    const double frac = juce::jlimit(0.0, 1.0, static_cast<double>((static_cast<float>(x) - inner.getX()) / inner.getWidth()));
+    const double sec = frac * len / processor_.recordingSampleRate();
+    if (processor_.captureIsPlaying()) processor_.captureSeek(sec);
+    else processor_.capturePlay(sec);
+    refresh();
+}
+
+void CaptureBar::mouseDown(const juce::MouseEvent& e) {
+    if (waveArea_.contains(e.getPosition())) seekTo(e.x);
+}
+
+void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
+    if (waveArea_.contains(e.getMouseDownPosition())) seekTo(e.x);
+}
+
 void CaptureBar::resized() {
     auto r = getLocalBounds();
+    waveArea_ = r.removeFromTop(std::max(0, r.getHeight() - 48));
+    r.removeFromTop(8);
     moreBtn_.setBounds(r.removeFromRight(44));
     r.removeFromRight(8);
     const int w = std::min(104, (r.getWidth() - 3 * 8 - 70) / 3);
@@ -78,6 +161,7 @@ void CaptureBar::resized() {
 void CaptureBar::timerCallback() { refresh(); }
 
 void CaptureBar::refresh() {
+    updatePeaks();
     const bool rec = processor_.captureIsRecording();
     const bool play = processor_.captureIsPlaying();
     const double len = processor_.captureSeconds();
@@ -95,8 +179,8 @@ void CaptureBar::refresh() {
     else if (play) t = clock(processor_.capturePositionSeconds()) + " / " + clock(len);
     else if (len > 0.05) t = clock(len) + " recorded";
     else t = "Record a riff, then hear it through any sound";
-    if (t != timeText_) { timeText_ = t; repaint(); }
-    else if (rec) repaint(timeArea_);
+    // Only redraw when something moves (idle = no work, matters on iPhone).
+    if (t != timeText_ || rec || play || len != lastDrawnLen_) { timeText_ = t; lastDrawnLen_ = len; repaint(); }
 }
 
 void CaptureBar::showMenu() {
