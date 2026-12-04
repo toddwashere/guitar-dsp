@@ -76,14 +76,38 @@ run_task() {   # $1 = task name (already validated)
         configure-ios) cmake -S "$REPO" -B "$REPO/build-ios" ;;
         build-ios)     cmake --build "$REPO/build-ios" --config RelWithDebInfo \
                              --target guitar_dsp_app_Standalone -- -quiet -allowProvisioningUpdates ;;
-        app-log)       tail -n 300 "$HOME/Library/Logs/Guitar Speak/"*.log 2>/dev/null || echo "No app log found" ;;
+        app-log)       f=$(ls -t "$HOME/Library/Logs/Guitar Speak/"*.log 2>/dev/null | head -1)
+                       [ -n "$f" ] && { echo "$f"; tail -n 200 "$f"; } || echo "No app log found" ;;
+        crash-log)     f=$(ls -t "$HOME/Library/Logs/DiagnosticReports/"Guitar*Speak*.ips 2>/dev/null | head -1)
+                       [ -n "$f" ] || { echo "No crash report found"; return 0; }
+                       echo "$f"; ls -l "$f"
+                       python3 - "$f" <<'PY'
+import json, sys
+t = open(sys.argv[1]).read().split("\n", 1)
+d = json.loads(t[1])
+ex = d.get("exception", {}); print("exception:", ex.get("type"), ex.get("signal"), d.get("termination", {}).get("indicator"))
+imgs = d.get("usedImages", [])
+for th in d.get("threads", []):
+    if th.get("triggered"):
+        for fr in th.get("frames", [])[:40]:
+            img = imgs[fr["imageIndex"]].get("name", "?") if fr.get("imageIndex", -1) < len(imgs) else "?"
+            print(f'{img:28.28} {fr.get("symbol", "?")} +{fr.get("symbolLocation", 0)}  {fr.get("sourceFile", "")}:{fr.get("sourceLine", "")}')
+PY
+                       ;;
         ping)          echo "build agent OK: $(date)"; sw_vers; xcodebuild -version; cmake --version | head -1 ;;
         *)             echo "Unknown task"; return 64 ;;
     esac
 }
 
 echo "Build agent watching $AGENT/requests (repo $REPO). Ctrl-C to stop."
+SELF="$REPO/scripts/dev/build-agent.sh"
+SELF_SUM="$(cksum < "$SELF")"
 while true; do
+    # Picks up its own updates (new tasks) without a manual restart.
+    if [ "$(cksum < "$SELF" 2>/dev/null)" != "$SELF_SUM" ] && bash -n "$SELF" 2>/dev/null; then
+        echo "[$(date '+%H:%M:%S')] build agent updated: reloading"
+        exec /bin/bash "$SELF"
+    fi
     date +%s > "$AGENT/alive"
     for req in "$AGENT"/requests/*.req; do
         [ -e "$req" ] || continue
@@ -92,7 +116,7 @@ while true; do
         task="$(head -c 64 "$req" | tr -d '[:space:]')"
         rm -f "$req"
         case "$task" in
-            configure-mac|build-mac|build-standalone|run-mac|quit-mac|configure-ios|build-ios|app-log|ping) ;;
+            configure-mac|build-mac|build-standalone|run-mac|quit-mac|configure-ios|build-ios|app-log|crash-log|ping) ;;
             *) echo "Refused unknown task '$task'" > "$AGENT/logs/$id.log"; echo 64 > "$AGENT/logs/$id.done"; continue ;;
         esac
         log="$AGENT/logs/$id.log"
