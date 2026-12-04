@@ -67,14 +67,25 @@ void IconButton::paintButton(juce::Graphics& g, bool over, bool down) {
         case Icon::Play:
             p.addTriangle(c.x - s * 0.55f, c.y - s * 0.7f, c.x - s * 0.55f, c.y + s * 0.7f, c.x + s * 0.75f, c.y);
             g.fillPath(p); break;
-        case Icon::Loop: {
-            const float rad = s * 0.72f;
-            p.addCentredArc(c.x, c.y, rad, rad, 0.0f, 0.5f, juce::MathConstants<float>::twoPi - 0.2f, true);
-            g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-            const juce::Point<float> tip(c.x + rad * std::sin(-0.2f), c.y - rad * std::cos(-0.2f));
-            juce::Path head;
-            head.addTriangle(tip.x - 4.5f, tip.y - 4.5f, tip.x - 4.5f, tip.y + 4.5f, tip.x + 2.5f, tip.y);
-            g.fillPath(head);
+        case Icon::Loop: {   // Logic-style: a rounded box made of two arrows (top runs right, bottom runs left)
+            const float w = s * 1.25f, hh = s * 0.7f, rad = hh * 0.9f, head = 3.6f;
+            const float l = c.x - w, r2 = c.x + w, t = c.y - hh, b = c.y + hh;
+            juce::Path top, bottom;
+            top.startNewSubPath(l, c.y + 1.0f);                  // left side up, across the top
+            top.lineTo(l, t + rad);
+            top.quadraticTo(l, t, l + rad, t);
+            top.lineTo(r2 - head, t);
+            bottom.startNewSubPath(r2, c.y - 1.0f);              // right side down, across the bottom
+            bottom.lineTo(r2, b - rad);
+            bottom.quadraticTo(r2, b, r2 - rad, b);
+            bottom.lineTo(l + head, b);
+            const juce::PathStrokeType stroke(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+            g.strokePath(top, stroke);
+            g.strokePath(bottom, stroke);
+            juce::Path heads;
+            heads.addTriangle(r2 - head - 1.0f, t - head, r2 - head - 1.0f, t + head, r2 + 1.5f, t);
+            heads.addTriangle(l + head + 1.0f, b - head, l + head + 1.0f, b + head, l - 1.5f, b);
+            g.fillPath(heads);
             break;
         }
         case Icon::Metronome: {
