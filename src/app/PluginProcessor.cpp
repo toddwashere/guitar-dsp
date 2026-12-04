@@ -175,15 +175,68 @@ std::vector<float> PluginProcessor::takeInputRecording() {
     return std::vector<float>(recBuf_.begin(), recBuf_.begin() + std::max(0, n));
 }
 
+int PluginProcessor::beatSamples_() const noexcept {
+    return std::max(1, static_cast<int>(60.0 / metroBpm_.load(std::memory_order_relaxed) * recSampleRate_));
+}
+
+int PluginProcessor::captureCountInBeatsLeft() const noexcept {
+    const int beat = beatSamples_();
+    return (countInLeft_.load(std::memory_order_relaxed) + beat - 1) / beat;
+}
+
 void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
     recBlockN_ = 0;
     overlayN_ = 0;
+    recSrcOffset_ = 0;
+    ringPushWet_ = false;
+    clickOn_ = false;
     const int cap = static_cast<int>(takeBuf_.size());
     if (cap == 0) return;
+    const bool metro = metroOn_.load(std::memory_order_acquire);
+    const int arm = armState_.load(std::memory_order_acquire);
+
+    if (arm == 1) {   // waiting for the first note
+        if (ringReset_.exchange(false, std::memory_order_acq_rel)) { ringPos_ = 0; ringFill_ = 0; noiseFloor_ = 0.002f; }
+        float pk = 0.0f;
+        for (int i = 0; i < numSamples; ++i) pk = std::max(pk, std::abs(mono[i]));
+        if (pk < std::max(0.012f, 5.0f * noiseFloor_)) {
+            noiseFloor_ = 0.9f * noiseFloor_ + 0.1f * pk;
+            const int r = static_cast<int>(dryRing_.size());
+            for (int i = 0; i < numSamples && r > 0; ++i) dryRing_[static_cast<std::size_t>((ringPos_ + i) % r)] = mono[i];
+            ringPushWet_ = true;   // the heard version of this block goes into wetRing_ after the engine
+            return;
+        }
+        // The first note: the take starts with the ~120 ms before it.
+        const int r = static_cast<int>(dryRing_.size());
+        const int pre = std::min({ringFill_, r, cap});
+        const int oldest = r > 0 ? ((ringPos_ - pre) % r + r) % r : 0;
+        for (int i = 0; i < pre; ++i) {
+            takeBuf_[static_cast<std::size_t>(i)] = dryRing_[static_cast<std::size_t>((oldest + i) % r)];
+            wetBuf_[static_cast<std::size_t>(i)]  = wetRing_[static_cast<std::size_t>((oldest + i) % r)];
+        }
+        takeLen_.store(pre, std::memory_order_release);
+        wetLen_.store(pre, std::memory_order_release);
+        armState_.store(0, std::memory_order_release);
+        takeRec_.store(true, std::memory_order_release);
+    } else if (arm == 2) {   // counting in: one bar of clicks, then record from the downbeat
+        const int left = countInLeft_.load(std::memory_order_relaxed);
+        clickOn_ = true;
+        clickClock_ = -left;
+        if (left > numSamples) { countInLeft_.store(left - numSamples, std::memory_order_relaxed); return; }
+        countInLeft_.store(0, std::memory_order_relaxed);
+        takeLen_.store(0, std::memory_order_release);
+        wetLen_.store(0, std::memory_order_release);
+        armState_.store(0, std::memory_order_release);
+        takeRec_.store(true, std::memory_order_release);
+        recSrcOffset_ = left;   // the take starts part-way through this block
+    }
+
     if (takeRec_.load(std::memory_order_acquire)) {
         int len = takeLen_.load(std::memory_order_relaxed);
-        const int n = std::max(0, std::min(numSamples, cap - len));
-        for (int i = 0; i < n; ++i) takeBuf_[static_cast<std::size_t>(len + i)] = mono[i];
+        const int off = recSrcOffset_;
+        if (metro && !clickOn_) { clickOn_ = true; clickClock_ = len - off; }   // keep time while recording
+        const int n = std::max(0, std::min(numSamples - off, cap - len));
+        for (int i = 0; i < n; ++i) takeBuf_[static_cast<std::size_t>(len + i)] = mono[off + i];
         recBlockStart_ = len;   // the heard version of these samples is written after the engine
         recBlockN_ = n;
         len += n;
@@ -201,18 +254,23 @@ void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
     const bool loop = capLoop_.load(std::memory_order_acquire);
     const int fadeN = std::max(1, static_cast<int>(recSampleRate_ * 0.005));   // 5 ms: no click at the ends
     const int n = overlay ? std::min(numSamples, static_cast<int>(overlay_.size())) : numSamples;
+    const int rs = std::clamp(regionStart_.load(std::memory_order_acquire), 0, len - 1);
+    int re = regionEnd_.load(std::memory_order_acquire);
+    if (re <= rs || re > len) re = len;
     int pos = takePos_.load(std::memory_order_relaxed);
+    if (pos < rs || pos >= re) pos = rs;
+    if (metro && clickOnPlayback_.load(std::memory_order_acquire)) { clickOn_ = true; clickClock_ = pos; }
     int i = 0;
     for (; i < n; ++i) {
-        if (pos >= len) {
-            if (!loop) { takePlay_.store(false, std::memory_order_release); pos = 0; break; }
-            pos = 0;
+        if (pos >= re) {
+            if (!loop) { takePlay_.store(false, std::memory_order_release); pos = rs; break; }
+            pos = rs;
         }
-        const float fade = std::min({1.0f, static_cast<float>(pos) / static_cast<float>(fadeN),
-                                     static_cast<float>(len - pos) / static_cast<float>(fadeN)});
-        const float s = src[static_cast<std::size_t>(pos)] * fade;
-        if (overlay) overlay_[static_cast<std::size_t>(i)] = s;   // added to the output after the engine
-        else mono[i] = s;                                         // the take replaces the live input
+        const float fade = std::min({1.0f, static_cast<float>(pos - rs) / static_cast<float>(fadeN),
+                                     static_cast<float>(re - pos) / static_cast<float>(fadeN)});
+        const float smp = src[static_cast<std::size_t>(pos)] * fade;
+        if (overlay) overlay_[static_cast<std::size_t>(i)] = smp;   // added to the output after the engine
+        else mono[i] = smp;                                         // the take replaces the live input
         ++pos;
     }
     if (overlay) {
@@ -224,31 +282,72 @@ void PluginProcessor::captureProcess_(float* mono, int numSamples) noexcept {
 }
 
 void PluginProcessor::captureAfterGraph_(float* out, int numSamples) noexcept {
+    if (ringPushWet_) {
+        const int r = static_cast<int>(wetRing_.size());
+        for (int i = 0; i < numSamples && r > 0; ++i) wetRing_[static_cast<std::size_t>((ringPos_ + i) % r)] = out[i];
+        if (r > 0) { ringPos_ = (ringPos_ + numSamples) % r; ringFill_ = std::min(r, ringFill_ + numSamples); }
+    }
     if (recBlockN_ > 0 && recBlockStart_ + recBlockN_ <= static_cast<int>(wetBuf_.size())) {
-        const int n = std::min(recBlockN_, numSamples);
-        for (int i = 0; i < n; ++i) wetBuf_[static_cast<std::size_t>(recBlockStart_ + i)] = out[i];
+        const int n = std::min(recBlockN_, numSamples - recSrcOffset_);
+        for (int i = 0; i < n; ++i) wetBuf_[static_cast<std::size_t>(recBlockStart_ + i)] = out[recSrcOffset_ + i];
         wetLen_.store(recBlockStart_ + n, std::memory_order_release);
     }
     for (int i = 0; i < std::min(overlayN_, numSamples); ++i) out[i] += overlay_[static_cast<std::size_t>(i)];
+    // Metronome clicks: after the heard version is written, so they're never in a take.
+    if (clickOn_ && !clickAccent_.empty()) {
+        const long long beat = beatSamples_();
+        const auto clickLen = static_cast<long long>(clickAccent_.size());
+        for (int i = 0; i < numSamples; ++i) {
+            const long long t = clickClock_ + i;
+            const long long p = ((t % beat) + beat) % beat;
+            if (p >= clickLen) continue;
+            const long long b = (t - p) / beat;
+            const bool accent = ((b % 4) + 4) % 4 == 0;
+            if (p == 0) clickCount_.fetch_add(1, std::memory_order_relaxed);   // the UI swings the needle
+            out[i] += (accent ? clickAccent_ : clickBeat_)[static_cast<std::size_t>(p)];
+        }
+    }
     recBlockN_ = 0;
     overlayN_ = 0;
+    clickOn_ = false;
+}
+
+void PluginProcessor::captureSetRegion(int start, int end) noexcept {
+    regionStart_.store(std::max(0, start), std::memory_order_release);
+    regionEnd_.store(end > start ? end : 0, std::memory_order_release);
+}
+
+int PluginProcessor::captureRegionEnd() const noexcept {
+    const int len = takeLen_.load(std::memory_order_acquire);
+    const int e = regionEnd_.load(std::memory_order_acquire);
+    return (e <= regionStart_.load(std::memory_order_acquire) || e > len) ? len : e;
 }
 
 void PluginProcessor::captureRecord() {
+    regionStart_.store(0, std::memory_order_release);
+    regionEnd_.store(0, std::memory_order_release);
     takePlay_.store(false, std::memory_order_release);
     takeRec_.store(false, std::memory_order_release);
+    armState_.store(0, std::memory_order_release);
     takeLen_.store(0, std::memory_order_release);
     wetLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
-    takeRec_.store(true, std::memory_order_release);
+    if (metroOn_.load(std::memory_order_acquire)) {
+        countInLeft_.store(4 * beatSamples_(), std::memory_order_relaxed);
+        armState_.store(2, std::memory_order_release);
+    } else {
+        ringReset_.store(true, std::memory_order_release);
+        armState_.store(1, std::memory_order_release);
+    }
 }
 
 void PluginProcessor::capturePlay(double fromSeconds) {
     takeRec_.store(false, std::memory_order_release);
     const int len = takeLen_.load(std::memory_order_acquire);
     if (len <= 0) return;
-    takePos_.store(juce::jlimit(0, len - 1, static_cast<int>(fromSeconds * recSampleRate_)), std::memory_order_release);
+    const int from = static_cast<int>(fromSeconds * recSampleRate_);
+    takePos_.store(juce::jlimit(0, len - 1, from > 0 ? from : regionStart_.load(std::memory_order_acquire)), std::memory_order_release);
     takePlay_.store(true, std::memory_order_release);
 }
 
@@ -267,8 +366,48 @@ float PluginProcessor::capturePeak(int start, int end, bool heard) const noexcep
 }
 
 void PluginProcessor::captureStop() noexcept {
+    armState_.store(0, std::memory_order_release);
     takeRec_.store(false, std::memory_order_release);
     takePlay_.store(false, std::memory_order_release);
+}
+
+void PluginProcessor::captureFinishTake() {
+    if (takeRec_.load(std::memory_order_acquire) || takeBuf_.empty()) return;
+    juce::Thread::sleep(3);   // the audio thread may be finishing its last block
+    const int cap = static_cast<int>(takeBuf_.size());
+    const int len = takeLen_.load(std::memory_order_acquire);
+    if (len <= 0) return;
+    const bool wet = wetLen_.load(std::memory_order_acquire) >= len;
+    int newLen = len;
+    if (metroOn_.load(std::memory_order_acquire)) {
+        // Whole bars, so the loop stays in time (pad a short last bar with silence).
+        const int bar = 4 * beatSamples_();
+        const int bars = std::max(1, static_cast<int>(std::lround(static_cast<double>(len) / bar)));
+        newLen = std::min(cap, bars * bar);
+        for (int i = len; i < newLen; ++i) {
+            takeBuf_[static_cast<std::size_t>(i)] = 0.0f;
+            wetBuf_[static_cast<std::size_t>(i)] = 0.0f;
+        }
+    } else {
+        // Don't cut anything: set the play/loop range from where the sound
+        // starts to just after the last note rings out (0.6 s). The handles
+        // on the waveform move it.
+        float peak = 0.0f;
+        for (int i = 0; i < len; ++i) peak = std::max(peak, std::abs(takeBuf_[static_cast<std::size_t>(i)]));
+        const float thr = std::max(0.008f, 0.06f * peak);
+        int first = 0;
+        while (first < len - 1 && std::abs(takeBuf_[static_cast<std::size_t>(first)]) < thr) ++first;
+        int last = len - 1;
+        while (last > first && std::abs(takeBuf_[static_cast<std::size_t>(last)]) < thr) --last;
+        const int start = std::max(0, first - static_cast<int>(0.05 * recSampleRate_));
+        const int end = std::min(len, last + static_cast<int>(0.6 * recSampleRate_));
+        captureSetRegion(start, end >= len ? 0 : end);
+    }
+    if (newLen != len) {
+        takeLen_.store(newLen, std::memory_order_release);
+        if (wet) wetLen_.store(newLen, std::memory_order_release);
+        takeVersion_.fetch_add(1, std::memory_order_acq_rel);
+    }
 }
 
 void PluginProcessor::captureClear() {
@@ -277,6 +416,7 @@ void PluginProcessor::captureClear() {
     takeLen_.store(0, std::memory_order_release);
     wetLen_.store(0, std::memory_order_release);
     takePos_.store(0, std::memory_order_release);
+    captureSetRegion(0, 0);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
 }
 
@@ -320,6 +460,7 @@ bool PluginProcessor::captureLoad(std::vector<float> dry, std::vector<float> hea
     takeLen_.store(n, std::memory_order_release);
     wetLen_.store(w >= n ? n : 0, std::memory_order_release);   // a shorter heard version is ignored
     takePos_.store(0, std::memory_order_release);
+    captureSetRegion(0, 0);
     takeVersion_.fetch_add(1, std::memory_order_acq_rel);
     return n > 0;
 }
@@ -619,6 +760,20 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
         }
         takePos_.store(0);
         overlay_.assign(static_cast<std::size_t>(std::max(samplesPerBlock, 8192)), 0.0f);
+        dryRing_.assign(static_cast<std::size_t>(sampleRate * 0.12), 0.0f);
+        wetRing_.assign(dryRing_.size(), 0.0f);
+        ringPos_ = 0; ringFill_ = 0; armState_.store(0);
+        // Metronome clicks: short decaying sines (higher on beat 1).
+        auto makeClick = [sampleRate](double hz, float gain) {
+            std::vector<float> v(static_cast<std::size_t>(sampleRate * 0.03));
+            for (std::size_t i = 0; i < v.size(); ++i) {
+                const double t = static_cast<double>(i) / sampleRate;
+                v[i] = gain * static_cast<float>(std::sin(2.0 * juce::MathConstants<double>::pi * hz * t) * std::exp(-t * 160.0));
+            }
+            return v;
+        };
+        clickAccent_ = makeClick(1760.0, 0.45f);
+        clickBeat_ = makeClick(1175.0, 0.3f);
         recBlockN_ = 0; overlayN_ = 0;
     }
 

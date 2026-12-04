@@ -132,6 +132,29 @@ public:
     void   captureSetPlayback(CapturePlayback m) noexcept { capMode_.store(static_cast<int>(m), std::memory_order_release); }
     CapturePlayback capturePlayback() const noexcept { return static_cast<CapturePlayback>(capMode_.load(std::memory_order_acquire)); }
     bool   captureHasHeardVersion() const noexcept { return wetLen_.load(std::memory_order_acquire) > 0; }
+    // Starting a take: with the metronome off, Record waits for your first
+    // note (keeping ~0.1 s before it); with it on, one bar is counted in and
+    // the take starts on the downbeat. 0 = not armed, 1 = waiting for a note,
+    // 2 = counting in.
+    int    captureArmState() const noexcept { return armState_.load(std::memory_order_acquire); }
+    int    captureCountInBeatsLeft() const noexcept;
+    // After a take stops: trims the silence at the end, or with the metronome
+    // on, rounds the length to whole bars so it loops in time. Message thread.
+    void   captureFinishTake();
+    // The part that plays and loops (non-destructive trim; the whole take is
+    // kept). Samples; end <= start means the whole take.
+    void   captureSetRegion(int start, int end) noexcept;
+    int    captureRegionStart() const noexcept { return regionStart_.load(std::memory_order_acquire); }
+    int    captureRegionEnd() const noexcept;
+    int    metronomeBeatSamples() const noexcept { return beatSamples_(); }
+    int    metronomeClickCount() const noexcept { return clickCount_.load(std::memory_order_acquire); }   // +1 per click
+    // Metronome (clicks go to your ears only, never into the take).
+    void   setMetronome(bool on) noexcept { metroOn_.store(on, std::memory_order_release); }
+    bool   metronomeOn() const noexcept { return metroOn_.load(std::memory_order_acquire); }
+    void   setMetronomeBpm(double bpm) noexcept { metroBpm_.store(juce::jlimit(30.0, 300.0, bpm), std::memory_order_release); }
+    double metronomeBpm() const noexcept { return metroBpm_.load(std::memory_order_acquire); }
+    void   setClickOnPlayback(bool on) noexcept { clickOnPlayback_.store(on, std::memory_order_release); }
+    bool   clickOnPlayback() const noexcept { return clickOnPlayback_.load(std::memory_order_acquire); }
     // For drawing the take: its length in samples, the biggest |sample| in a
     // range of the dry (or heard) version, and a counter that changes whenever
     // the take is replaced (record / open / clear).
@@ -668,6 +691,21 @@ private:
     std::atomic<int>  takeLen_ {0}, takePos_ {0}, takeVersion_ {0}, wetLen_ {0};
     std::atomic<int>  capMode_ {0};
     int recBlockStart_ = 0, recBlockN_ = 0, overlayN_ = 0;           // audio thread only
+    int recSrcOffset_ = 0;                                           // take starts mid-block (after a count-in)
+    std::atomic<int>    armState_ {0}, countInLeft_ {0}, regionStart_ {0}, regionEnd_ {0}, clickCount_ {0};
+    std::atomic<bool>   metroOn_ {false}, clickOnPlayback_ {true};
+    std::atomic<double> metroBpm_ {100.0};
+    int   beatSamples_() const noexcept;
+    // Pre-roll: the last ~120 ms before the first note, dry and heard (audio thread).
+    std::vector<float> dryRing_, wetRing_;
+    int   ringPos_ = 0, ringFill_ = 0;
+    bool  ringPushWet_ = false;
+    std::atomic<bool> ringReset_ {false};
+    float noiseFloor_ = 0.002f;
+    // Clicks: precomputed (accent / other beats); clock = samples from the take's start.
+    std::vector<float> clickAccent_, clickBeat_;
+    bool  clickOn_ = false;
+    long long clickClock_ = 0;
     std::atomic<bool> takeRec_ {false}, takePlay_ {false}, capLoop_ {false};
     std::vector<float> recBuf_;
     std::atomic<int>  recPos_ {0}, recLimit_ {0};

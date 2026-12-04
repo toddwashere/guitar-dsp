@@ -45,6 +45,109 @@ std::vector<float> readMono(const juce::File& f, double& sr) {
 }
 } // namespace
 
+void IconButton::paintButton(juce::Graphics& g, bool over, bool down) {
+    auto r = getLocalBounds().toFloat().reduced(0.5f);
+    const bool on = getToggleState();
+    auto bg = fill_;
+    if (down) bg = bg.brighter(0.15f); else if (over) bg = bg.brighter(0.07f);
+    g.setColour(isEnabled() ? bg : bg.withMultipliedAlpha(0.5f));
+    g.fillRoundedRectangle(r, 8.0f);
+    g.setColour(juce::Colour(0xff3a3f4a));
+    g.drawRoundedRectangle(r, 8.0f, 1.0f);
+    const auto ink = isEnabled() ? (on ? juce::Colours::black : ink_) : ink_.withAlpha(0.35f);
+    g.setColour(ink);
+    auto box = r;
+    if (label_.isNotEmpty()) box = box.removeFromLeft(r.getHeight());
+    const auto c = box.getCentre();
+    const float s = std::min(box.getWidth(), box.getHeight()) * 0.30f;   // icon half-size
+    juce::Path p;
+    switch (icon_) {
+        case Icon::Record: g.fillEllipse(juce::Rectangle<float>(s * 1.3f, s * 1.3f).withCentre(c)); break;
+        case Icon::Stop:   g.fillRoundedRectangle(juce::Rectangle<float>(s * 1.2f, s * 1.2f).withCentre(c), 2.0f); break;
+        case Icon::Play:
+            p.addTriangle(c.x - s * 0.55f, c.y - s * 0.7f, c.x - s * 0.55f, c.y + s * 0.7f, c.x + s * 0.75f, c.y);
+            g.fillPath(p); break;
+        case Icon::Loop: {
+            const float rad = s * 0.72f;
+            p.addCentredArc(c.x, c.y, rad, rad, 0.0f, 0.5f, juce::MathConstants<float>::twoPi - 0.2f, true);
+            g.strokePath(p, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+            const juce::Point<float> tip(c.x + rad * std::sin(-0.2f), c.y - rad * std::cos(-0.2f));
+            juce::Path head;
+            head.addTriangle(tip.x - 4.5f, tip.y - 4.5f, tip.x - 4.5f, tip.y + 4.5f, tip.x + 2.5f, tip.y);
+            g.fillPath(head);
+            break;
+        }
+        case Icon::Metronome: {
+            const float w = s * 1.1f, hgt = s * 1.6f;
+            p.startNewSubPath(c.x - w * 0.35f, c.y - hgt * 0.5f);
+            p.lineTo(c.x + w * 0.35f, c.y - hgt * 0.5f);
+            p.lineTo(c.x + w * 0.6f, c.y + hgt * 0.5f);
+            p.lineTo(c.x - w * 0.6f, c.y + hgt * 0.5f);
+            p.closeSubPath();
+            g.strokePath(p, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved));
+            g.drawLine(c.x, c.y + hgt * 0.35f, c.x + needle_ * w * 0.5f, c.y - hgt * 0.6f, 1.8f);   // pendulum
+            break;
+        }
+        case Icon::More:
+            for (int i = -1; i <= 1; ++i) g.fillEllipse(juce::Rectangle<float>(4.0f, 4.0f).withCentre({ c.x + static_cast<float>(i) * 7.0f, c.y }));
+            break;
+    }
+    if (label_.isNotEmpty()) {
+        g.setFont(juce::FontOptions(13.0f, juce::Font::bold));
+        g.drawText(label_, r.withTrimmedLeft(r.getHeight() - 6.0f).withTrimmedRight(6.0f), juce::Justification::centredLeft);
+    }
+}
+
+// Metronome settings, shown in a call-out from the metronome button.
+class MetronomePanel : public juce::Component {
+public:
+    explicit MetronomePanel(PluginProcessor& p) : p_(p) {
+        onBtn_.setToggleState(p_.metronomeOn(), juce::dontSendNotification);
+        onBtn_.onClick = [this] { p_.setMetronome(onBtn_.getToggleState()); if (changed) changed(); };
+        playBtn_.setToggleState(p_.clickOnPlayback(), juce::dontSendNotification);
+        playBtn_.onClick = [this] { p_.setClickOnPlayback(playBtn_.getToggleState()); };
+        bpm_.setRange(40.0, 240.0, 1.0);
+        bpm_.setValue(p_.metronomeBpm(), juce::dontSendNotification);
+        bpm_.setTextBoxStyle(juce::Slider::TextBoxRight, false, 56, 24);
+        bpm_.setTextValueSuffix(" bpm");
+        bpm_.onValueChange = [this] { p_.setMetronomeBpm(bpm_.getValue()); if (changed) changed(); };
+        tap_.onClick = [this] { tapTempo(); };
+        note_.setText("Record counts in one bar, then records whole bars.", juce::dontSendNotification);
+        note_.setColour(juce::Label::textColourId, kMuted);
+        note_.setFont(juce::FontOptions(12.0f));
+        for (auto* c : std::initializer_list<juce::Component*> { &onBtn_, &bpm_, &tap_, &playBtn_, &note_ }) addAndMakeVisible(c);
+        setSize(300, 170);
+    }
+    void resized() override {
+        auto r = getLocalBounds().reduced(12);
+        onBtn_.setBounds(r.removeFromTop(26));
+        r.removeFromTop(6);
+        auto row = r.removeFromTop(30);
+        tap_.setBounds(row.removeFromRight(56));
+        row.removeFromRight(8);
+        bpm_.setBounds(row);
+        r.removeFromTop(6);
+        playBtn_.setBounds(r.removeFromTop(26));
+        r.removeFromTop(4);
+        note_.setBounds(r);
+    }
+    std::function<void()> changed;
+private:
+    void tapTempo() {
+        const double now = juce::Time::getMillisecondCounterHiRes();
+        if (!taps_.empty() && now - taps_.back() > 2000.0) taps_.clear();
+        taps_.push_back(now);
+        if (taps_.size() > 6) taps_.erase(taps_.begin());
+        if (taps_.size() >= 2) bpm_.setValue(juce::roundToInt(60000.0 * static_cast<double>(taps_.size() - 1) / (taps_.back() - taps_.front())));
+    }
+    PluginProcessor& p_;
+    juce::ToggleButton onBtn_ { "Metronome click" }, playBtn_ { "Click while playing back" };
+    juce::Slider bpm_ { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    juce::TextButton tap_ { "Tap" };
+    juce::Label note_;
+    std::vector<double> taps_;
+};
+
 juce::File CaptureBar::recordingsFolder() {
     // Mac: ~/Documents/Guitar Speak/Recordings. iPhone: the app's Documents
     // (visible in the Files app).
@@ -53,25 +156,22 @@ juce::File CaptureBar::recordingsFolder() {
 }
 
 CaptureBar::CaptureBar(PluginProcessor& p) : processor_(p) {
-    for (auto* b : { &recordBtn_, &playBtn_, &loopBtn_, &moreBtn_, &soundChip_ }) {
-        b->setColour(juce::TextButton::buttonColourId, kSurface);
-        b->setColour(juce::TextButton::textColourOffId, kText);
-        b->setColour(juce::TextButton::textColourOnId, juce::Colours::black);
-        addAndMakeVisible(*b);
-    }
+    soundChip_.setColour(juce::TextButton::buttonColourId, kSurface);
     soundChip_.setColour(juce::TextButton::textColourOffId, kMuted);
-    moreBtn_.setButtonText(juce::String::fromUTF8("\xe2\x8b\xaf"));   // ⋯
-    moreBtn_.setTooltip("Recent recordings, save, open");
-    recordBtn_.setTooltip("Record up to a minute: your guitar and the sound you hear");
+    addAndMakeVisible(soundChip_);
+    for (auto* b : { &recordBtn_, &playBtn_, &loopBtn_, &metroBtn_, &moreBtn_ }) addAndMakeVisible(*b);
+    recordBtn_.setIconColour(kRec);
+    recordBtn_.setTooltip("Record (starts when you play; up to a minute)");
     playBtn_.setTooltip("Play the recording");
-    loopBtn_.setButtonText(juce::String::fromUTF8("\xe2\x86\xbb Loop"));   // ↻
     loopBtn_.setTooltip("Repeat the recording");
+    metroBtn_.setTooltip("Metronome: click, tempo, count-in");
+    moreBtn_.setTooltip("Recent recordings, save, open");
+    soundChip_.setTooltip("How the recording plays back");
     loopBtn_.setClickingTogglesState(true);
     loopBtn_.setToggleState(processor_.captureLooping(), juce::dontSendNotification);
-    soundChip_.setTooltip("How the recording plays back");
 
     recordBtn_.onClick = [this] {
-        if (processor_.captureIsRecording()) { processor_.captureStop(); refresh(); return; }
+        if (processor_.captureIsRecording() || processor_.captureArmState() != 0) { processor_.captureStop(); refresh(); return; }
         recordedWith_ = describeSound ? describeSound() : juce::String();
         processor_.captureRecord();
         refresh();
@@ -82,11 +182,19 @@ CaptureBar::CaptureBar(PluginProcessor& p) : processor_(p) {
         refresh();
     };
     loopBtn_.onClick = [this] { processor_.captureSetLoop(loopBtn_.getToggleState()); refresh(); };
+    metroBtn_.onClick = [this] { showMetronome(); };
     moreBtn_.onClick = [this] { showMenu(); };
     soundChip_.onClick = [this] { showPlaybackMenu(); };
 
     refresh();
-    startTimerHz(20);
+    startTimerHz(30);
+}
+
+void CaptureBar::showMetronome() {
+    auto panel = std::make_unique<MetronomePanel>(processor_);
+    juce::Component::SafePointer<CaptureBar> safe(this);
+    panel->changed = [safe] { if (safe != nullptr) safe->refresh(); };
+    juce::CallOutBox::launchAsynchronously(std::move(panel), metroBtn_.getScreenBounds(), nullptr);
 }
 
 CaptureBar::~CaptureBar() { stopTimer(); }
@@ -124,8 +232,13 @@ void CaptureBar::paintWave(juce::Graphics& g) {
     if (len <= 0 || peaks_.empty()) {
         g.setColour(kMuted.withAlpha(0.7f));
         g.setFont(juce::FontOptions(13.0f));
-        g.drawText(rec ? juce::String::fromUTF8("Listening\xe2\x80\xa6") : juce::String("Record a riff, then hear it through any sound"),
-                   waveArea_, juce::Justification::centred);
+        const int arm = processor_.captureArmState();
+        juce::String msg = "Record a riff, then hear it through any sound";
+        if (arm == 1) { g.setColour(kRec); msg = juce::String::fromUTF8("Play when you're ready\xe2\x80\xa6"); }
+        if (arm == 2) { g.setColour(kRec); g.setFont(juce::FontOptions(20.0f, juce::Font::bold));
+                        msg = "Count-in  " + juce::String(processor_.captureCountInBeatsLeft()); }
+        if (rec) msg = juce::String::fromUTF8("Recording\xe2\x80\xa6");
+        g.drawText(msg, waveArea_, juce::Justification::centred);
         return;
     }
     const auto inner = area.reduced(10.0f, 6.0f);
@@ -151,6 +264,18 @@ void CaptureBar::paintWave(juce::Graphics& g) {
         g.setColour(done ? on : kMuted.withAlpha(0.55f));
         g.fillRect(juce::Rectangle<float>(x, mid - h, 2.0f, 2.0f * h));
     }
+    if (!rec) {   // play/loop range: dim what's outside, handles at both ends
+        const float xs = sampleToX(processor_.captureRegionStart());
+        const float xe = sampleToX(processor_.captureRegionEnd());
+        g.setColour(juce::Colour(0xff0e0f12).withAlpha(0.6f));
+        if (xs > inner.getX()) g.fillRect(juce::Rectangle<float>(inner.getX() - 2.0f, area.getY() + 1.0f, xs - inner.getX() + 2.0f, area.getHeight() - 2.0f));
+        if (xe < inner.getRight()) g.fillRect(juce::Rectangle<float>(xe, area.getY() + 1.0f, inner.getRight() - xe + 2.0f, area.getHeight() - 2.0f));
+        g.setColour(on);
+        for (float x : { xs, xe }) {
+            g.fillRect(juce::Rectangle<float>(x - 1.0f, area.getY() + 2.0f, 2.0f, area.getHeight() - 4.0f));
+            g.fillRoundedRectangle(juce::Rectangle<float>(8.0f, 12.0f).withCentre({ x, area.getY() + 8.0f }), 2.0f);
+        }
+    }
     if (played >= 0.0) {   // playhead
         const float x = inner.getX() + static_cast<float>(played / viewSamples) * inner.getWidth();
         g.setColour(kText);
@@ -162,17 +287,13 @@ void CaptureBar::resized() {
     auto r = getLocalBounds();
     auto chipRow = r.removeFromTop(26);
     soundChip_.setBounds(chipRow.removeFromLeft(std::min(chipRow.getWidth(), 300)).withTrimmedBottom(4));
-    waveArea_ = r.removeFromTop(std::max(0, r.getHeight() - 48));
+    waveArea_ = r.removeFromTop(std::max(0, r.getHeight() - 44));
     r.removeFromTop(8);
     moreBtn_.setBounds(r.removeFromRight(44));
-    r.removeFromRight(8);
-    const int w = std::min(104, (r.getWidth() - 3 * 8 - 60) / 3);
-    recordBtn_.setBounds(r.removeFromLeft(w));
-    r.removeFromLeft(8);
-    playBtn_.setBounds(r.removeFromLeft(w));
-    r.removeFromLeft(8);
-    loopBtn_.setBounds(r.removeFromLeft(std::min(w, 84)));
-    r.removeFromLeft(8);
+    r.removeFromRight(6);
+    for (auto* b : { &recordBtn_, &playBtn_, &loopBtn_ }) { b->setBounds(r.removeFromLeft(44)); r.removeFromLeft(6); }
+    metroBtn_.setBounds(r.removeFromLeft(processor_.metronomeOn() ? 70 : 44));
+    r.removeFromLeft(6);
     timeArea_ = r;
 }
 
@@ -186,25 +307,44 @@ void CaptureBar::refresh() {
     const bool has = len > 0.05;
     const auto on = accent ? accent() : juce::Colour(0xff3eafff);
 
-    if (wasRecording_ && !rec && len > 0.3) saveToLibrary();   // every take lands in Recordings
+    const int arm = processor_.captureArmState();
+    if (wasRecording_ && !rec) {   // a take just ended: tidy its ends, then keep it in Recordings
+        processor_.captureFinishTake();
+        if (processor_.captureSeconds() > 0.3) saveToLibrary();
+    }
     wasRecording_ = rec;
+    const bool busy = rec || arm != 0;
 
-    recordBtn_.setButtonText(rec ? juce::String::fromUTF8("\xe2\x96\xa0 Stop") : juce::String::fromUTF8("\xe2\x97\x8f Record"));
-    recordBtn_.setColour(juce::TextButton::buttonColourId, rec ? kRec : kSurface);
-    playBtn_.setButtonText(play ? juce::String::fromUTF8("\xe2\x96\xa0 Stop") : juce::String::fromUTF8("\xe2\x96\xb6 Play"));
-    playBtn_.setColour(juce::TextButton::buttonColourId, play ? on : kSurface);
-    playBtn_.setEnabled(rec || has);
-    loopBtn_.setColour(juce::TextButton::buttonOnColourId, on);
-    soundChip_.setVisible(has && !rec);
+    recordBtn_.setIcon(busy ? IconButton::Icon::Stop : IconButton::Icon::Record);
+    recordBtn_.setFill(busy ? kRec : kSurface);
+    recordBtn_.setIconColour(busy ? kText : kRec);
+    playBtn_.setIcon(play ? IconButton::Icon::Stop : IconButton::Icon::Play);
+    playBtn_.setFill(play ? on : kSurface);
+    playBtn_.setIconColour(play ? juce::Colours::black : kText);
+    playBtn_.setEnabled(!busy && has);
+    loopBtn_.setFill(loopBtn_.getToggleState() ? on : kSurface);
+    const bool metro = processor_.metronomeOn();
+    metroBtn_.setFill(metro ? on.withAlpha(0.25f) : kSurface);
+    metroBtn_.setLabel(metro ? juce::String(juce::roundToInt(processor_.metronomeBpm())) : juce::String());
+    if (const int clicks = processor_.metronomeClickCount(); clicks != lastClickCount_) {   // tick: swing across
+        lastClickCount_ = clicks;
+        needleTarget_ = -needleTarget_;
+    }
+    needle_ += (needleTarget_ - needle_) * 0.6f;
+    metroBtn_.setNeedle(needle_);
+    if ((metroBtn_.getWidth() > 56) != metro) resized();
+    soundChip_.setVisible(has && !busy);
     const auto chip = playbackLabel();
     if (soundChip_.getButtonText() != chip) soundChip_.setButtonText(chip);
 
     juce::String t;
-    if (rec) t = clock(len);
-    else if (play) t = "-" + clock(std::max(0.0, len - processor_.capturePositionSeconds()));   // time left
-    else if (has) t = clock(len);
+    if (arm != 0) t = {};
+    else if (rec) t = clock(len);
+    else if (play) t = "-" + clock(std::max(0.0, processor_.captureRegionEnd() / processor_.recordingSampleRate()
+                                                 - processor_.capturePositionSeconds()));   // time left in the range
+    else if (has) t = clock((processor_.captureRegionEnd() - processor_.captureRegionStart()) / processor_.recordingSampleRate());
     // Only redraw when something moves (idle = no work, matters on iPhone).
-    if (t != timeText_ || rec || play || len != lastDrawnLen_) { timeText_ = t; lastDrawnLen_ = len; repaint(); }
+    if (t != timeText_ || busy || play || len != lastDrawnLen_) { timeText_ = t; lastDrawnLen_ = len; repaint(); }
 }
 
 void CaptureBar::updatePeaks() {
@@ -224,23 +364,71 @@ void CaptureBar::updatePeaks() {
     peaksSamples_ = len;
 }
 
+float CaptureBar::sampleToX(double s) const {
+    const auto inner = waveInner();
+    const int len = std::max(1, processor_.captureLengthSamples());
+    return inner.getX() + static_cast<float>(s / len) * inner.getWidth();
+}
+
+int CaptureBar::xToSample(float x) const {
+    const auto inner = waveInner();
+    const double frac = juce::jlimit(0.0, 1.0, static_cast<double>((x - inner.getX()) / inner.getWidth()));
+    int s = static_cast<int>(frac * processor_.captureLengthSamples());
+    if (processor_.metronomeOn()) {   // handles snap to beats (from the take's start)
+        const int beat = processor_.metronomeBeatSamples();
+        s = static_cast<int>(std::lround(static_cast<double>(s) / beat)) * beat;
+    }
+    return juce::jlimit(0, processor_.captureLengthSamples(), s);
+}
+
 void CaptureBar::seekTo(int x) {
     const int len = processor_.captureLengthSamples();
     if (len <= 0 || processor_.captureIsRecording()) return;
-    const auto inner = waveArea_.toFloat().reduced(10.0f, 6.0f);
+    const auto inner = waveInner();
     const double frac = juce::jlimit(0.0, 1.0, static_cast<double>((static_cast<float>(x) - inner.getX()) / inner.getWidth()));
-    const double sec = frac * len / processor_.recordingSampleRate();
+    const double s = juce::jlimit(static_cast<double>(processor_.captureRegionStart()),
+                                  static_cast<double>(std::max(processor_.captureRegionStart(), processor_.captureRegionEnd() - 1)),
+                                  frac * len);
+    const double sec = s / processor_.recordingSampleRate();
     if (processor_.captureIsPlaying()) processor_.captureSeek(sec);
-    else processor_.capturePlay(sec);
+    else processor_.capturePlay(std::max(sec, 1.0 / processor_.recordingSampleRate()));
     refresh();
 }
 
 void CaptureBar::mouseDown(const juce::MouseEvent& e) {
-    if (waveArea_.contains(e.getPosition())) seekTo(e.x);
+    drag_ = Drag::None;
+    if (!waveArea_.contains(e.getPosition()) || processor_.captureLengthSamples() <= 0 || processor_.captureIsRecording()) return;
+    const float xs = sampleToX(processor_.captureRegionStart()), xe = sampleToX(processor_.captureRegionEnd());
+    const float x = static_cast<float>(e.x);
+    const float grab = e.source.isTouch() ? 18.0f : 10.0f;
+    if (std::abs(x - xs) <= grab && std::abs(x - xs) <= std::abs(x - xe)) drag_ = Drag::Start;
+    else if (std::abs(x - xe) <= grab) drag_ = Drag::End;
+    else { drag_ = Drag::Seek; seekTo(e.x); }
 }
 
 void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
-    if (waveArea_.contains(e.getMouseDownPosition())) seekTo(e.x);
+    const int minLen = static_cast<int>(processor_.recordingSampleRate() * 0.1);
+    if (drag_ == Drag::Seek) { seekTo(e.x); return; }
+    if (drag_ == Drag::Start) {
+        const int end = processor_.captureRegionEnd();
+        processor_.captureSetRegion(std::min(xToSample(static_cast<float>(e.x)), end - minLen), end);
+    } else if (drag_ == Drag::End) {
+        const int start = processor_.captureRegionStart();
+        processor_.captureSetRegion(start, std::max(xToSample(static_cast<float>(e.x)), start + minLen));
+    }
+    repaint();
+}
+
+void CaptureBar::mouseUp(const juce::MouseEvent&) {
+    if (drag_ == Drag::Start || drag_ == Drag::End) saveRegion();
+    drag_ = Drag::None;
+}
+
+void CaptureBar::mouseDoubleClick(const juce::MouseEvent& e) {
+    if (!waveArea_.contains(e.getPosition()) || processor_.captureLengthSamples() <= 0) return;
+    processor_.captureSetRegion(0, 0);   // the whole take again
+    saveRegion();
+    repaint();
 }
 
 void CaptureBar::showPlaybackMenu() {
@@ -286,7 +474,7 @@ void CaptureBar::showMenu() {
               [this] { exportTake(true); });
     m.addItem(juce::String::fromUTF8("Save a copy of the raw guitar\xe2\x80\xa6"), has, false, [this] { exportTake(false); });
     m.addSeparator();
-    m.addItem("Clear", has, false, [this] { processor_.captureClear(); recordedWith_.clear(); refresh(); });
+    m.addItem("Clear", has, false, [this] { processor_.captureClear(); recordedWith_.clear(); currentFolder_ = juce::File(); refresh(); });
     m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&moreBtn_));
 }
 
@@ -301,8 +489,10 @@ void CaptureBar::saveToLibrary() {
     auto name = now.formatted("%Y-%m-%d %H.%M.%S");
     if (recordedWith_.isNotEmpty()) name << " " << juce::File::createLegalFileName(recordedWith_).substring(0, 60);
     const auto folder = recordingsFolder().getChildFile(name);
+    currentFolder_ = folder;
     const auto with = recordedWith_;
-    juce::Thread::launch([dry, heard, sr, folder, with, now] {
+    const double rs = processor_.captureRegionStart() / sr, re = processor_.captureRegionEnd() / sr;
+    juce::Thread::launch([dry, heard, sr, folder, with, now, rs, re] {
         if (!folder.createDirectory()) return;
         writeWav(folder.getChildFile("guitar.wav"), *dry, sr);
         if (!heard->empty()) writeWav(folder.getChildFile("heard.wav"), *heard, sr);
@@ -311,8 +501,22 @@ void CaptureBar::saveToLibrary() {
         o->setProperty("date", now.toISO8601(true));
         o->setProperty("seconds", static_cast<double>(dry->size()) / sr);
         o->setProperty("sampleRate", sr);
+        o->setProperty("playFrom", rs);   // the play/loop range (handles)
+        o->setProperty("playTo", re);
         folder.getChildFile("take.json").replaceWithText(juce::JSON::toString(juce::var(o)));
     });
+}
+
+void CaptureBar::saveRegion() {
+    const auto f = currentFolder_.getChildFile("take.json");
+    if (!f.existsAsFile()) return;
+    auto json = juce::JSON::parse(f);
+    if (auto* o = json.getDynamicObject()) {
+        const double sr = processor_.recordingSampleRate();
+        o->setProperty("playFrom", processor_.captureRegionStart() / sr);
+        o->setProperty("playTo", processor_.captureRegionEnd() / sr);
+        f.replaceWithText(juce::JSON::toString(json));
+    }
 }
 
 void CaptureBar::openSaved(const juce::File& folder) {
@@ -324,12 +528,23 @@ void CaptureBar::openSaved(const juce::File& folder) {
     const auto json = juce::JSON::parse(folder.getChildFile("take.json"));
     processor_.captureLoad(std::move(dry), std::move(heard), sr);
     recordedWith_ = json.getProperty("recordedWith", juce::String()).toString();
+    currentFolder_ = folder;
+    const double run = processor_.recordingSampleRate();
+    const double from = json.getProperty("playFrom", 0.0), to = json.getProperty("playTo", 0.0);
+    const int len = processor_.captureLengthSamples();
+    const int e = static_cast<int>(to * run);
+    processor_.captureSetRegion(static_cast<int>(from * run), e >= len ? 0 : e);
     refresh();
 }
 
 void CaptureBar::exportTake(bool heard) {
     auto take = processor_.captureTake(heard);
     if (take.empty()) return;
+    {   // just the play/loop range
+        const int s = std::clamp(processor_.captureRegionStart(), 0, static_cast<int>(take.size()) - 1);
+        const int e = std::clamp(processor_.captureRegionEnd(), s + 1, static_cast<int>(take.size()));
+        take = std::vector<float>(take.begin() + s, take.begin() + e);
+    }
     const double sr = processor_.recordingSampleRate();
     auto base = juce::String("Recording ") + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H.%M.%S");
     if (heard && recordedWith_.isNotEmpty()) base << " " << juce::File::createLegalFileName(recordedWith_).substring(0, 60);
@@ -365,6 +580,7 @@ void CaptureBar::openRecording() {
             return;
         }
         safe->processor_.captureLoad(std::move(mono), {}, sr);
+        safe->currentFolder_ = juce::File();
         safe->recordedWith_ = f.getFileNameWithoutExtension();
         safe->refresh();
     });
