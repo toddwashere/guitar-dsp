@@ -1,4 +1,5 @@
 #include "SimpleView.h"
+#include "KitInbox.h"
 
 #include "UiRate.h"
 #include "KitUi.h"
@@ -492,6 +493,10 @@ void SimpleView::updateModeVisibility() {
 
 // ---------------------------------------------------------------------------
 void SimpleView::timerCallback() {
+    for (const auto& f : KitInbox::takeAll()) {   // opened from Finder / AirDrop / Files (D23.2)
+        importFile(f, true);
+        KitInbox::doneWith(f);
+    }
     const int sceneId = processor_.activeSceneId();
     if (lastSceneId_ == -2 && sceneId == 13) {   // fresh start on Bypass: open on Sing
         lastSceneId_ = -1;
@@ -1335,28 +1340,76 @@ void SimpleView::importPack() {
                           [safe](const juce::FileChooser& fc) {
         if (safe == nullptr) return;
         const auto f = fc.getResult();
-        if (!f.existsAsFile()) return;
-        if (f.hasFileExtension("sfz")) {
-            juce::String err;
-            auto kit = SfzImport::load(f, safe->processor_.recordingSampleRate(), err);
-            if (!kit) {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't use that SFZ", err);
-                return;
-            }
-            kit->builtIn = true;   // not saved yet: "Save as your own" keeps it
-            kit->id = Pack::idFromSeed("sfz/" + f.getFullPathName().toStdString());
-            safe->applyPack(*kit);
-            juce::String note = juce::String(static_cast<int>(kit->sounds.size())) + " sounds on notes. Licence: "
-                              + juce::String(kit->licence)
-                              + (kit->licence == "unknown" ? " (fine for your own use; it won't be shared)." : ".");
-            if (err.isNotEmpty()) note << "\n" << err;
-            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Imported " + juce::String(kit->name), note);
+        if (f.existsAsFile()) safe->importFile(f, false);
+    });
+}
+
+void SimpleView::importFile(const juce::File& f, bool announce) {
+    if (!f.existsAsFile()) return;
+    if (f.hasFileExtension("sfz")) {
+        juce::String err;
+        auto kit = SfzImport::load(f, processor_.recordingSampleRate(), err);
+        if (!kit) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't use that SFZ", err);
             return;
         }
-        if (auto p = safe->store_.import(f)) safe->applyPack(*p);
-        else juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open that file",
-                 "It isn't a Speak Kit, or it's from a newer version.");
+        kit->builtIn = true;   // not saved yet: "Save as your own" keeps it
+        kit->id = Pack::idFromSeed("sfz/" + f.getFullPathName().toStdString());
+        applyPack(*kit);
+        juce::String note = juce::String(static_cast<int>(kit->sounds.size())) + " sounds on notes. Licence: "
+                          + juce::String(kit->licence)
+                          + (kit->licence == "unknown" ? " (fine for your own use; it won't be shared)." : ".");
+        if (err.isNotEmpty()) note << "\n" << err;
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Imported " + juce::String(kit->name), note);
+        return;
+    }
+    if (auto p = store_.import(f)) {
+        applyPack(*p);
+        if (announce)
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "Added " + juce::String(p->name),
+                juce::String::fromUTF8("It's in My kits now") + (p->mode == Pack::Mode::Kit && !p->licence.empty()
+                    ? juce::String(" (licence: ") + juce::String(p->licence) + ")." : juce::String(".")));
+    } else {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open " + f.getFileName(),
+            "It isn't a Speak Kit, it's damaged or too large, or it's from a newer version of Guitar Speak.");
+    }
+}
+
+bool SimpleView::isInterestedInFileDrag(const juce::StringArray& files) {
+    for (const auto& s : files)
+        if (KitInbox::isKitFile(juce::File(s))) return true;
+    return false;
+}
+
+void SimpleView::filesDropped(const juce::StringArray& files, int, int) {
+    for (const auto& s : files)
+        if (KitInbox::isKitFile(juce::File(s))) importFile(juce::File(s), true);
+}
+
+void SimpleView::shareCurrentPack() {
+    const auto& cur = currentPack();
+    const auto file = cur.file;
+    if (!file.existsAsFile()) return;
+    if (cur.licence == "unknown" || cur.licence.find("NC") != std::string::npos) {
+        // D22.5: kits with unknown or non-commercial terms stay with you.
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "This kit stays with you",
+            "Its sounds have licence \"" + juce::String(cur.licence) + "\", which doesn't allow passing them on.");
+        return;
+    }
+#if JUCE_IOS || JUCE_ANDROID
+    shareBox_ = juce::ContentSharer::shareFilesScoped({ juce::URL(file) }, [](bool, const juce::String&) {}, this);
+#else
+    chooser_ = std::make_unique<juce::FileChooser>("Save a copy to share",
+        juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile(file.getFileName()), "*.gspeak");
+    chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::canSelectFiles
+                              | juce::FileBrowserComponent::warnAboutOverwriting,
+                          [file](const juce::FileChooser& fc) {
+        auto dest = fc.getResult();
+        if (dest == juce::File()) return;
+        if (!dest.hasFileExtension("gspeak")) dest = dest.withFileExtension("gspeak");
+        if (dest != file && file.copyFileTo(dest)) dest.revealToUser();
     });
+#endif
 }
 
 void SimpleView::showPackMenu() {
@@ -1422,7 +1475,7 @@ void SimpleView::showPackMenu() {
             if (kitScene()) setMode(Mode::Talk);
             askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
         menu.addSeparator();
-        menu.addItem(juce::String::fromUTF8("New Speak Kit: your sounds on notesâ¦"), [this] { newKit_(); });
+        menu.addItem(juce::String::fromUTF8("New Speak Kit: your sounds on notes\xe2\x80\xa6"), [this] { newKit_(); });
     }
     menu.addSeparator();
     menu.addItem(juce::String::fromUTF8("Open from a file\xe2\x80\xa6"), [this] { importPack(); });
@@ -1445,6 +1498,13 @@ void SimpleView::showMoreMenu() {
     menu.addItem(juce::String::fromUTF8("Save a copy\xe2\x80\xa6"), [this] { savePack(true); });
     menu.addItem(juce::String::fromUTF8("Rename\xe2\x80\xa6"), !cur.builtIn, false, [this] { renamePack(); });
     menu.addItem("Undo changes", dirty, false, [this] { applyPack(currentPack()); });
+#if JUCE_IOS || JUCE_ANDROID
+    const juce::String shareLabel = juce::String::fromUTF8("Share\xe2\x80\xa6");
+#else
+    const juce::String shareLabel = juce::String::fromUTF8("Share (save a copy)\xe2\x80\xa6");
+#endif
+    menu.addItem(dirty ? shareLabel + " (save first)" : shareLabel, !dirty && cur.file.existsAsFile(), false,
+                 [this] { shareCurrentPack(); });
 #if ! JUCE_IOS
     menu.addItem(juce::String::fromUTF8("Show in Finder"), !cur.builtIn, false, [this] { currentPack().file.revealToUser(); });
 #endif

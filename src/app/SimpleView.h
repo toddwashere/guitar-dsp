@@ -18,7 +18,7 @@ namespace guitar_dsp::app {
 // The streamlined one-screen UI (design doc §21): Sing · Talk · Synth.
 // The original 15-scene screen stays available through Settings →
 // "Full plugin screen" (onOpenClassic).
-class SimpleView : public juce::Component, private juce::Timer {
+class SimpleView : public juce::Component, public juce::FileDragAndDropTarget, private juce::Timer {
 public:
     SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic);
     ~SimpleView() override;
@@ -26,6 +26,10 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
+
+    // Drop a .gspeak or .sfz on the window to add it (design doc D23.2).
+    bool isInterestedInFileDrag(const juce::StringArray& files) override;
+    void filesDropped(const juce::StringArray& files, int x, int y) override;
 
     enum class Mode { Sing, Talk, Synth, Other };
 
@@ -74,6 +78,10 @@ private:
     void renamePack();
     void deletePack();
     void importPack();
+    // Adds a kit file to My kits and opens it. announce: say so in a message
+    // (files that arrived from outside: Finder, AirDrop, drag-and-drop).
+    void importFile(const juce::File& f, bool announce);
+    void shareCurrentPack();   // share sheet on iPhone/Android, save a copy on desktop
     void askName(const juce::String& title, const juce::String& initial,
                  std::function<void(juce::String)> onOk);
     juce::String outputText() const;     // what the last note produced: "Ah", "lo", "Saw"
@@ -135,6 +143,7 @@ private:
     juce::TextButton ringButton_ {"Let notes ring"};
     juce::TextButton editKitButton_ {"Edit kit"}, wordsButton_ {"Back to words"};
     std::unique_ptr<juce::FileChooser> chooser_;
+    juce::ScopedMessageBox shareBox_;
     std::unique_ptr<juce::AlertWindow> nameDialog_;
 };
 

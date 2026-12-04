@@ -12,12 +12,16 @@ if(GUITAR_DSP_IOS)
         REQUIRES_FULL_SCREEN TRUE
         IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        STATUS_BAR_HIDDEN TRUE)
+        STATUS_BAR_HIDDEN TRUE
+        FILE_SHARING_ENABLED TRUE)   # Documents (kits) visible in the Files app
 else()
     set(GUITAR_DSP_FORMATS Standalone AU)
     set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak)
     set(GUITAR_DSP_IOS_OPTIONS)
 endif()
+
+# .gspeak Speak Kits open with Guitar Speak from Finder / AirDrop / Files (design doc D23.2).
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/GSpeakDocumentType.plist" GUITAR_DSP_DOC_PLIST)
 
 juce_add_plugin(guitar_dsp_app
     PRODUCT_NAME "${GUITAR_DSP_PRODUCT_NAME}"
@@ -27,6 +31,7 @@ juce_add_plugin(guitar_dsp_app
     PLUGIN_CODE GtSp
     FORMATS ${GUITAR_DSP_FORMATS}
     ${GUITAR_DSP_IOS_OPTIONS}
+    PLIST_TO_MERGE "${GUITAR_DSP_DOC_PLIST}"
     IS_SYNTH FALSE
     # NEEDS_MIDI_INPUT FALSE so JUCE sets AU_MAIN_TYPE to 'aufx' (Effect),
     # which is the type Logic exposes a Side Chain dropdown for. With
@@ -59,6 +64,8 @@ target_sources(guitar_dsp_app PRIVATE
     PluginEditor.cpp
     SimpleView.cpp
     PackStore.cpp
+    KitInbox.cpp
+    StandaloneApp.cpp
     EditSlicesView.cpp
     KitEditorView.cpp
     RecorderView.cpp
@@ -86,6 +93,11 @@ target_sources(guitar_dsp_app PRIVATE
     AiSettingsPanel.cpp
     SongStore.cpp
 )
+
+# Mac standalone: our own app class (StandaloneApp.cpp) so Finder can open kits.
+if(NOT GUITAR_DSP_IOS)
+    target_compile_definitions(guitar_dsp_app PUBLIC JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
+endif()
 
 target_compile_definitions(guitar_dsp_app PRIVATE
     JUCE_WEB_BROWSER=0

@@ -1,5 +1,7 @@
 #include "PackStore.h"
 
+#include <cmath>
+
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <algorithm>
@@ -177,9 +179,14 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
             KitSound k;
             k.name = so->getProperty("name").toString().toStdString();
             auto n = [so](const char* key, double def) { return so->hasProperty(key) ? static_cast<double>(so->getProperty(key)) : def; };
-            k.lo = juce::jlimit(0, 127, static_cast<int>(n("lo", 40)));
-            k.hi = juce::jlimit(k.lo, 127, static_cast<int>(n("hi", k.lo)));
-            k.root = juce::jlimit(0, 127, static_cast<int>(n("root", k.lo)));
+            // Untrusted numbers: clamp before converting (huge or NaN doubles don't fit an int).
+            auto note = [&n](const char* key, int def) {
+                const double v = n(key, def);
+                return std::isfinite(v) ? juce::jlimit(0, 127, static_cast<int>(juce::jlimit(-1.0, 200.0, v))) : def;
+            };
+            k.lo = note("lo", 40);
+            k.hi = juce::jmax(k.lo, note("hi", k.lo));
+            k.root = note("root", k.lo);
             k.followPitch = so->hasProperty("followPitch") ? static_cast<bool>(so->getProperty("followPitch")) : true;
             k.gain = static_cast<float>(n("gain", 1.0));
             k.source = so->getProperty("source").toString().toStdString();
@@ -247,16 +254,51 @@ juce::File PackStore::defaultFolder() {
 #endif
 }
 
+// Kits can now arrive from anyone (AirDrop, Messages, downloads: design doc
+// D23.2), so a file is treated as untrusted: size caps before anything is
+// unpacked (no zip bombs), sounds are read by the names in the manifest into
+// memory only (nothing is written out, so no path tricks), and every value is
+// clamped to a sane range.
+namespace {
+constexpr juce::int64 kMaxKitFileBytes   = 300LL * 1024 * 1024;   // whole .gspeak
+constexpr juce::int64 kMaxManifestBytes  = 2LL * 1024 * 1024;
+constexpr juce::int64 kMaxSoundBytes     = 64LL * 1024 * 1024;    // one WAV, unpacked
+constexpr std::size_t kMaxSounds         = 256;
+constexpr juce::int64 kMaxTotalSamples   = 48000LL * 60 * 20;     // 20 min of audio in all
+
+void sanitise(Pack& p) {
+    if (p.sounds.size() > kMaxSounds) p.sounds.resize(kMaxSounds);
+    auto note = [](int n) { return juce::jlimit(0, 127, n); };
+    for (auto& s : p.sounds) {
+        s.lo = note(s.lo); s.hi = note(s.hi); s.root = note(s.root);
+        if (s.hi < s.lo) std::swap(s.lo, s.hi);
+        if (!std::isfinite(s.gain)) s.gain = 1.0f;
+        s.gain = juce::jlimit(0.0f, 8.0f, s.gain);
+        if (s.name.size() > 200) s.name.resize(200);
+    }
+    if (p.name.size() > 200) p.name.resize(200);
+    if (!std::isfinite(p.tone)) p.tone = 1.0f;
+    if (!std::isfinite(p.wah)) p.wah = 0.0f;
+    p.tone = juce::jlimit(0.0f, 1.0f, p.tone);
+    p.wah = juce::jlimit(0.0f, 1.0f, p.wah);
+    if (!std::isfinite(p.glideMs)) p.glideMs = 12.0f;
+    p.glideMs = juce::jlimit(0.0f, 2000.0f, p.glideMs);
+}
+} // namespace
+
 std::optional<Pack> PackStore::read(const juce::File& f, bool withAudio) {
+    if (!f.existsAsFile() || f.getSize() > kMaxKitFileBytes) return std::nullopt;
     juce::ZipFile zip(f);
     const auto* entry = zip.getEntry("manifest.json");
-    if (entry == nullptr) return std::nullopt;
+    if (entry == nullptr || entry->uncompressedSize > kMaxManifestBytes) return std::nullopt;
     std::unique_ptr<juce::InputStream> in(zip.createStreamForEntry(*entry));
     if (in == nullptr) return std::nullopt;
     const auto json = juce::JSON::parse(in->readEntireStreamAsString());
     auto p = Pack::fromVar(json.getProperty("pack", {}));
     if (!p) return p;
     p->file = f;
+    sanitise(*p);
+    juce::int64 totalSamples = 0;
     if (p->mode == Pack::Mode::Kit && withAudio) {
         const auto* arr = json.getProperty("pack", {}).getProperty("sounds", {}).getArray();
         juce::WavAudioFormat wav;
@@ -265,13 +307,17 @@ std::optional<Pack> PackStore::read(const juce::File& f, bool withAudio) {
             if (arr != nullptr && static_cast<int>(i) < arr->size())
                 name = (*arr)[static_cast<int>(i)].getProperty("file", name).toString();
             const auto* e = zip.getEntry(name);
-            if (e == nullptr) continue;
+            if (e == nullptr || e->uncompressedSize > kMaxSoundBytes) continue;
             std::unique_ptr<juce::InputStream> s(zip.createStreamForEntry(*e));
             if (s == nullptr) continue;
             juce::MemoryBlock mb; s->readIntoMemoryBlock(mb);
             std::unique_ptr<juce::AudioFormatReader> r(wav.createReaderFor(new juce::MemoryInputStream(mb, true), true));
             if (r == nullptr || r->lengthInSamples <= 0) continue;
-            const int len = static_cast<int>(std::min<juce::int64>(r->lengthInSamples, 48000 * 60));
+            if (r->numChannels < 1 || r->numChannels > 8 || !(r->sampleRate >= 8000.0 && r->sampleRate <= 384000.0)) continue;
+            const int len = static_cast<int>(std::min<juce::int64>({ r->lengthInSamples, 48000LL * 60,
+                                                                    kMaxTotalSamples - totalSamples }));
+            if (len <= 0) break;
+            totalSamples += len;
             juce::AudioBuffer<float> buf(static_cast<int>(r->numChannels), len);
             r->read(&buf, 0, len, 0, true, true);
             auto mono = std::make_shared<std::vector<float>>(static_cast<std::size_t>(len), 0.0f);
