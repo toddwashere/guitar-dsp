@@ -9,6 +9,7 @@
 // what the app writes (sounds/<note>.wav inside the .gspeak).
 #include "app/PackStore.h"
 #include <juce_audio_formats/juce_audio_formats.h>
+#include <cmath>
 #include <cstdio>
 
 using namespace guitar_dsp::app;
@@ -57,6 +58,24 @@ int main(int argc, char** argv) {
             ks.sampleRate = r->sampleRate;
             ks.samples = mono;
             ks.source = s["source"].toString().toStdString();
+            // Level by loudness (loudest 300 ms window), capped so the peak
+            // stays under 0.95; the spec's gain then scales from there.
+            {
+                const auto& v = *ks.samples;
+                const std::size_t w = std::min<std::size_t>(v.size(), static_cast<std::size_t>(0.3 * r->sampleRate));
+                double acc = 0.0, best = 0.0; float peak = 0.0f;
+                for (std::size_t i = 0; i < v.size(); ++i) {
+                    acc += static_cast<double>(v[i]) * v[i];
+                    if (i >= w) acc -= static_cast<double>(v[i - w]) * v[i - w];
+                    if (i + 1 >= w) best = std::max(best, acc / static_cast<double>(w));
+                    peak = std::max(peak, std::abs(v[i]));
+                }
+                const double loudDb = 10.0 * std::log10(best + 1e-12);
+                const double target = k.hasProperty("loudnessDb") ? static_cast<double>(k["loudnessDb"]) : -14.0;
+                double g = std::pow(10.0, (target - loudDb) / 20.0);
+                g = std::min(g, 0.95 / std::max(1e-6, static_cast<double>(peak)));
+                ks.gain = static_cast<float>(g * ks.gain / 0.8);   // spec gains were set around 0.8
+            }
             p.sounds.push_back(std::move(ks));
         }
         if (!store.save(p)) { std::printf("save failed: %s\n", p.name.c_str()); return 1; }

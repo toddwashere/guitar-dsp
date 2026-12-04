@@ -14,6 +14,13 @@ dedication). No attribution is legally required, but we credit them gladly.
 | Comedy Tour (audience) | BigSoundBank.com, CC0 / public domain: #1020 Field cricket, #2103 Delirious laughter 13, #2479 Applause concert bar 1 (sources in scripts/starter_kits/sources/bigsoundbank) | https://bigsoundbank.com |
 | Comedy Tour (game show) | VCSL glockenspiel and woodblock, VSCO 2 CE trumpets; buzzer and beeps synthesised | https://github.com/sgossner/VCSL |
 | Theremin | Synthesised by Guitar Speak | (ours) |
+| 8-bit Arcade | Synthesised by Guitar Speak (original jingles) | (ours) |
+| Sci-Fi UFO | Synthesised by Guitar Speak | (ours) |
+| Cartoon Foley | Synthesised by Guitar Speak; VCSL woodblock and flexatone | https://github.com/sgossner/VCSL |
+| Horror Stingers | VCSL bowed cymbal, gong scrape, glockenspiel, crash; VSCO 2 CE upright piano; drones, heartbeat, creak, wind and shriek synthesised | https://github.com/sgossner/VCSL |
+| Music Box | VCSL glockenspiel | https://github.com/sgossner/VCSL |
+| Kalimba | VCSL Kenyan kalimba (mbira) | https://github.com/sgossner/VCSL |
+| Sports Arena | VSCO 2 CE organ (sampled by Simon Dalzell of Ivy Audio; redistribution granted by Versilian Studios); VCSL claps, drums and ball whistle; BigSoundBank #2479 applause; air horn and buzzer synthesised. "Charge!" is a traditional US Army bugle call (public domain). | https://github.com/sgossner/VSCO-2-CE |
 | Slide Whistle | Synthesised by Guitar Speak | (ours) |
 | Sci-Fi Zaps | Versilian Studios, VSCO 2 CE (Miscellania: zaps, alien, bubbles, siren, glass) | https://github.com/sgossner/VSCO-2-CE |
 
