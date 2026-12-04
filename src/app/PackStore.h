@@ -52,6 +52,7 @@ struct Pack {
     float glideMs = 12.0f;                   // Kit: glide speed (theremin ~70 ms)
     bool  legato = false;                    // Kit: a new pluck carries on the playing sound
     bool  followLevel = false;               // Kit: volume follows the strings
+    bool  letRing = false;                   // Kit: notes overlap; newest pluck found by what changed
     int  unmapped = 0;                       // KeyedPlayer::Unmapped: 0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent
     std::string sourceUrl;                   // where imported content came from
 

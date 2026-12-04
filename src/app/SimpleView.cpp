@@ -413,9 +413,16 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     glideButton_.setColour(juce::TextButton::textColourOnId, P::bg());
     glideButton_.onClick = [this] { kit_.glide = glideButton_.getToggleState(); installKit_(); };
     addChildComponent(glideButton_);
+    ringButton_.setClickingTogglesState(true);
+    ringButton_.setColour(juce::TextButton::buttonColourId, P::surface());
+    ringButton_.setColour(juce::TextButton::buttonOnColourId, P::talk());
+    ringButton_.setColour(juce::TextButton::textColourOffId, P::text2());
+    ringButton_.setColour(juce::TextButton::textColourOnId, P::bg());
+    ringButton_.onClick = [this] { kit_.letRing = ringButton_.getToggleState(); installKit_(); };
+    addChildComponent(ringButton_);
     kitEditor_ = std::make_unique<KitEditorView>(processor_,
         [this](const Pack& k) {
-            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah; kit_.glide = k.glide; kit_.glideMs = k.glideMs; kit_.legato = k.legato; kit_.followLevel = k.followLevel;
+            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah; kit_.glide = k.glide; kit_.glideMs = k.glideMs; kit_.legato = k.legato; kit_.followLevel = k.followLevel; kit_.letRing = k.letRing;
             installKit_();
             repaint();
         },
@@ -474,6 +481,7 @@ void SimpleView::updateModeVisibility() {
     kitTone_->setVisible(kit);
     kitWah_->setVisible(kit);
     glideButton_.setVisible(kit);
+    ringButton_.setVisible(kit);
     const auto a = accent();
     mix_->setLabel(m == Mode::Synth ? "Synth mix" : "Voice mix");
     sensitivity_->setAccent(a);
@@ -495,7 +503,7 @@ void SimpleView::timerCallback() {
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (kitScene()) {
             if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
-                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah; kit_.glide = slot->glide; kit_.glideMs = slot->glideMs; kit_.legato = slot->legato; kit_.followLevel = slot->followLevel;
+                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah; kit_.glide = slot->glide; kit_.glideMs = slot->glideMs; kit_.legato = slot->legato; kit_.followLevel = slot->followLevel; kit_.letRing = slot->letRing;
             }
             installKit_();
         }
@@ -528,6 +536,7 @@ void SimpleView::timerCallback() {
     if (kitScene()) {
         kitTone_->setValueQuietly(kit_.tone); kitWah_->setValueQuietly(kit_.wah);
         glideButton_.setToggleState(kit_.glide, juce::dontSendNotification);
+        ringButton_.setToggleState(kit_.letRing, juce::dontSendNotification);
     }
     mix_->setValueQuietly(processor_.mixWet());
     if (currentMode() == Mode::Synth) {
@@ -640,7 +649,10 @@ void SimpleView::resized() {
         sliders.removeFromLeft(16);
         kitWah_->setBounds(sliders);
         t.removeFromTop(10);
-        glideButton_.setBounds(t.removeFromTop(40));
+        auto toggles = t.removeFromTop(40);
+        glideButton_.setBounds(toggles.removeFromLeft(toggles.getWidth() / 2 - 4));
+        toggles.removeFromLeft(8);
+        ringButton_.setBounds(toggles);
     } else if (m == Mode::Talk) {
         auto t = panel_;
         talkTabs_ = t.removeFromTop(40);
@@ -1168,7 +1180,7 @@ Pack SimpleView::stateAsPack() const {
         }
         case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
         case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
-        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; p.glide = kit_.glide; p.glideMs = kit_.glideMs; p.legato = kit_.legato; p.followLevel = kit_.followLevel; break;
+        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; p.glide = kit_.glide; p.glideMs = kit_.glideMs; p.legato = kit_.legato; p.followLevel = kit_.followLevel; p.letRing = kit_.letRing; break;
     }
     return p;
 }
@@ -1238,7 +1250,7 @@ void SimpleView::applyPack(const Pack& pack) {
                 sayTypedText();
             }
         } else if (pack.mode == Pack::Mode::Kit) {
-            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah; kit_.glide = pack.glide; kit_.glideMs = pack.glideMs; kit_.legato = pack.legato; kit_.followLevel = pack.followLevel;
+            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah; kit_.glide = pack.glide; kit_.glideMs = pack.glideMs; kit_.legato = pack.legato; kit_.followLevel = pack.followLevel; kit_.letRing = pack.letRing;
             installKit_();
         } else {
             processor_.setSynthSettings(pack.synth);
@@ -1471,7 +1483,7 @@ void SimpleView::installKit_() {
 
 void SimpleView::openKitEditor_(bool adding) {
     Pack k = currentPack();
-    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah; k.glide = kit_.glide; k.glideMs = kit_.glideMs; k.legato = kit_.legato; k.followLevel = kit_.followLevel;
+    k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah; k.glide = kit_.glide; k.glideMs = kit_.glideMs; k.legato = kit_.legato; k.followLevel = kit_.followLevel; k.letRing = kit_.letRing;
     kitEditor_->setBounds(getLocalBounds());
     kitEditor_->open(k, adding);
     kitEditor_->setVisible(true);

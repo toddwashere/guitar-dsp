@@ -131,7 +131,8 @@ private:
     Pack kit_;                                  // sounds + unmapped currently playing
     std::unique_ptr<KitEditorView> kitEditor_;
     std::unique_ptr<LabeledSlider> kitTone_, kitWah_;
-    juce::TextButton glideButton_ {"Slides & bends: follow exact pitch"};
+    juce::TextButton glideButton_ {"Slides & bends"};
+    juce::TextButton ringButton_ {"Let notes ring"};
     juce::TextButton editKitButton_ {"Edit kit"}, wordsButton_ {"Back to words"};
     std::unique_ptr<juce::FileChooser> chooser_;
     std::unique_ptr<juce::AlertWindow> nameDialog_;

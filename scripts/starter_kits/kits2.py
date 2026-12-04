@@ -173,7 +173,7 @@ t=T(1.2); scream=osc(hz(81)*(1+0.03*np.sin(2*np.pi*7*t))*np.geomspace(1,1.3,len(
 fx(H,'Violin shriek', room(hp(lp(scream,5000),900)*env(1.2,0.01,0.2),0.2,0.8))
 
 # ---------------- Music Box (glockenspiel, two octaves up) ----------------
-kit('Music Box','VCSL glockenspiel (Versilian)','https://github.com/sgossner/VCSL',unmapped=1)
+kit('Music Box','VCSL glockenspiel (Versilian)','https://github.com/sgossner/VCSL',unmapped=1,letRing=True)
 items=[]
 for n in ('glock_medium_G4_01.wav','glock_medium_C5_01.wav','glock_medium_G5_01.wav','glock_medium_C6_01.wav','glock_medium_G6_01.wav','glock_medium_C7_01.wav'):
     x=fetch('vcsl','Idiophones/Struck Idiophones/Glockenspiel/'+n)[:int(2.5*SR)]
@@ -182,7 +182,7 @@ for n in ('glock_medium_G4_01.wav','glock_medium_C5_01.wav','glock_medium_G5_01.
 pitched('Music Box',items,40,88,'VCSL glockenspiel',label='Bell')
 
 # ---------------- Kalimba (real sample on almost every note) ----------------
-kit('Kalimba','VCSL Kenyan kalimba / mbira (Versilian)','https://github.com/sgossner/VCSL',unmapped=1)
+kit('Kalimba','VCSL Kenyan kalimba / mbira (Versilian)','https://github.com/sgossner/VCSL',unmapped=1,letRing=True)
 NOTE={'C':0,'C#':1,'D':2,'D#':3,'E':4,'F':5,'F#':6,'G':7,'G#':8,'A':9,'A#':10,'B':11}
 seen={}
 for n in ls('vcsl','Idiophones/Plucked Idiophones/Kalimba, Kenya') if ls('vcsl','Idiophones/Plucked Idiophones/Kalimba, Kenya') else [x for x in ls('vcsl','Idiophones') if 'Kalimba, Kenya' in x]:

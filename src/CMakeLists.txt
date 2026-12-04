@@ -69,6 +69,7 @@ add_library(guitar_dsp_audio STATIC
     audio/SungDirectPath.cpp
     audio/GuitarSynth.cpp
     audio/KeyedPlayer.cpp
+    audio/NewNoteDetector.cpp
     audio/RaveSynthesizer.cpp
 )
 

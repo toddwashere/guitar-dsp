@@ -127,6 +127,7 @@ juce::var Pack::toVar() const {
         o->setProperty("glideMs", glideMs);
         o->setProperty("legato", legato);
         o->setProperty("followLevel", followLevel);
+        o->setProperty("letRing", letRing);
         o->setProperty("sourceUrl", juce::String(sourceUrl));
     } else {
         auto* sy = new juce::DynamicObject();
@@ -167,6 +168,7 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
     p.glideMs = static_cast<float>(juce::jlimit(1.0, 500.0, num("glideMs", 12.0)));
     p.legato = o->hasProperty("legato") && static_cast<bool>(o->getProperty("legato"));
     p.followLevel = o->hasProperty("followLevel") && static_cast<bool>(o->getProperty("followLevel"));
+    p.letRing = o->hasProperty("letRing") && static_cast<bool>(o->getProperty("letRing"));
     p.sourceUrl = o->getProperty("sourceUrl").toString().toStdString();
     if (auto* arr = o->getProperty("sounds").getArray()) {
         for (const auto& sv : *arr) {
@@ -213,7 +215,7 @@ bool Pack::sameSettings(const Pack& o) const {
         case Mode::Kit: {
             if (unmapped != o.unmapped || sounds.size() != o.sounds.size()) return false;
             if (std::abs(tone - o.tone) > 0.01f || std::abs(wah - o.wah) > 0.01f || glide != o.glide
-                || legato != o.legato || followLevel != o.followLevel || std::abs(glideMs - o.glideMs) > 0.5f) return false;
+                || legato != o.legato || followLevel != o.followLevel || letRing != o.letRing || std::abs(glideMs - o.glideMs) > 0.5f) return false;
             for (std::size_t i = 0; i < sounds.size(); ++i) {
                 const auto& a = sounds[i]; const auto& b = o.sounds[i];
                 if (a.name != b.name || a.lo != b.lo || a.hi != b.hi || a.root != b.root

@@ -153,6 +153,7 @@ inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     m.glideMs = p.glideMs;
     m.legato = p.legato;
     m.followLevel = p.followLevel;
+    m.letRing = p.letRing;
     for (const auto& k : p.sounds) {
         if (!k.samples || k.samples->empty()) continue;
         audio::KeyedPlayer::Sound s;

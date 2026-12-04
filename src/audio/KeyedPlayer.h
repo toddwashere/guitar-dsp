@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "NewNoteDetector.h"
 #include "OnsetDetector.h"
 #include "TTSClip.h"
 
@@ -44,6 +45,8 @@ public:
         float glideMs = 12.0f;      // how quickly it follows (theremin swoops: ~70 ms)
         bool  legato = false;       // a new pluck keeps the playing sound going (no restart)
         bool  followLevel = false;  // the sound's volume follows your strings (mute = silence)
+        bool  letRing = false;      // notes overlap (let-ring riffs); the newest pluck is found
+                                    // by what changed, not by the loudest string
     };
 
     KeyedPlayer() = default;
@@ -79,11 +82,14 @@ private:
         const Sound* sound = nullptr;
         double pos = 0.0, rate = 1.0;
         float  gain = 0.0f, fade = 1.0f, fadeStep = 0.0f;   // fadeStep < 0: fading out
+        int    midi = -1;
+        unsigned age = 0;                                   // start order (let ring: steal oldest)
         bool   active() const { return sound != nullptr; }
     };
     void start_(int midi) noexcept;
     void changeNote_(int midi) noexcept;     // pitch moved with no new pluck
     bool relativeOnset_(float x) noexcept;
+    bool attackOnset_(float x) noexcept;     // let ring: pick-attack (high-frequency) onsets
 
     double sampleRate_ = 48000.0;
     OnsetDetector onset_;
@@ -96,7 +102,20 @@ private:
     std::atomic<const Map*> inUse_ {nullptr};
     const Map* active_ = nullptr;                       // audio thread
 
-    std::array<Voice, 2> voices_ {};
+    std::array<Voice, 8> voices_ {};    // 2 in use normally; up to 8 when notes ring
+    unsigned voiceSeq_ = 0;
+#ifdef KP_DEBUG
+    double dbgPos_ = 0.0;
+#endif
+    NewNoteDetector newNote_;
+    int quietSamples_ = 0, muteHold_ = 0, sinceRingOnset_ = 1 << 20, ringLockout_ = 0;
+    // Pick-attack detector: energy of the first difference (high frequencies)
+    // in 5 ms frames vs the average of the previous 40 ms.
+    float hfPrevX_ = 0.0f, hfAcc_ = 0.0f;
+    int   hfCount_ = 0, hfFrame_ = 256, hfSince_ = 1 << 20, hfDebounce_ = 0;
+    std::array<float, 8> hfHist_ {};
+    int   hfHistPos_ = 0;
+    float muteFadeStep_ = 0.0f;
     int   pendingOnsetSamples_ = -1;   // counting down while waiting for a pitch
     int   maxWaitSamples_ = 0;
     int   currentMidi_ = -1;

@@ -38,6 +38,7 @@ int main(int argc, char** argv) {
         p.glideMs = k.hasProperty("glideMs") ? static_cast<float>(static_cast<double>(k["glideMs"])) : 12.0f;
         p.legato = k.hasProperty("legato") && static_cast<bool>(k["legato"]);
         p.followLevel = k.hasProperty("followLevel") && static_cast<bool>(k["followLevel"]);
+        p.letRing = k.hasProperty("letRing") && static_cast<bool>(k["letRing"]);
         p.mix = 1.0f;
         p.sensitivityDb = -32.0f;
         // Not builtIn here: PackStore refuses to save those. The app marks
