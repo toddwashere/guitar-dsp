@@ -88,15 +88,29 @@ void IconButton::paintButton(juce::Graphics& g, bool over, bool down) {
             g.fillPath(heads);
             break;
         }
-        case Icon::Metronome: {
-            const float w = s * 1.1f, hgt = s * 1.6f;
-            p.startNewSubPath(c.x - w * 0.35f, c.y - hgt * 0.5f);
-            p.lineTo(c.x + w * 0.35f, c.y - hgt * 0.5f);
-            p.lineTo(c.x + w * 0.6f, c.y + hgt * 0.5f);
-            p.lineTo(c.x - w * 0.6f, c.y + hgt * 0.5f);
-            p.closeSubPath();
-            g.strokePath(p, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved));
-            g.drawLine(c.x, c.y + hgt * 0.35f, c.x + needle_ * w * 0.5f, c.y - hgt * 0.6f, 1.8f);   // pendulum
+        case Icon::Metronome: {   // classic pyramid metronome: rounded top, base, swinging arm with a weight
+            const float hh = s * 0.95f, topW = s * 0.28f, botW = s * 0.85f;
+            const float t = c.y - hh, b = c.y + hh * 0.85f;
+            juce::Path body;
+            body.startNewSubPath(c.x - botW, b);
+            body.lineTo(c.x - topW, t + 2.0f);
+            body.quadraticTo(c.x, t - 1.5f, c.x + topW, t + 2.0f);   // rounded top
+            body.lineTo(c.x + botW, b);
+            body.closeSubPath();
+            const juce::PathStrokeType stroke(1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+            g.strokePath(body, stroke);
+            g.drawLine(c.x - botW * 0.55f, b - hh * 0.32f, c.x + botW * 0.55f, b - hh * 0.32f, 1.6f);   // base plate
+            // Arm from the pivot (just above the base) out past the body; it swings with the click.
+            const juce::Point<float> pivot(c.x, b - hh * 0.32f);
+            const float ang = needle_ * 0.6f;   // radians either side of upright
+            const float armLen = hh * 1.75f;
+            const juce::Point<float> tip(pivot.x + armLen * std::sin(ang), pivot.y - armLen * std::cos(ang));
+            juce::Path arm;
+            arm.startNewSubPath(pivot);
+            arm.lineTo(tip);
+            g.strokePath(arm, stroke);
+            const juce::Point<float> weight(pivot.x + armLen * 0.62f * std::sin(ang), pivot.y - armLen * 0.62f * std::cos(ang));
+            g.fillEllipse(juce::Rectangle<float>(4.2f, 4.2f).withCentre(weight));
             break;
         }
         case Icon::More:
