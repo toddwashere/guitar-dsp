@@ -266,6 +266,14 @@ public:
                   [this](bool on) { p_.setLimiterEnabled(on); });
         addToggle(midi_, "Use a MIDI foot controller (after restart)", p_.appPreferences().midiEnabled(),
                   [this](bool on) { p_.appPreferences().setMidiEnabled(on); });
+        addToggle(syllables_, "Split words into syllables", p_.appPreferences().talkSyllables(),
+                  [this](bool on) { p_.appPreferences().setTalkSyllables(on); });
+        addToggle(oneWord_, "Speak one word at a time", p_.appPreferences().talkOneWordAtATime(),
+                  [this](bool on) { p_.appPreferences().setTalkOneWordAtATime(on); });
+#if !JUCE_IOS
+        addToggle(piper_, "Use the older Piper voice (phoneme slicing)", p_.appPreferences().talkUsePiper(),
+                  [this](bool on) { p_.appPreferences().setTalkUsePiper(on); });
+#endif
         for (auto* b : {&classic_, &done_}) addAndMakeVisible(*b);
         classic_.onClick = [this] { if (openClassic_) openClassic_(); };
         done_.onClick = [this] { if (close_) close_(); };
@@ -277,6 +285,7 @@ public:
         g.drawText("Settings", r.removeFromTop(44), juce::Justification::centredLeft);
         g.setFont(font(12.0f, true)); g.setColour(P::muted());
         g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
+        g.drawText("TALK (NEXT PHRASE)", talkLabel_, juce::Justification::centredLeft);
         g.drawText("ADVANCED", advancedLabel_, juce::Justification::centredLeft);
         g.setFont(font(12.0f)); g.setColour(P::dim());
         g.drawFittedText("The original screen with all 15 scenes, for the presentation.",
@@ -291,6 +300,11 @@ public:
         sectionLabel_ = r.removeFromTop(20);
         limiter_.setBounds(r.removeFromTop(44));
         midi_.setBounds(r.removeFromTop(44));
+        r.removeFromTop(18);
+        talkLabel_ = r.removeFromTop(20);
+        syllables_.setBounds(r.removeFromTop(44));
+        oneWord_.setBounds(r.removeFromTop(44));
+        if (piper_.isVisible()) piper_.setBounds(r.removeFromTop(44));
         r.removeFromTop(18);
         advancedLabel_ = r.removeFromTop(20);
         classic_.setBounds(r.removeFromTop(44));
@@ -308,9 +322,9 @@ private:
     }
     PluginProcessor& p_;
     std::function<void()> openClassic_, close_;
-    juce::ToggleButton limiter_, midi_;
+    juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_;
     juce::TextButton classic_ {"Full plugin screen"}, done_ {"Done"};
-    juce::Rectangle<int> sectionLabel_, advancedLabel_, classicNote_, aboutLabel_;
+    juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_;
 };
 
 // ===========================================================================
@@ -1022,13 +1036,22 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
                 for (const auto& part : parts) { if (si < segs.size()) segs[si++].label = part; }
             }
         }
-    } else if (!clip->syllables.empty()) {
-        for (const auto& s : clip->syllables) segs.push_back({s.startSample, s.endSample, juce::String(s.word)});
     } else {
-        for (const auto& w : clip->words) segs.push_back({w.startSample, w.endSample, juce::String(w.word)});
+        // Note-stepped player: draw exactly the list it steps through, labelled
+        // from that same list (Talk keeps labels and cuts in clip->words).
+        const auto& player = processor_.graph().noteSteppedPlayer();
+        const auto& list = player.steppingSyllables() && !clip->syllables.empty() ? clip->syllables : clip->words;
+        for (const auto& w : list) segs.push_back({w.startSample, w.endSample, juce::String::fromUTF8(w.word.c_str())});
     }
-    const int cur = processor_.activeSceneIsPhoneme() ? processor_.currentSyllableIndex()
-                                                       : processor_.currentSpokenWordIndex();
+    // Highlight what the NEXT pluck will play (read from the player itself);
+    // once a one-shot phrase is done, everything shows as played.
+    int cur = 0;
+    if (!clip->sylsV2.empty()) {
+        cur = processor_.currentSyllableIndex();
+    } else {
+        const int next = processor_.graph().noteSteppedPlayer().nextSegmentIndex();
+        cur = next >= 0 ? next : static_cast<int>(segs.size());
+    }
     const auto total = static_cast<float>(clip->samples.size());
     // Long phrases: keep each slice at least 34 px wide and scroll so the
     // current one stays in view.

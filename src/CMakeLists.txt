@@ -51,6 +51,7 @@ add_library(guitar_dsp_audio STATIC
     audio/WordAligner.cpp
     audio/EngineAligner.cpp
     audio/WordClips.cpp
+    audio/PerWordSynth.cpp
     audio/NoteSteppedTTSPlayer.cpp
     audio/MicCapture.cpp
     audio/MicScopeBuffer.cpp

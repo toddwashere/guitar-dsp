@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <future>
 #include <sstream>
 #include <string>
 
@@ -15,6 +16,7 @@
 #include "audio/PrerenderCache.h"
 #include "audio/TTSSynthChain.h"
 #include "audio/EngineAligner.h"
+#include "audio/Syllabifier.h"
 #include "scenes/SceneLibrary.h"
 #include "TtsStatusBar.h"
 #include "SayPanel.h"
@@ -836,6 +838,8 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     appleTtsSource_->prepare(sampleRate);
 
     applePrewarmer_ = std::make_unique<audio::TTSPrewarmer>(*appleTtsSource_);
+    if (!perWordSynth_) perWordSynth_ = std::make_unique<audio::PerWordSynth>(4);
+    perWordSynth_->prepare(sampleRate);
 
     // Enqueue every Apple-source scene's text for background synthesis.
     sceneEngine_.forEachScene([this](const scenes::Scene& s) {
@@ -1259,26 +1263,49 @@ std::vector<std::string> PluginProcessor::activeSceneWords() const {
     return tokens;
 }
 
+namespace {
+std::vector<std::string> splitWhitespace(const std::string& text) {
+    std::vector<std::string> out;
+    std::istringstream iss(text);
+    for (std::string w; iss >> w;) out.push_back(w);
+    return out;
+}
+} // namespace
+
+bool PluginProcessor::talkUsesApple_() const {
+    // Piper phoneme slicing only when chosen AND available (never on iPhone).
+    const bool piperChosen = prefs_ && prefs_->talkUsePiper()
+                             && piperTtsSource_ && piperTtsSource_->isReady() && phonemeExtractor_;
+    return !piperChosen;
+}
+
 void PluginProcessor::enqueueSayText(const std::string& text,
                                       const std::string& voiceId) {
     if (text.empty()) return;
-    // On phoneme-stepped scenes, the install path will build the clip
-    // synchronously via Piper + PhonemeAlignedClipBuilder (no prewarmer
-    // queue exists for that path yet). Don't waste an Apple synthesis.
-    if (activeSceneIsPhoneme()) return;
+    // Piper phoneme slicing (Settings > Talk) builds its clip synchronously
+    // in tryInstallSayText; no Apple synthesis needed.
+    if (activeSceneIsPhoneme() && !talkUsesApple_()) return;
     if (!appleTtsSource_ || !applePrewarmer_) return;
     if (!voiceId.empty()) appleTtsSource_->setVoice(voiceId);
+    // One word at a time only where installTalkSay_ will pick it up.
+    const bool talkScene = activeSceneIsPhoneme()
+                           || sceneEngine_.activeTtsConfig().trigger == "note";
+    if (talkScene && text.find('-') == std::string::npos
+        && prefs_ && prefs_->talkOneWordAtATime() && perWordSynth_) {
+        perWordSynth_->setVoice(appleTtsSource_->voice());
+        perWordSynth_->start(splitWhitespace(text));
+        return;
+    }
     applePrewarmer_->enqueue(text);
 }
 
 int PluginProcessor::tryInstallSayText(const std::string& text) {
     if (text.empty()) return -1;
 
-    // Phoneme-stepped scenes: build the phoneme-aligned clip synchronously
-    // via Piper. This blocks the message thread for ~300-800 ms (Piper
-    // subprocess), which is acceptable for a user-triggered Say action.
-    if (activeSceneIsPhoneme()
-        && piperTtsSource_ && phonemeExtractor_) {
+    // Older Talk path (Settings > Talk > Piper): phoneme-aligned clip built
+    // synchronously via Piper + espeak. Blocks the message thread for
+    // ~300-800 ms (Piper subprocess), acceptable for a user-triggered Say.
+    if (activeSceneIsPhoneme() && !talkUsesApple_()) {
         audio::PhonemeAlignedClipBuilder builder(
             piperTtsSource_.get(), phonemeExtractor_.get());
         auto phonClip = builder.build(text);
@@ -1295,8 +1322,17 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
             audio::AudioGraph::ModulatorSource::NoteStepped);
         graph_.ttsClipPlayer().setClip(nullptr);
         graph_.noteSteppedPlayer().setClip(phonClip);   // safety; inactive
+        lastTalkSlicing_ = "Piper phonemes";
         return 1;
     }
+
+    // Talk (the Talk scene, or any note-triggered scene): one slice per
+    // pluck, sliced by the Apple engine's own word timing. Hand-hyphenated
+    // text ("gent-ly") keeps the older path below, which splits at the hyphens.
+    const auto cfg = sceneEngine_.activeTtsConfig();
+    const bool talkScene = activeSceneIsPhoneme() || cfg.trigger == "note";
+    if (talkScene && text.find('-') == std::string::npos)
+        return installTalkSay_(text);
 
     if (!applePrewarmer_) return -1;
     if (!applePrewarmer_->isCached(text)) return 0;
@@ -1312,8 +1348,7 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
     // If the active scene is note-triggered (per-pluck word advance), run
     // the same segmentation pipeline scene-activation uses so the typed
     // text plays word-by-word. Otherwise fall back to whole-clip playback.
-    const auto cfg = sceneEngine_.activeTtsConfig();
-    if (cfg.trigger == "note" && !clip->samples.empty()) {
+    if (talkScene && !clip->samples.empty()) {
         auto seg = std::make_shared<audio::TTSClip>(*clip);
         std::vector<std::string> plainWords;
         std::vector<std::string> hyphenatedWords;
@@ -1347,8 +1382,11 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
                                                        seg->words, hyphenatedWords)
                 : audio::WordAligner::alignSyllables(
                       seg->samples, plainWords, hyphenatedWords, seg->sampleRate);
+        graph_.setActiveSpeechPlayer(audio::AudioGraph::ActiveSpeechPlayer::NoteStepped);
         graph_.noteSteppedPlayer().setClip(seg);
         lastV1Clip_ = seg;
+        lastPhonemeClip_.reset();
+        lastTalkSlicing_ = engineCuts ? "engine word marks, hyphens" : "audio gaps, hyphens";
         // Say/LLM text is one-shot — disable loop so plucks past the last
         // word are ignored. Scene-activation paths set their own clips and
         // re-enable loop via the existing default (or scene-config later).
@@ -1360,6 +1398,115 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
         graph_.ttsClipPlayer().setClip(clip);
     }
     return 1;
+}
+
+int PluginProcessor::installTalkSay_(const std::string& text) {
+    const auto words = splitWhitespace(text);
+    if (words.empty()) return -1;
+    const bool oneWord = prefs_ && prefs_->talkOneWordAtATime();
+
+    // "One word at a time": slices are the words exactly.
+    if (oneWord && perWordSynth_) {
+        audio::TTSClipPtr joined;
+        const int r = perWordSynth_->poll(words, joined);
+        if (r == 0) return 0;
+        if (r < 0) { guitar_dsp::log::warn("Talk: one-word-at-a-time synthesis failed"); return -1; }
+        lastTalkSlicing_ = "one word at a time";
+        installTalkClip_(joined, text);
+        return 1;
+    }
+
+    if (!applePrewarmer_) return -1;
+    if (!applePrewarmer_->isCached(text)) return 0;
+    auto clip = applePrewarmer_->takeIfReady(text);
+    if (!clip || clip->samples.empty()) return -1;
+
+    // The engine's word marks: each slice's cut AND label come from one mark.
+    auto slices = audio::EngineAligner::slicesFromMarks(clip->samples, clip->sampleRate,
+                                                        clip->engineMarks);
+    std::string why;
+    if (audio::EngineAligner::marksMatchWords(slices, words, &why)) {
+        auto seg = std::make_shared<audio::TTSClip>(*clip);
+        seg->words = std::move(slices);
+        seg->syllables.clear();
+        lastTalkSlicing_ = "engine word marks";
+        installTalkClip_(seg, text);
+        return 1;
+    }
+
+    // Marks missing or don't match the typed words: never shift labels.
+    // Speak the words one at a time instead (exact slices).
+    if (clip->engineMarks.empty()) why = "the engine gave no word timing";
+    if (perWordSynth_) {
+        perWordSynth_->setVoice(appleTtsSource_ ? appleTtsSource_->voice() : std::string());
+        perWordSynth_->start(words);
+        audio::TTSClipPtr joined;
+        const int r = perWordSynth_->poll(words, joined);
+        if (r == 0) return 0;   // caller polls again; the phrase clip stays cached
+        if (r > 0) {
+            lastTalkSlicing_ = "one word at a time (" + why + ")";
+            installTalkClip_(joined, text);
+            return 1;
+        }
+    }
+
+    // Last resort: find the words in the audio (WordAligner), labelled by
+    // the typed words it was given.
+    auto seg = std::make_shared<audio::TTSClip>(*clip);
+    seg->words = audio::WordAligner::align(seg->samples, words, seg->sampleRate);
+    seg->syllables.clear();
+    if (seg->words.size() != words.size()) return -1;
+    lastTalkSlicing_ = "audio gaps (" + why + ")";
+    installTalkClip_(seg, text);
+    return 1;
+}
+
+void PluginProcessor::installTalkClip_(audio::TTSClipPtr clip, const std::string& text) {
+    auto seg = std::make_shared<audio::TTSClip>(*clip);
+    if (prefs_ && prefs_->talkSyllables()) splitTalkSyllables_(*seg);
+    guitar_dsp::log::info(juce::String("Talk slicing: ") + lastTalkSlicing_ + ", "
+                          + juce::String((int) seg->words.size()) + " slices");
+    // Bypass currentTtsClipKey_ tracking — this is an ad-hoc overlay, not a
+    // scene-driven clip. The next scene change will replace it normally.
+    currentTtsClipKey_.clear();
+    // The WordReadout shows the typed text instead of the scene's default.
+    currentSayText_ = text;
+    // One list (seg->words) for both the player and the display.
+    graph_.setActiveSpeechPlayer(audio::AudioGraph::ActiveSpeechPlayer::NoteStepped);
+    graph_.noteSteppedPlayer().setClip(seg);
+    // Say/AI text is one-shot: plucks past the last slice are ignored.
+    graph_.noteSteppedPlayer().setLoop(false);
+    graph_.setModulatorSource(audio::AudioGraph::ModulatorSource::NoteStepped);
+    graph_.ttsClipPlayer().setClip(nullptr);
+    lastV1Clip_ = seg;
+    lastPhonemeClip_.reset();
+}
+
+void PluginProcessor::splitTalkSyllables_(audio::TTSClip& clip) {
+    if (!phonemeExtractor_ || !phonemeExtractor_->isReady() || clip.words.empty()) return;
+    // espeak per word, in parallel (~30-80 ms each).
+    std::vector<std::future<std::vector<audio::Phoneme>>> jobs;
+    for (const auto& w : clip.words) {
+        const auto word = audio::EngineAligner::normalise(w.word);
+        auto* ex = phonemeExtractor_.get();
+        jobs.push_back(std::async(std::launch::async, [ex, word] {
+            return word.empty() ? std::vector<audio::Phoneme>{} : ex->extract(word, 48000.0);
+        }));
+    }
+    std::vector<audio::WordSegment> out;
+    for (std::size_t i = 0; i < clip.words.size(); ++i) {
+        const auto& w = clip.words[i];
+        const auto syls = audio::Syllabifier::group(jobs[i].get());
+        const int n = static_cast<int>(syls.size());
+        const auto labels = n > 1 ? audio::EngineAligner::splitLabel(w.word, n) : std::vector<std::string>{};
+        if (static_cast<int>(labels.size()) != n || n <= 1) { out.push_back(w); continue; }   // stays whole
+        std::vector<double> weights;
+        for (const auto& s : syls) weights.push_back(static_cast<double>(std::max<std::size_t>(1, s.phonemeIndices.size())));
+        for (auto& piece : audio::EngineAligner::splitWord(clip.samples, clip.sampleRate, w, labels, weights))
+            out.push_back(std::move(piece));
+    }
+    clip.words = std::move(out);
+    lastTalkSlicing_ += ", syllables";
 }
 
 bool PluginProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {

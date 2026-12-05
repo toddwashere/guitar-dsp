@@ -15,6 +15,7 @@
 #include "audio/MicScopeBuffer.h"
 #include "audio/PhonemeAlignedClipBuilder.h"
 #include "audio/PhonemeExtractor.h"
+#include "audio/PerWordSynth.h"
 #include "audio/PiperTTSSource.h"
 #include "audio/PrebakedTTSSource.h"
 #include "audio/TTSPrewarmer.h"
@@ -484,6 +485,10 @@ public:
     void enqueueSayText(const std::string& text, const std::string& voiceId = {});
     int  tryInstallSayText(const std::string& text);
 
+    // How the last Talk phrase was sliced, for the UI/log, e.g.
+    // "engine word marks", "one word at a time (marks didn't match: ...)".
+    const std::string& lastTalkSlicing() const noexcept { return lastTalkSlicing_; }
+
     // Called by the ConversationEngine worker when the LLM produces an
     // Assistant reply. Forwards to enqueueSayText AND stores the text for
     // the SayPanel timer to pick up — the panel will populate the input
@@ -585,6 +590,15 @@ private:
     // Most recent clip loaded into noteSteppedPlayer_ (v1 word-per-pluck).
     // Mirrored here for WaveformView on v1 speaking scenes.
     audio::TTSClipPtr lastV1Clip_;
+    std::string       lastTalkSlicing_;
+    // Talk: true when the active scene plays typed text one slice per pluck
+    // with the Apple engine (Talk scene unless Piper is chosen in Settings).
+    bool talkUsesApple_() const;
+    // Talk: slice an Apple clip/phrase and install it (see tryInstallSayText).
+    int  installTalkSay_(const std::string& text);
+    void installTalkClip_(audio::TTSClipPtr clip, const std::string& text);
+    // Syllable mode: split each word slice using espeak's syllable count.
+    void splitTalkSyllables_(audio::TTSClip& clip);
     std::atomic<int>   lastInputChannels_  {0};
     std::atomic<int>   lastOutputChannels_ {0};
 
@@ -619,6 +633,9 @@ private:
     std::unique_ptr<audio::PiperTTSSource>    piperTtsSource_;
     std::unique_ptr<audio::TTSPrewarmer>      piperPrewarmer_;
     std::unique_ptr<audio::PhonemeExtractor>  phonemeExtractor_;
+    // Talk "one word at a time" (and the fallback when word marks don't
+    // match the typed words). Created with the Apple source.
+    std::unique_ptr<audio::PerWordSynth>      perWordSynth_;
     std::string                                currentTtsClipKey_;  // audio thread perspective (only mutated via message-thread callAsync)
     std::atomic<int> lastResolvedSource_ {0};  // 0 none,1 prebaked,2 apple,3 piper
     std::atomic<int> micRoutingSource_   {0};  // 0 none,1 sidechain,2 ch2,3 self-mod

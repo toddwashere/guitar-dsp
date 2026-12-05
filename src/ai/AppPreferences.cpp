@@ -71,6 +71,13 @@ void AppPreferences::setSimpleUi(bool b) {
     save();
 }
 
+bool AppPreferences::talkUsePiper() const { return xml_.getBoolAttribute("talk_use_piper", false); }
+void AppPreferences::setTalkUsePiper(bool b) { xml_.setAttribute("talk_use_piper", b); save(); }
+bool AppPreferences::talkSyllables() const { return xml_.getBoolAttribute("talk_syllables", false); }
+void AppPreferences::setTalkSyllables(bool b) { xml_.setAttribute("talk_syllables", b); save(); }
+bool AppPreferences::talkOneWordAtATime() const { return xml_.getBoolAttribute("talk_one_word_at_a_time", false); }
+void AppPreferences::setTalkOneWordAtATime(bool b) { xml_.setAttribute("talk_one_word_at_a_time", b); save(); }
+
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
              .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");

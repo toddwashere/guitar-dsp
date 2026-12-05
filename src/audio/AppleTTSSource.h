@@ -33,6 +33,7 @@ public:
     // Voice identifiers follow Apple's scheme, e.g.
     // "com.apple.voice.enhanced.en-US.Ava" or "com.apple.voice.compact.en-US.Samantha".
     void setVoice(std::string voiceIdentifier);
+    const std::string& voice() const noexcept { return voiceIdentifier_; }
 
 private:
     struct Impl;

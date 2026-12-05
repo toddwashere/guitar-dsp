@@ -30,6 +30,18 @@ public:
     bool        simpleUi() const;
     void        setSimpleUi(bool);
 
+    // Talk (typed Say + AI replies). Defaults: Apple voice with its own word
+    // timing, whole-word slices, whole phrase spoken at once.
+    //   talkUsePiper: the older Piper + espeak phoneme slicing (Mac only).
+    //   talkSyllables: split words into syllables (count from espeak phonemes).
+    //   talkOneWordAtATime: speak each word on its own; slices = words exactly.
+    bool        talkUsePiper() const;
+    void        setTalkUsePiper(bool);
+    bool        talkSyllables() const;
+    void        setTalkSyllables(bool);
+    bool        talkOneWordAtATime() const;
+    void        setTalkOneWordAtATime(bool);
+
     static juce::File defaultPath();    // ~/Library/.../settings.xml
 
 private:
