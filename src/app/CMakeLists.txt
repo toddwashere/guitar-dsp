@@ -73,6 +73,7 @@ target_sources(guitar_dsp_app PRIVATE
     KitInbox.cpp
     CaptureBar.cpp
     StandaloneApp.cpp
+    TalkDemo.cpp
     EditSlicesView.cpp
     KitEditorView.cpp
     RecorderView.cpp

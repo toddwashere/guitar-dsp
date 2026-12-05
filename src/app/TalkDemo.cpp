@@ -1,0 +1,244 @@
+#include "TalkDemo.h"
+
+#include "AssetLocator.h"
+#include "PluginProcessor.h"
+#include "ai/WhisperTranscriber.h"
+#include "audio/EngineAligner.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+
+namespace guitar_dsp::app {
+
+namespace {
+const char* kSentences[] = {
+    "hey man are you ok?",
+    "this is a sentence with interesting words",
+    "do the words start cleanly when you pluck through a typed sentence?",
+};
+const char* kSettingNames[] = {"words", "syllables", "one-word"};
+
+std::vector<float> to16k(const std::vector<float>& x, std::size_t a, std::size_t b, double sr) {
+    std::vector<float> out(static_cast<std::size_t>(0.3 * 16000), 0.0f);   // 0.3 s lead-in
+    const double ratio = sr / 16000.0;
+    for (double pos = static_cast<double>(a); pos < static_cast<double>(b) - 1; pos += ratio) {
+        const auto i = static_cast<std::size_t>(pos);
+        const float f = static_cast<float>(pos - static_cast<double>(i));
+        out.push_back(x[i] * (1.0f - f) + x[i + 1] * f);
+    }
+    out.insert(out.end(), static_cast<std::size_t>(0.3 * 16000), 0.0f);
+    return out;
+}
+
+void writeWav(const juce::File& f, const std::vector<float>& x, std::size_t a, std::size_t b, double sr) {
+    f.deleteFile();
+    auto stream = std::make_unique<juce::FileOutputStream>(f);
+    if (!stream->openedOk()) return;
+    std::unique_ptr<juce::OutputStream> out = std::move(stream);
+    juce::WavAudioFormat wav;
+    auto w = wav.createWriterFor(out, juce::AudioFormatWriterOptions{}
+                                          .withSampleRate(sr).withNumChannels(1).withBitsPerSample(16));
+    if (!w) return;
+    const float* ch[] = { x.data() + a };
+    w->writeFromFloatArrays(ch, 1, static_cast<int>(b - a));
+}
+} // namespace
+
+TalkDemo::TalkDemo(PluginProcessor& p, juce::Component& window, juce::File outDir,
+                   std::function<void()> onFinished)
+    : p_(p), window_(window), out_(std::move(outDir)), onFinished_(std::move(onFinished)) {
+    out_.createDirectory();
+    auto& prefs = p_.appPreferences();
+    savedSyl_ = prefs.talkSyllables();
+    savedOneWord_ = prefs.talkOneWordAtATime();
+    savedPiper_ = prefs.talkUsePiper();
+    savedMuted_ = p_.isOutputMuted();
+    savedVolumeDb_ = p_.outputVolumeDb();
+    savedScene_ = p_.activeSceneId();
+    for (int setting = 0; setting < 3; ++setting)
+        for (const char* s : kSentences) runs_.push_back({s, setting});
+    report_ = juce::var(juce::Array<juce::var>());
+    startTimer(100);
+}
+
+TalkDemo::~TalkDemo() { stopTimer(); }
+
+void TalkDemo::applySetting(int setting) {
+    auto& prefs = p_.appPreferences();
+    prefs.setTalkUsePiper(false);
+    prefs.setTalkSyllables(setting == 1);
+    prefs.setTalkOneWordAtATime(setting == 2);
+}
+
+void TalkDemo::snapshot(const juce::String& name) {
+    const auto img = window_.createComponentSnapshot(window_.getLocalBounds(), true, 2.0f);
+    juce::PNGImageFormat png;
+    const auto f = out_.getChildFile(name + ".png");
+    f.deleteFile();
+    if (auto os = f.createOutputStream()) png.writeImageToStream(img, *os);
+}
+
+void TalkDemo::reportSlices() {
+    auto clip = p_.lastV1Clip();
+    auto* obj = new juce::DynamicObject();
+    obj->setProperty("text", text_);
+    obj->setProperty("setting", kSettingNames[runs_[run_].setting]);
+    obj->setProperty("slicing", juce::String(p_.lastTalkSlicing()));
+    juce::Array<juce::var> slices;
+    if (clip) {
+        static std::unique_ptr<ai::WhisperTranscriber> whisper;
+        if (!whisper) whisper = std::make_unique<ai::WhisperTranscriber>(juce::File(AssetLocator::whisperModelPath()));
+        const auto dir = out_.getChildFile(tag_);
+        dir.createDirectory();
+        for (std::size_t i = 0; i < clip->words.size(); ++i) {
+            const auto& w = clip->words[i];
+            writeWav(dir.getChildFile(juce::String(i).paddedLeft('0', 2) + "_" + juce::File::createLegalFileName(juce::String(w.word)) + ".wav"),
+                     clip->samples, w.startSample, w.endSample, clip->sampleRate);
+            const auto heard = whisper->transcribe(to16k(clip->samples, w.startSample, w.endSample, clip->sampleRate));
+            auto* s = new juce::DynamicObject();
+            s->setProperty("label", juce::String(w.word));
+            s->setProperty("ms", juce::roundToInt(1000.0 * static_cast<double>(w.endSample - w.startSample) / clip->sampleRate));
+            s->setProperty("startMs", juce::roundToInt(1000.0 * static_cast<double>(w.startSample) / clip->sampleRate));
+            s->setProperty("whisper", juce::String(heard.text).trim());
+            slices.add(juce::var(s));
+        }
+        writeWav(dir.getChildFile("all.wav"), clip->samples, 0, clip->samples.size(), clip->sampleRate);
+    }
+    obj->setProperty("slices", slices);
+    obj->setProperty("plucks", juce::Array<juce::var>());
+    runReport_ = juce::var(obj);
+}
+
+void TalkDemo::timerCallback() {
+    const auto now = juce::Time::currentTimeMillis();
+    const auto elapsed = now - stepStart_;
+    auto go = [&](Step s) { step_ = s; stepStart_ = now; };
+
+    switch (step_) {
+        case Step::Start:
+            p_.setOutputMuted(false);
+            p_.setOutputVolumeDb(-30.0f);   // quiet: the demo really plays
+            p_.setSceneFromUi(PluginProcessor::kSceneTalk);
+            go(Step::WaitScene);
+            break;
+        case Step::WaitScene:
+            if (p_.activeSceneId() == PluginProcessor::kSceneTalk && elapsed > 1500) go(Step::Say);
+            else if (elapsed > 10000) { finish(); }
+            break;
+        case Step::Say: {
+            const auto& r = runs_[run_];
+            applySetting(r.setting);
+            text_ = r.text;
+            tag_ = "s" + juce::String(static_cast<int>(run_ % 3) + 1) + "_" + kSettingNames[r.setting];
+            p_.enqueueSayText(r.text);
+            go(Step::WaitInstall);
+            break;
+        }
+        case Step::WaitInstall: {
+            const int res = p_.tryInstallSayText(runs_[run_].text);
+            if (res == 0 && elapsed < 20000) break;
+            if (res != 1) {
+                auto* obj = new juce::DynamicObject();
+                obj->setProperty("text", text_);
+                obj->setProperty("setting", kSettingNames[runs_[run_].setting]);
+                obj->setProperty("error", res == 0 ? "timed out" : "install failed");
+                runReport_ = juce::var(obj);
+                go(Step::Next);
+                break;
+            }
+            reportSlices();
+            go(Step::Settle);
+            break;
+        }
+        case Step::Settle:
+            // Let the player pick the clip up, then screenshot the ready state.
+            if (elapsed < 400) break;
+            snapshot(tag_ + "_0_ready");
+            lastNext_ = p_.graph().noteSteppedPlayer().nextSegmentIndex();
+            pluck_ = 0;
+            // Pluck through every phrase in the words setting; the others just
+            // show their slices.
+            go(runs_[run_].setting == 0 ? Step::Pluck : Step::Next);
+            break;
+        case Step::Pluck: {
+            auto clip = p_.lastV1Clip();
+            if (!clip || pluck_ >= static_cast<int>(clip->words.size())) { go(Step::Next); break; }
+            p_.requestReplay();
+            go(Step::WaitPluck);
+            break;
+        }
+        case Step::WaitPluck: {
+            const auto& player = p_.graph().noteSteppedPlayer();
+            const int next = player.nextSegmentIndex();
+            if (next == lastNext_ && elapsed < 6000) break;
+            // Something played: wait for that slice to finish, then record.
+            if (elapsed < 1800) break;   // the replayed pluck is ~1.5 s; let it ring out
+            ++pluck_;
+            const int played = player.currentWordIndex();
+            auto clip = p_.lastV1Clip();
+            auto* pk = new juce::DynamicObject();
+            pk->setProperty("pluck", pluck_);
+            pk->setProperty("playedIndex", played);
+            pk->setProperty("playedLabel", clip && played >= 0 && played < static_cast<int>(clip->words.size())
+                                               ? juce::String(clip->words[static_cast<std::size_t>(played)].word) : juce::String());
+            pk->setProperty("nextIndex", next);
+            pk->setProperty("advancedBy", lastNext_ < 0 ? 0 : (next < 0 ? static_cast<int>(clip ? clip->words.size() : 0) : next) - lastNext_);
+            if (auto* arr = runReport_["plucks"].getArray()) arr->add(juce::var(pk));
+            snapshot(tag_ + "_" + juce::String(pluck_) + "_pluck");
+            lastNext_ = next;
+            go(next < 0 ? Step::Next : Step::Pluck);
+            break;
+        }
+        case Step::Next:
+            if (auto* arr = report_.getArray()) arr->add(runReport_);
+            runReport_ = juce::var();
+            if (++run_ >= runs_.size()) { finish(); break; }
+            go(Step::Say);
+            break;
+        case Step::Done:
+            break;
+    }
+}
+
+void TalkDemo::finish() {
+    step_ = Step::Done;
+    stopTimer();
+    out_.getChildFile("report.json").replaceWithText(juce::JSON::toString(report_, false));
+
+    // Plain-text summary: does each slice equal its word?
+    juce::String txt;
+    int exact = 0, total = 0;
+    if (auto* arr = report_.getArray())
+        for (const auto& r : *arr) {
+            txt << "[" << r["setting"].toString() << "] " << r["text"].toString() << "\n  slicing: "
+                << r["slicing"].toString() << r["error"].toString() << "\n";
+            if (auto* sl = r["slices"].getArray())
+                for (const auto& s : *sl) {
+                    const auto label = s["label"].toString();
+                    const auto heard = s["whisper"].toString();
+                    const bool same = audio::EngineAligner::normalise(label.toStdString())
+                                      == audio::EngineAligner::normalise(heard.toStdString());
+                    if (r["setting"].toString() == "words") { ++total; if (same) ++exact; }
+                    txt << "    " << (same ? "ok   " : "     ") << label.paddedRight(' ', 12)
+                        << juce::String(static_cast<int>(s["ms"])).paddedLeft(' ', 5) << " ms   heard: " << heard << "\n";
+                }
+            if (auto* pl = r["plucks"].getArray()) {
+                txt << "  plucks:";
+                for (const auto& k : *pl) txt << " " << k["playedLabel"].toString()
+                                              << (static_cast<int>(k["advancedBy"]) == 1 ? "" : "(+" + k["advancedBy"].toString() + ")");
+                txt << "\n";
+            }
+        }
+    txt << "\nwords setting: whisper heard exactly the label in " << exact << " of " << total << " slices\n";
+    out_.getChildFile("report.txt").replaceWithText(txt);
+
+    auto& prefs = p_.appPreferences();
+    prefs.setTalkSyllables(savedSyl_);
+    prefs.setTalkOneWordAtATime(savedOneWord_);
+    prefs.setTalkUsePiper(savedPiper_);
+    p_.setOutputVolumeDb(savedVolumeDb_);
+    p_.setOutputMuted(savedMuted_);
+    p_.setSceneFromUi(savedScene_);
+    if (onFinished_) onFinished_();
+}
+
+} // namespace guitar_dsp::app

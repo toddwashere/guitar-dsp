@@ -13,6 +13,8 @@
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 #include "KitInbox.h"
+#include "PluginProcessor.h"
+#include "TalkDemo.h"
 
 namespace guitar_dsp::app {
 
@@ -43,9 +45,11 @@ public:
         if (window_ != nullptr) window_->setVisible(true);
         else pluginHolder_ = createPluginHolder();
         KitInbox::postFromCommandLine(commandLine);
+        startTalkDemoIfAsked_();
     }
 
     void shutdown() override {
+        talkDemo_ = nullptr;
         pluginHolder_ = nullptr;
         window_ = nullptr;
         appProperties_.saveIfNeeded();
@@ -64,6 +68,20 @@ public:
     }
 
 private:
+    // Developer check (TalkDemo.h): GUITAR_SPEAK_TALK_DEMO=<folder>.
+    void startTalkDemoIfAsked_() {
+        const auto dir = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_TALK_DEMO", {});
+        if (dir.isEmpty() || window_ == nullptr || window_->getContentComponent() == nullptr) return;
+        auto* proc = dynamic_cast<PluginProcessor*>(window_->pluginHolder->processor.get());
+        if (proc == nullptr) return;
+        // Give the audio device and scenes a moment to start.
+        juce::Timer::callAfterDelay(2500, [this, proc, dir] {
+            talkDemo_ = std::make_unique<TalkDemo>(*proc, *window_->getContentComponent(), juce::File(dir),
+                [] { juce::Timer::callAfterDelay(500, [] {
+                         if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); }); });
+        });
+    }
+
     juce::StandaloneFilterWindow* createWindow() {
         if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) return nullptr;
         return new juce::StandaloneFilterWindow(
@@ -86,6 +104,7 @@ private:
     juce::ApplicationProperties appProperties_;
     std::unique_ptr<juce::StandaloneFilterWindow> window_;
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder_;
+    std::unique_ptr<TalkDemo> talkDemo_;
 };
 
 } // namespace guitar_dsp::app
