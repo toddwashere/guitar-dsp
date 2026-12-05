@@ -13,6 +13,7 @@ add_custom_command(
     VERBATIM)
 add_custom_target(sung_vowels_test_bundle ALL DEPENDS ${SUNG_VOWELS_TEST_BUNDLE})
 
+if(GUITAR_DSP_USE_ONNX)
 set(RAVE_STUB_MODEL
     ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/rave_stub_model.onnx)
 add_custom_command(
@@ -24,6 +25,7 @@ add_custom_command(
     COMMENT "Building rave_stub_model.onnx fixture"
     VERBATIM)
 add_custom_target(rave_stub_model ALL DEPENDS ${RAVE_STUB_MODEL})
+endif()
 
 add_executable(guitar_dsp_tests
     unit/test_smoke.cpp
@@ -159,8 +161,21 @@ add_executable(guitar_dsp_tests
     harness/GoldenFile.cpp
 )
 
+# Tests that need ONNX Runtime (RAVE, scene 5) only build with GUITAR_DSP_RAVE=ON.
+set(GUITAR_DSP_ONNX_TESTS
+    unit/test_onnx_runtime_links.cpp
+    unit/audio/test_rave_synthesizer.cpp
+    unit/ml/test_rave_inference.cpp
+    integration/test_rave_scene.cpp
+    integration/test_rave_soak.cpp
+)
+if(NOT GUITAR_DSP_USE_ONNX)
+    get_target_property(_test_srcs guitar_dsp_tests SOURCES)
+    list(REMOVE_ITEM _test_srcs ${GUITAR_DSP_ONNX_TESTS})
+    set_property(TARGET guitar_dsp_tests PROPERTY SOURCES ${_test_srcs})
+endif()
+
 add_dependencies(guitar_dsp_tests sung_vowels_test_bundle)
-add_dependencies(guitar_dsp_tests rave_stub_model)
 
 target_link_libraries(guitar_dsp_tests PRIVATE
     guitar_dsp_audio
@@ -172,15 +187,18 @@ target_link_libraries(guitar_dsp_tests PRIVATE
     juce::juce_audio_processors
     juce::juce_gui_basics
     Catch2::Catch2WithMain
-    onnxruntime::onnxruntime
 )
 
 target_include_directories(guitar_dsp_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-target_compile_definitions(guitar_dsp_tests PRIVATE
-    STUB_MODEL_PATH="${RAVE_STUB_MODEL}")
+if(GUITAR_DSP_USE_ONNX)
+    add_dependencies(guitar_dsp_tests rave_stub_model)
+    target_link_libraries(guitar_dsp_tests PRIVATE onnxruntime::onnxruntime)
+    target_compile_definitions(guitar_dsp_tests PRIVATE
+        STUB_MODEL_PATH="${RAVE_STUB_MODEL}")
+endif()
 
 include(${CMAKE_SOURCE_DIR}/external/Catch2/extras/Catch.cmake)
 catch_discover_tests(guitar_dsp_tests)

@@ -90,9 +90,7 @@ if(GUITAR_DSP_AUTO_FETCH_ASSETS)
     endif()
 endif()
 
-# Pull in FetchContent-managed externals (WORLD, etc.)
-add_subdirectory(external)
-
+# Set before add_subdirectory(external), which fetches ONNX Runtime only when on.
 # RAVE neural voice (scene 5, unfinished) needs ONNX Runtime downloaded at
 # configure time. Off by default: the 1.18.0 download link has gone away and the
 # scene isn't part of the demo. Turn on with -DGUITAR_DSP_RAVE=ON.
@@ -102,6 +100,9 @@ if(GUITAR_DSP_RAVE AND NOT GUITAR_DSP_IOS)
 else()
     set(GUITAR_DSP_USE_ONNX OFF)
 endif()
+
+# Pull in FetchContent-managed externals (WORLD, etc.)
+add_subdirectory(external)
 
 # Pull in JUCE
 add_subdirectory(external/JUCE)
@@ -134,9 +135,7 @@ if(NOT GUITAR_DSP_IOS)
 # Tools (fixture generators, offline test harnesses)
 add_subdirectory(tools)
 
-# Test tree (links ONNX Runtime for the RAVE tests, so only with GUITAR_DSP_RAVE=ON)
-if(GUITAR_DSP_USE_ONNX)
+# Test tree. The RAVE/ONNX tests are only included with GUITAR_DSP_RAVE=ON.
 enable_testing()
 add_subdirectory(tests)
-endif()
 endif()
