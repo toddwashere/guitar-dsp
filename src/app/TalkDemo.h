@@ -48,6 +48,7 @@ private:
     juce::int64 stepStart_ = 0;
     int pluck_ = 0;
     int lastNext_ = -1;
+    bool midShot_ = false;
     juce::String tag_;
     juce::var report_;
     juce::var runReport_;

@@ -130,6 +130,8 @@ void NoteSteppedTTSPlayer::process(const float* onsetSrc, float* modOut,
         if (next >= n) next = loopNow ? 0 : -1;
     }
     nextIndex_.store(next, std::memory_order_relaxed);
+    soundingIndex_.store(playing_ ? wordIndex_ : -1, std::memory_order_relaxed);
+    playSample_.store(playPos_, std::memory_order_relaxed);
     steppingSyllables_.store(wantSyllables, std::memory_order_relaxed);
 }
 

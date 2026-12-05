@@ -397,3 +397,24 @@ TEST_CASE("NoteSteppedTTSPlayer: says which list it steps through",
     silentBlock(p);
     CHECK(p.steppingSyllables());
 }
+
+TEST_CASE("NoteSteppedTTSPlayer: reports the slice sounding now and where it is",
+          "[audio][notestep][talk]") {
+    NoteSteppedTTSPlayer p;
+    p.prepare(48000.0, 8000);
+    p.setClip(threeWordClip());
+    silentBlock(p);
+    CHECK(p.soundingSegmentIndex() == -1);        // nothing played yet
+
+    // Pluck: word 0 (samples 0..1000) starts; after 500 samples it is mid-word.
+    std::vector<float> onset(500, 0.8f), mod(500, 0.0f);
+    p.process(onset.data(), mod.data(), mod.size());
+    CHECK(p.soundingSegmentIndex() == 0);
+    CHECK(p.playSample() > 0);
+    CHECK(p.playSample() <= 1000);
+    CHECK(p.nextSegmentIndex() == 1);
+
+    silentBlock(p);                                // word 0 finished
+    CHECK(p.soundingSegmentIndex() == -1);
+    CHECK(p.nextSegmentIndex() == 1);
+}

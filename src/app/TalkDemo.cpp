@@ -166,12 +166,18 @@ void TalkDemo::timerCallback() {
             auto clip = p_.lastV1Clip();
             if (!clip || pluck_ >= static_cast<int>(clip->words.size())) { go(Step::Next); break; }
             p_.requestReplay();
+            midShot_ = false;
             go(Step::WaitPluck);
             break;
         }
         case Step::WaitPluck: {
             const auto& player = p_.graph().noteSteppedPlayer();
             const int next = player.nextSegmentIndex();
+            // Mid-word screenshot: the slice is sounding and half-filled.
+            if (!midShot_ && player.soundingSegmentIndex() >= 0 && elapsed > 150) {
+                snapshot(tag_ + "_" + juce::String(pluck_ + 1) + "_playing");
+                midShot_ = true;
+            }
             if (next == lastNext_ && elapsed < 6000) break;
             // Something played: wait for that slice to finish, then record.
             if (elapsed < 1800) break;   // the replayed pluck is ~1.5 s; let it ring out

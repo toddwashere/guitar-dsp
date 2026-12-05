@@ -1089,13 +1089,22 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
     }
     // Highlight what the NEXT pluck will play (read from the player itself);
     // once a one-shot phrase is done, everything shows as played.
-    int cur = 0;
+    // Also the slice sounding NOW (filled as it plays) — note-stepped only.
+    int cur = 0, now = -1;
+    std::size_t playAt = 0;
     if (!clip->sylsV2.empty()) {
         cur = processor_.currentSyllableIndex();
     } else {
-        const int next = processor_.graph().noteSteppedPlayer().nextSegmentIndex();
+        const auto& player = processor_.graph().noteSteppedPlayer();
+        const int next = player.nextSegmentIndex();
         cur = next >= 0 ? next : static_cast<int>(segs.size());
+        now = player.soundingSegmentIndex();
+        playAt = player.playSample();
+        if (now >= static_cast<int>(segs.size())) now = -1;
     }
+    // Scroll anchor: the next slice, so a long phrase moves once per pluck
+    // (anchoring on the sounding slice too made it jump twice).
+    const int focus = cur;
     const auto total = static_cast<float>(clip->samples.size());
     // Layout: each slice gets its share of the width by duration, but never
     // less than its label needs, so short words ("a", "the") stay readable.
@@ -1121,8 +1130,8 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
     }
     const float needed = segs.empty() ? natural : std::max(natural, segX.back());
     float offset = 0.0f;
-    if (needed > natural && cur >= 0 && cur < static_cast<int>(segs.size())) {
-        const float curX = segX[static_cast<std::size_t>(cur)];
+    if (needed > natural && focus >= 0 && focus < static_cast<int>(segs.size())) {
+        const float curX = segX[static_cast<std::size_t>(focus)];
         offset = juce::jlimit(0.0f, needed - natural, curX - natural * 0.3f);
     }
     g.saveState();
@@ -1152,7 +1161,13 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         float m = 0.0f;
         for (std::size_t k = s0; k < s1; ++k) m = std::max(m, std::abs(clip->samples[k]));
         const int si = segs.empty() ? -1 : static_cast<int>(segIdx);
-        g.setColour(si == cur ? P::talk() : si >= 0 && si < cur ? juce::Colour(0xff2e323b) : juce::Colour(0xff4a5060));
+        // Now: solid blue up to the playhead, lighter after it. Next: faint
+        // blue inside an outline (drawn below). Played: dark. Ahead: grey.
+        juce::Colour c = juce::Colour(0xff4a5060);
+        if (si >= 0 && si == now)       c = s0 < playAt ? P::talk() : P::talk().withAlpha(0.45f);
+        else if (si >= 0 && si == cur)  c = P::talk().withAlpha(0.35f);
+        else if (si >= 0 && si < cur)   c = juce::Colour(0xff2e323b);
+        g.setColour(c);
         const float h = std::max(2.0f, m / peak * waveH * 0.95f);
         g.fillRoundedRectangle(static_cast<float>(r.getX()) - offset + x,
                                static_cast<float>(r.getY()) + waveH * 0.5f - h * 0.5f, 2.0f, h, 1.0f);
@@ -1161,11 +1176,30 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         const float x0 = static_cast<float>(r.getX()) - offset + segX[i];
         const float x1 = static_cast<float>(r.getX()) - offset + segX[i + 1];
         if (i > 0) { g.setColour(juce::Colour(0xff4a5060)); g.drawVerticalLine(static_cast<int>(x0), static_cast<float>(r.getY()), static_cast<float>(r.getY()) + waveH); }
-        const bool now = static_cast<int>(i) == cur;
-        g.setColour(now ? P::text() : static_cast<int>(i) < cur ? P::dim() : P::text2());
-        g.setFont(font(13.0f, now));
-        g.drawText(segs[i].label, juce::Rectangle<float>(x0, static_cast<float>(r.getBottom() - 18), x1 - x0, 18.0f).toNearestInt(),
-                   juce::Justification::centred, true);
+        const bool isNow = static_cast<int>(i) == now;
+        const bool isNext = static_cast<int>(i) == cur && !isNow;
+        const auto labelBox = juce::Rectangle<float>(x0, static_cast<float>(r.getBottom() - 18), x1 - x0, 18.0f);
+        if (isNext) {
+            // Outline around the next slice, a small "next" tag, dashed underline.
+            g.setColour(P::talk());
+            g.drawRoundedRectangle(juce::Rectangle<float>(x0 + 1.0f, static_cast<float>(r.getY()) + 1.0f,
+                                                          x1 - x0 - 2.0f, waveH - 2.0f), 4.0f, 1.5f);
+            g.setFont(font(9.0f, true));
+            g.drawText("NEXT", juce::Rectangle<float>(x0 + 4.0f, static_cast<float>(r.getY()) + 2.0f, 40.0f, 11.0f).toNearestInt(),
+                       juce::Justification::centredLeft, false);
+            const float tw = std::min(x1 - x0 - 6.0f, juce::GlyphArrangement::getStringWidth(font(13.0f), segs[i].label));
+            const float ux = labelBox.getCentreX() - tw * 0.5f;
+            const float dash[] = {3.0f, 2.0f};
+            g.drawDashedLine(juce::Line<float>(ux, labelBox.getBottom() - 1.0f, ux + tw, labelBox.getBottom() - 1.0f), dash, 2, 1.5f);
+        }
+        if (isNow) {
+            const float tw = std::min(x1 - x0 - 6.0f, juce::GlyphArrangement::getStringWidth(font(13.0f, true), segs[i].label));
+            g.setColour(P::talk());
+            g.fillRect(labelBox.getCentreX() - tw * 0.5f, labelBox.getBottom() - 2.0f, tw, 2.0f);
+        }
+        g.setColour(isNow ? P::talk() : isNext ? P::text() : static_cast<int>(i) < cur ? P::dim() : P::text2());
+        g.setFont(font(13.0f, isNow));
+        g.drawText(segs[i].label, labelBox.toNearestInt(), juce::Justification::centred, true);
     }
     g.restoreState();
 }

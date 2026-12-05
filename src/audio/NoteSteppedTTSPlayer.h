@@ -61,6 +61,14 @@ public:
     int nextSegmentIndex() const noexcept {
         return nextIndex_.load(std::memory_order_relaxed);
     }
+    // UI: index of the slice sounding right now (-1 when silent between
+    // plucks), and the sample position in the clip it has reached.
+    int soundingSegmentIndex() const noexcept {
+        return soundingIndex_.load(std::memory_order_relaxed);
+    }
+    std::size_t playSample() const noexcept {
+        return playSample_.load(std::memory_order_relaxed);
+    }
     // UI: true when the player steps through clip->syllables (Syllable
     // mode and the clip has them), false when it steps clip->words.
     bool steppingSyllables() const noexcept {
@@ -81,6 +89,8 @@ private:
 
     std::atomic<int>  currentWordIndex_ {-1};
     std::atomic<int>  nextIndex_ {-1};
+    std::atomic<int>  soundingIndex_ {-1};
+    std::atomic<std::size_t> playSample_ {0};
     std::atomic<bool> steppingSyllables_ {false};
     std::atomic<int>  mode_ {static_cast<int>(WordSyncMode::Latch)};
     std::atomic<bool> pendingRewind_ {false};
