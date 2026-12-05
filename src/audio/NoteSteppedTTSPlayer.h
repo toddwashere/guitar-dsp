@@ -55,6 +55,18 @@ public:
         return currentWordIndex_.load(std::memory_order_relaxed);
     }
 
+    // UI: index of the slice the NEXT pluck will play (in the list the
+    // player is stepping: syllables or words), or -1 when there is no clip
+    // or a one-shot phrase has finished. Updated every audio block.
+    int nextSegmentIndex() const noexcept {
+        return nextIndex_.load(std::memory_order_relaxed);
+    }
+    // UI: true when the player steps through clip->syllables (Syllable
+    // mode and the clip has them), false when it steps clip->words.
+    bool steppingSyllables() const noexcept {
+        return steppingSyllables_.load(std::memory_order_relaxed);
+    }
+
 private:
     OnsetDetector onset_;
 
@@ -68,6 +80,8 @@ private:
     bool        playing_    = false;
 
     std::atomic<int>  currentWordIndex_ {-1};
+    std::atomic<int>  nextIndex_ {-1};
+    std::atomic<bool> steppingSyllables_ {false};
     std::atomic<int>  mode_ {static_cast<int>(WordSyncMode::Latch)};
     std::atomic<bool> pendingRewind_ {false};
     std::atomic<bool> loop_ {true};

@@ -356,3 +356,44 @@ TEST_CASE("NoteSteppedTTSPlayer: setMode to SAME mode does not rewind",
     player.process(blank.data(), bout.data(), 512);
     REQUIRE(player.currentWordIndex() == 1);  // still on word 1
 }
+
+TEST_CASE("NoteSteppedTTSPlayer: reports the slice the NEXT pluck will play",
+          "[audio][notestep][talk]") {
+    NoteSteppedTTSPlayer p;
+    p.prepare(48000.0, 8000);
+    REQUIRE(p.nextSegmentIndex() == -1);          // no clip yet
+    p.setClip(threeWordClip());
+    p.setLoop(false);
+    silentBlock(p);
+    CHECK(p.nextSegmentIndex() == 0);             // clip installed, nothing played
+    CHECK_FALSE(p.steppingSyllables());
+
+    std::vector<float> mod;
+    pluckBlock(p, mod); silentBlock(p); CHECK(p.nextSegmentIndex() == 1);
+    pluckBlock(p, mod); silentBlock(p); CHECK(p.nextSegmentIndex() == 2);
+    pluckBlock(p, mod); silentBlock(p); CHECK(p.nextSegmentIndex() == -1);   // one-shot: done
+
+    p.rewind(); silentBlock(p);
+    CHECK(p.nextSegmentIndex() == 0);
+
+    p.setLoop(true);
+    pluckBlock(p, mod); silentBlock(p);
+    pluckBlock(p, mod); silentBlock(p);
+    pluckBlock(p, mod); silentBlock(p);
+    CHECK(p.nextSegmentIndex() == 0);             // loops back
+}
+
+TEST_CASE("NoteSteppedTTSPlayer: says which list it steps through",
+          "[audio][notestep][talk]") {
+    NoteSteppedTTSPlayer p;
+    p.prepare(48000.0, 8000);
+    auto c = std::make_shared<TTSClip>(*threeWordClip());
+    c->syllables = { {"x",0,500}, {"y",500,1000}, {"b",1000,2000}, {"c",2000,3000} };
+    p.setClip(c);
+    p.setMode(guitar_dsp::audio::WordSyncMode::Latch);
+    silentBlock(p);
+    CHECK_FALSE(p.steppingSyllables());           // syllables exist but Latch steps words
+    p.setMode(guitar_dsp::audio::WordSyncMode::Syllable);
+    silentBlock(p);
+    CHECK(p.steppingSyllables());
+}

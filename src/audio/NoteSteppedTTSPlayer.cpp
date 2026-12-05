@@ -121,6 +121,16 @@ void NoteSteppedTTSPlayer::process(const float* onsetSrc, float* modOut,
         }
         modOut[i] = s;
     }
+
+    // What the next pluck will play (for the UI). Mirrors the advance rule above.
+    int next = -1;
+    if (haveClip) {
+        const int n = haveSegments ? static_cast<int>(segments->size()) : 1;
+        next = haveSegments ? wordIndex_ + 1 : 0;
+        if (next >= n) next = loopNow ? 0 : -1;
+    }
+    nextIndex_.store(next, std::memory_order_relaxed);
+    steppingSyllables_.store(wantSyllables, std::memory_order_relaxed);
 }
 
 } // namespace guitar_dsp::audio
