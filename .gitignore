@@ -86,3 +86,6 @@ build-kits/
 
 # Mac build agent requests/logs (scripts/dev/build-agent.sh)
 .agent/
+
+# TTS marker probe output (tools/tts_marker_probe)
+probe_out/
