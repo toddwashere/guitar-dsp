@@ -879,8 +879,21 @@ void SimpleView::paintCard(juce::Graphics& g) {
                        lbl, juce::Justification::centredLeft);
         else if (kitScene())
             g.drawText(juce::String(static_cast<int>(kit_.sounds.size())) + " sounds", lbl, juce::Justification::centredLeft);
-        else
-            g.drawText(juce::String(processor_.currentSyllableCount()) + " slices", lbl, juce::Justification::centredLeft);
+        else {
+            // Count what the waveform shows, plus how the phrase was sliced.
+            juce::String t = juce::String(processor_.currentSyllableCount()) + " slices";
+            const auto ph = processor_.lastPhonemeClip();
+            const auto v1 = processor_.lastV1Clip();
+            if ((!ph || ph->samples.empty()) && v1 && !v1->samples.empty()) {
+                const auto& how = processor_.lastTalkSlicing();
+                const bool syl = how.find("syllables") != std::string::npos;
+                t = juce::String(static_cast<int>(v1->words.size())) + (syl ? " syllables" : " words");
+                if (how.rfind("engine word marks", 0) == 0)       t << juce::String::fromUTF8(" \xc2\xb7 voice timing");
+                else if (how.rfind("one word at a time", 0) == 0) t << juce::String::fromUTF8(" \xc2\xb7 one at a time");
+                else if (how.rfind("audio gaps", 0) == 0)         t << juce::String::fromUTF8(" \xc2\xb7 from pauses");
+            }
+            g.drawText(t, lbl, juce::Justification::centredLeft);
+        }
         button(editSlicesBtn_, kitScene() ? "Edit kit" : "Edit slices", P::border2());
     }
     if (m == Mode::Sing)  paintSingWave(g, wave_);
@@ -1053,39 +1066,69 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         cur = next >= 0 ? next : static_cast<int>(segs.size());
     }
     const auto total = static_cast<float>(clip->samples.size());
-    // Long phrases: keep each slice at least 34 px wide and scroll so the
-    // current one stays in view.
-    const float minW = 34.0f;
+    // Layout: each slice gets its share of the width by duration, but never
+    // less than its label needs, so short words ("a", "the") stay readable.
+    // Long phrases scroll so the highlighted slice stays in view.
     const float natural = static_cast<float>(r.getWidth());
-    const float needed = segs.empty() ? natural : std::max(natural, minW * static_cast<float>(segs.size()));
+    const auto labelFont = font(13.0f, true);
+    std::vector<float> segX(segs.size() + 1, 0.0f);
+    {
+        std::vector<float> w(segs.size());
+        float minSum = 0.0f;
+        for (std::size_t i = 0; i < segs.size(); ++i) {
+            w[i] = juce::GlyphArrangement::getStringWidth(labelFont, segs[i].label) + 10.0f;
+            minSum += w[i];
+        }
+        // Spread the room left over by duration.
+        const float extra = std::max(0.0f, natural - minSum);
+        float segTotal = 0.0f;
+        for (const auto& sg : segs) segTotal += static_cast<float>(sg.b - sg.a);
+        for (std::size_t i = 0; i < segs.size(); ++i) {
+            const float share = segTotal > 0.0f ? static_cast<float>(segs[i].b - segs[i].a) / segTotal : 0.0f;
+            segX[i + 1] = segX[i] + w[i] + extra * share;
+        }
+    }
+    const float needed = segs.empty() ? natural : std::max(natural, segX.back());
     float offset = 0.0f;
     if (needed > natural && cur >= 0 && cur < static_cast<int>(segs.size())) {
-        const float curX = static_cast<float>(segs[static_cast<std::size_t>(cur)].a) / total * needed;
+        const float curX = segX[static_cast<std::size_t>(cur)];
         offset = juce::jlimit(0.0f, needed - natural, curX - natural * 0.3f);
     }
     g.saveState();
     g.reduceClipRegion(r);
     const float waveH = static_cast<float>(r.getHeight() - 20);
     float peak = 1e-4f;
-    for (float s : clip->samples) peak = std::max(peak, std::abs(s));
+    for (float v : clip->samples) peak = std::max(peak, std::abs(v));
+    // One bar every 3 px of screen, each the peak of the samples under it.
     const int bars = static_cast<int>(needed / 3.0f);
-    const std::size_t per = std::max<std::size_t>(1, clip->samples.size() / static_cast<std::size_t>(std::max(1, bars)));
+    std::size_t segIdx = 0;
     for (int b = 0; b < bars; ++b) {
-        const std::size_t start = static_cast<std::size_t>(b) * per;
-        if (start >= clip->samples.size()) break;
+        const float x = static_cast<float>(b) * 3.0f;
+        // Advance to the slice under this x, then map x back to samples.
+        while (segIdx + 1 < segs.size() && x >= segX[segIdx + 1]) ++segIdx;
+        std::size_t s0 = 0, s1 = clip->samples.size();
+        if (!segs.empty()) {
+            const auto& sg = segs[segIdx];
+            const float span = std::max(1.0f, segX[segIdx + 1] - segX[segIdx]);
+            const float len = static_cast<float>(sg.b - sg.a);
+            s0 = sg.a + static_cast<std::size_t>(len * (x - segX[segIdx]) / span);
+            s1 = sg.a + static_cast<std::size_t>(len * (x + 3.0f - segX[segIdx]) / span);
+        } else {
+            s0 = static_cast<std::size_t>(x / natural * total);
+            s1 = static_cast<std::size_t>((x + 3.0f) / natural * total);
+        }
+        s1 = std::min(std::max(s1, s0 + 1), clip->samples.size());
         float m = 0.0f;
-        for (std::size_t k = 0; k < per && start + k < clip->samples.size(); ++k) m = std::max(m, std::abs(clip->samples[start + k]));
-        int segIdx = -1;
-        for (std::size_t i = 0; i < segs.size(); ++i) if (start >= segs[i].a && start < segs[i].b) { segIdx = static_cast<int>(i); break; }
-        g.setColour(segIdx == cur ? P::talk() : segIdx >= 0 && segIdx < cur ? juce::Colour(0xff2e323b) : juce::Colour(0xff4a5060));
+        for (std::size_t k = s0; k < s1; ++k) m = std::max(m, std::abs(clip->samples[k]));
+        const int si = segs.empty() ? -1 : static_cast<int>(segIdx);
+        g.setColour(si == cur ? P::talk() : si >= 0 && si < cur ? juce::Colour(0xff2e323b) : juce::Colour(0xff4a5060));
         const float h = std::max(2.0f, m / peak * waveH * 0.95f);
-        g.fillRoundedRectangle(static_cast<float>(r.getX()) - offset + static_cast<float>(b) * 3.0f,
+        g.fillRoundedRectangle(static_cast<float>(r.getX()) - offset + x,
                                static_cast<float>(r.getY()) + waveH * 0.5f - h * 0.5f, 2.0f, h, 1.0f);
     }
-    g.setFont(font(13.0f));
     for (std::size_t i = 0; i < segs.size(); ++i) {
-        const float x0 = static_cast<float>(r.getX()) - offset + static_cast<float>(segs[i].a) / total * needed;
-        const float x1 = static_cast<float>(r.getX()) - offset + static_cast<float>(segs[i].b) / total * needed;
+        const float x0 = static_cast<float>(r.getX()) - offset + segX[i];
+        const float x1 = static_cast<float>(r.getX()) - offset + segX[i + 1];
         if (i > 0) { g.setColour(juce::Colour(0xff4a5060)); g.drawVerticalLine(static_cast<int>(x0), static_cast<float>(r.getY()), static_cast<float>(r.getY()) + waveH); }
         const bool now = static_cast<int>(i) == cur;
         g.setColour(now ? P::text() : static_cast<int>(i) < cur ? P::dim() : P::text2());

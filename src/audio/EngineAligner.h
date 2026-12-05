@@ -60,8 +60,9 @@ public:
 
     // Splits one word segment into labelled parts. `weights` (one per label)
     // set where each cut starts (in proportion); each cut then moves to the
-    // quietest point within +-35 % of its part. Cuts never leave the word.
-    // Returns {seg} unchanged if labels/weights are unusable.
+    // quietest point within +-35 % of the smaller part beside it. Cuts never
+    // leave the word. Returns {seg} unchanged (word stays whole) if the
+    // labels/weights are unusable or any part would be shorter than 40 ms.
     static std::vector<WordSegment> splitWord(const std::vector<float>& samples,
                                               double sampleRate,
                                               const WordSegment& seg,
@@ -70,9 +71,12 @@ public:
 
     // Splits a written word into n syllable labels at vowel-group boundaries
     // ("sentence", 2 -> "sen", "tence"); the parts join back to the word,
-    // punctuation included. Empty when the spelling has fewer than n vowel
-    // groups (the word then stays whole).
-    static std::vector<std::string> splitLabel(const std::string& word, int n);
+    // punctuation included. With `weights` (one per syllable, e.g. phoneme
+    // counts) the cuts aim for those proportions ("interesting", {2,4,3} ->
+    // "in", "teres", "ting"); without, an even split. Empty when the spelling
+    // has fewer than n vowel groups (the word then stays whole).
+    static std::vector<std::string> splitLabel(const std::string& word, int n,
+                                               const std::vector<double>& weights = {});
 
     // Lowercase letters, digits and apostrophes only ("Here." -> "here").
     static std::string normalise(const std::string& word);

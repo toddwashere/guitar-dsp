@@ -129,6 +129,9 @@ TEST_CASE("Talk slicing: syllable labels split only at vowel groups", "[audio][a
     CHECK(EngineAligner::splitLabel("sentence?", 2) == V{"sen", "tence?"});
     CHECK(EngineAligner::splitLabel("gently", 2) == V{"gen", "tly"});
     CHECK(EngineAligner::splitLabel("interesting", 3).size() == 3);
+    // Phoneme weights steer the cuts: espeak "In|t@rEs|tIN"-ish -> in|teres|ting.
+    CHECK(EngineAligner::splitLabel("interesting", 3, {2.0, 4.0, 3.0}) == V{"in", "teres", "ting"});
+    CHECK(EngineAligner::splitLabel("cleanly", 2, {4.0, 2.0}) == V{"clean", "ly"});
     CHECK(EngineAligner::splitLabel("words", 1) == V{"words"});
     // Not enough vowel groups in the spelling: the word stays whole.
     CHECK(EngineAligner::splitLabel("ok?", 2).empty());
@@ -157,6 +160,13 @@ TEST_CASE("Talk slicing: splitWord keeps every cut inside the word", "[audio][al
     CHECK(parts[0].endSample == parts[1].startSample);
     CHECK(parts[0].endSample > sentence.startSample);
     CHECK(parts[0].endSample < sentence.endSample);
+    // Every part keeps at least 40 ms, else the word stays whole.
+    for (const auto& part : parts)
+        CHECK(static_cast<double>(part.endSample - part.startSample) >= 0.040 * rec.sampleRate);
+    const auto cleanly = EngineAligner::splitWord(rec.samples, rec.sampleRate, sentence,
+                                                  {"sen", "tence"}, {50.0, 1.0});
+    for (const auto& part : cleanly)
+        CHECK(static_cast<double>(part.endSample - part.startSample) >= 0.040 * rec.sampleRate);
     // Unusable input leaves the word whole.
     CHECK(EngineAligner::splitWord(rec.samples, rec.sampleRate, sentence, {"x"}, {1.0}).size() == 1);
     CHECK(EngineAligner::splitWord(rec.samples, rec.sampleRate, sentence, {"a", "b"}, {1.0}).size() == 1);

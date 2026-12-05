@@ -193,6 +193,7 @@ std::vector<WordSegment> EngineAligner::splitWord(const std::vector<float>& samp
     const double len = static_cast<double>(seg.endSample - seg.startSample);
     // Every part needs room (>= 15 ms) or the word stays whole.
     if (len < static_cast<double>(labels.size()) * 0.015 * sampleRate) return {seg};
+    const auto minPart = static_cast<std::size_t>(0.040 * sampleRate);
     std::vector<WordSegment> out;
     std::size_t start = seg.startSample;
     double acc = 0.0;
@@ -204,21 +205,25 @@ std::vector<WordSegment> EngineAligner::splitWord(const std::vector<float>& samp
             s.endSample = seg.endSample;
         } else {
             const double w = std::max(1e-6, weights[p]);
+            const double wNext = std::max(1e-6, weights[p + 1]);
             acc += w;
             const auto guess = seg.startSample + static_cast<std::size_t>(len * acc / total);
-            const auto reach = static_cast<std::size_t>(0.35 * len * w / total);
-            const std::size_t lo = std::max(start + 1, guess > reach ? guess - reach : 0);
-            const std::size_t hi = std::min(seg.endSample - 1, guess + reach);
+            // Search only +-35 % of the smaller neighbouring part, so the cut
+            // can't run into a word's fading tail (the quietest spot there).
+            const auto reach = static_cast<std::size_t>(0.35 * len * std::min(w, wNext) / total);
+            const std::size_t lo = std::max(start + minPart, guess > reach ? guess - reach : 0);
+            const std::size_t hi = std::min(seg.endSample > minPart ? seg.endSample - minPart : 0, guess + reach);
             s.endSample = lo < hi ? quietestPoint(samples, sampleRate, lo, hi) : guess;
-            s.endSample = std::clamp(s.endSample, start + 1, seg.endSample - 1);
         }
+        if (s.endSample < s.startSample + minPart || s.endSample > seg.endSample) return {seg};
         start = s.endSample;
         out.push_back(std::move(s));
     }
     return out;
 }
 
-std::vector<std::string> EngineAligner::splitLabel(const std::string& word, int n) {
+std::vector<std::string> EngineAligner::splitLabel(const std::string& word, int n,
+                                                 const std::vector<double>& weights) {
     if (n <= 1) return {word};
     // Letters only (ASCII); anything else (punctuation) rides along at the ends.
     auto isLetter = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; };
@@ -258,11 +263,17 @@ std::vector<std::string> EngineAligner::splitLabel(const std::string& word, int 
         const std::size_t c0 = groups[g].second, c1 = groups[g + 1].first;
         cand.push_back(c1 - c0 <= 1 ? c0 : c0 + 1);
     }
-    // Choose n-1 of them nearest the even split of the letters, in order.
+    // Choose n-1 of them nearest the target split (weights, else even), in order.
+    const bool useWeights = static_cast<int>(weights.size()) == n;
+    double wTotal = 0.0;
+    if (useWeights) for (double w : weights) wTotal += std::max(1e-6, w);
     std::vector<std::size_t> cuts;
     std::size_t from = 0;
+    double wAcc = 0.0;
     for (int k = 1; k < n; ++k) {
-        const double target = static_cast<double>(core.size()) * k / n;
+        if (useWeights) wAcc += std::max(1e-6, weights[static_cast<std::size_t>(k - 1)]);
+        const double target = useWeights ? static_cast<double>(core.size()) * wAcc / wTotal
+                                         : static_cast<double>(core.size()) * k / n;
         const std::size_t last = cand.size() - static_cast<std::size_t>(n - k);   // leave room for the rest
         std::size_t best = from;
         for (std::size_t c = from; c <= last; ++c)

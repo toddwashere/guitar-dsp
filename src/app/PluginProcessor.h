@@ -594,6 +594,11 @@ private:
     // Talk: true when the active scene plays typed text one slice per pluck
     // with the Apple engine (Talk scene unless Piper is chosen in Settings).
     bool talkUsesApple_() const;
+    // Talk detection from the active scene's CONFIG (not the player in use,
+    // which a Talk phrase switches to NoteStepped): a phoneme-stepped scene
+    // (Talk) or any note-triggered scene.
+    bool sceneIsPhoneme_() const;
+    bool talkScene_() const;
     // Talk: slice an Apple clip/phrase and install it (see tryInstallSayText).
     int  installTalkSay_(const std::string& text);
     void installTalkClip_(audio::TTSClipPtr clip, const std::string& text);

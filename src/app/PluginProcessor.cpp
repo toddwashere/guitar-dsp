@@ -1279,18 +1279,25 @@ bool PluginProcessor::talkUsesApple_() const {
     return !piperChosen;
 }
 
+bool PluginProcessor::sceneIsPhoneme_() const {
+    return sceneEngine_.getActiveScene().speech.player
+           == scenes::Scene::Speech::Player::PhonemeStepped;
+}
+
+bool PluginProcessor::talkScene_() const {
+    return sceneIsPhoneme_() || sceneEngine_.activeTtsConfig().trigger == "note";
+}
+
 void PluginProcessor::enqueueSayText(const std::string& text,
                                       const std::string& voiceId) {
     if (text.empty()) return;
     // Piper phoneme slicing (Settings > Talk) builds its clip synchronously
     // in tryInstallSayText; no Apple synthesis needed.
-    if (activeSceneIsPhoneme() && !talkUsesApple_()) return;
+    if (sceneIsPhoneme_() && !talkUsesApple_()) return;
     if (!appleTtsSource_ || !applePrewarmer_) return;
     if (!voiceId.empty()) appleTtsSource_->setVoice(voiceId);
     // One word at a time only where installTalkSay_ will pick it up.
-    const bool talkScene = activeSceneIsPhoneme()
-                           || sceneEngine_.activeTtsConfig().trigger == "note";
-    if (talkScene && text.find('-') == std::string::npos
+    if (talkScene_() && text.find('-') == std::string::npos
         && prefs_ && prefs_->talkOneWordAtATime() && perWordSynth_) {
         perWordSynth_->setVoice(appleTtsSource_->voice());
         perWordSynth_->start(splitWhitespace(text));
@@ -1305,7 +1312,7 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
     // Older Talk path (Settings > Talk > Piper): phoneme-aligned clip built
     // synchronously via Piper + espeak. Blocks the message thread for
     // ~300-800 ms (Piper subprocess), acceptable for a user-triggered Say.
-    if (activeSceneIsPhoneme() && !talkUsesApple_()) {
+    if (sceneIsPhoneme_() && !talkUsesApple_()) {
         audio::PhonemeAlignedClipBuilder builder(
             piperTtsSource_.get(), phonemeExtractor_.get());
         auto phonClip = builder.build(text);
@@ -1329,8 +1336,7 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
     // Talk (the Talk scene, or any note-triggered scene): one slice per
     // pluck, sliced by the Apple engine's own word timing. Hand-hyphenated
     // text ("gent-ly") keeps the older path below, which splits at the hyphens.
-    const auto cfg = sceneEngine_.activeTtsConfig();
-    const bool talkScene = activeSceneIsPhoneme() || cfg.trigger == "note";
+    const bool talkScene = talkScene_();
     if (talkScene && text.find('-') == std::string::npos)
         return installTalkSay_(text);
 
@@ -1498,10 +1504,10 @@ void PluginProcessor::splitTalkSyllables_(audio::TTSClip& clip) {
         const auto& w = clip.words[i];
         const auto syls = audio::Syllabifier::group(jobs[i].get());
         const int n = static_cast<int>(syls.size());
-        const auto labels = n > 1 ? audio::EngineAligner::splitLabel(w.word, n) : std::vector<std::string>{};
-        if (static_cast<int>(labels.size()) != n || n <= 1) { out.push_back(w); continue; }   // stays whole
         std::vector<double> weights;
         for (const auto& s : syls) weights.push_back(static_cast<double>(std::max<std::size_t>(1, s.phonemeIndices.size())));
+        const auto labels = n > 1 ? audio::EngineAligner::splitLabel(w.word, n, weights) : std::vector<std::string>{};
+        if (static_cast<int>(labels.size()) != n || n <= 1) { out.push_back(w); continue; }   // stays whole
         for (auto& piece : audio::EngineAligner::splitWord(clip.samples, clip.sampleRate, w, labels, weights))
             out.push_back(std::move(piece));
     }
