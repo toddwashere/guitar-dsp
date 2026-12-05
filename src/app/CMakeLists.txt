@@ -8,6 +8,8 @@ set(GUITAR_DSP_PRODUCT_NAME "Guitar Speak")
 if(GUITAR_DSP_IOS)
     set(GUITAR_DSP_FORMATS AUv3 Standalone)
     set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak.plugin)
+    # iOS masks the corners itself, so the icon is a full-bleed square.
+    set(GUITAR_DSP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/brand/app-icon/app-icon-ios.png")
     set(GUITAR_DSP_IOS_OPTIONS
         REQUIRES_FULL_SCREEN TRUE
         IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
@@ -17,6 +19,8 @@ if(GUITAR_DSP_IOS)
 else()
     set(GUITAR_DSP_FORMATS Standalone AU)
     set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak)
+    # macOS shape (rounded square, margin, shadow) is baked into the artwork.
+    set(GUITAR_DSP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/brand/app-icon/app-icon-macos.png")
     set(GUITAR_DSP_IOS_OPTIONS)
 endif()
 
@@ -36,6 +40,7 @@ juce_add_plugin(guitar_dsp_app
     PLUGIN_MANUFACTURER_CODE TdBF
     PLUGIN_CODE GtSp
     FORMATS ${GUITAR_DSP_FORMATS}
+    ICON_BIG "${GUITAR_DSP_ICON}"   # app icon: assets/brand/app-icon/README.md
     ${GUITAR_DSP_IOS_OPTIONS}
     PLIST_TO_MERGE "${GUITAR_DSP_DOC_PLIST}"
     IS_SYNTH FALSE
