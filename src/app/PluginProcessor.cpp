@@ -14,6 +14,7 @@
 #include "audio/GspeakBundle.h"
 #include "audio/PrerenderCache.h"
 #include "audio/TTSSynthChain.h"
+#include "audio/EngineAligner.h"
 #include "scenes/SceneLibrary.h"
 #include "TtsStatusBar.h"
 #include "SayPanel.h"
@@ -1326,13 +1327,26 @@ int PluginProcessor::tryInstallSayText(const std::string& text) {
                 plainWords.push_back(plain);
             }
         }
-        if (!plainWords.empty())
-            seg->words = audio::WordAligner::align(seg->samples, plainWords,
-                                                   seg->sampleRate);
+        // Prefer the speech engine's own word timing; fall back to finding
+        // the words in the audio (WordAligner) when it gave none.
+        bool engineCuts = false;
+        if (!plainWords.empty()) {
+            seg->words = audio::EngineAligner::alignWords(seg->samples, seg->sampleRate,
+                                                          seg->engineMarks, plainWords);
+            engineCuts = !seg->words.empty();
+            if (!engineCuts)
+                seg->words = audio::WordAligner::align(seg->samples, plainWords,
+                                                       seg->sampleRate);
+        }
+        guitar_dsp::log::info(juce::String("Slicing: ") + (engineCuts ? "engine timing" : "audio gaps")
+                              + " (" + juce::String((int) seg->engineMarks.size()) + " engine marks)");
         const bool anyHyphen = text.find('-') != std::string::npos;
         if (anyHyphen && !plainWords.empty() && seg->syllables.empty())
-            seg->syllables = audio::WordAligner::alignSyllables(
-                seg->samples, plainWords, hyphenatedWords, seg->sampleRate);
+            seg->syllables = engineCuts
+                ? audio::EngineAligner::splitSyllables(seg->samples, seg->sampleRate,
+                                                       seg->words, hyphenatedWords)
+                : audio::WordAligner::alignSyllables(
+                      seg->samples, plainWords, hyphenatedWords, seg->sampleRate);
         graph_.noteSteppedPlayer().setClip(seg);
         lastV1Clip_ = seg;
         // Say/LLM text is one-shot — disable loop so plucks past the last
@@ -1745,16 +1759,25 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                         plainWords.push_back(plain);
                     }
                 }
-                if (!plainWords.empty())
-                    seg->words = audio::WordAligner::align(seg->samples, plainWords,
-                                                           seg->sampleRate);
+                bool engineCuts = false;
+                if (!plainWords.empty()) {
+                    seg->words = audio::EngineAligner::alignWords(seg->samples, seg->sampleRate,
+                                                                  seg->engineMarks, plainWords);
+                    engineCuts = !seg->words.empty();
+                    if (!engineCuts)
+                        seg->words = audio::WordAligner::align(seg->samples, plainWords,
+                                                               seg->sampleRate);
+                }
                 const bool anyHyphen = sourceText.find('-') != std::string::npos;
                 // PrebakedTTSSource may have already populated `syllables`
                 // from a hand-authored `syllableTimingsMs` in the clip's
                 // meta.json. Those override the energy-gap heuristic.
                 if (anyHyphen && !plainWords.empty() && seg->syllables.empty())
-                    seg->syllables = audio::WordAligner::alignSyllables(
-                        seg->samples, plainWords, hyphenatedWords, seg->sampleRate);
+                    seg->syllables = engineCuts
+                        ? audio::EngineAligner::splitSyllables(seg->samples, seg->sampleRate,
+                                                               seg->words, hyphenatedWords)
+                        : audio::WordAligner::alignSyllables(
+                              seg->samples, plainWords, hyphenatedWords, seg->sampleRate);
                 graph_.setActiveSpeechPlayer(
                     audio::AudioGraph::ActiveSpeechPlayer::NoteStepped);
                 graph_.noteSteppedPlayer().setClip(seg);

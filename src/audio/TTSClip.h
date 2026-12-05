@@ -16,6 +16,17 @@ struct WordSegment {
     std::size_t endSample   = 0;   // exclusive
 };
 
+// A timing mark reported by the speech engine itself (Apple's speech
+// markers, Android's onRangeStart, Piper alignments): the moment a word (or
+// phoneme) starts, in samples of TTSClip::samples. Used by EngineAligner;
+// empty when the engine gave no timing (then WordAligner finds the words).
+struct EngineMark {
+    enum class Kind { Word, Phoneme };
+    Kind        kind = Kind::Word;
+    std::string text;              // the word as written, or the phoneme symbol
+    std::size_t sample = 0;
+};
+
 // In-memory mono TTS clip. Owned by an `ITTSSource`, consumed by
 // `TTSClipPlayer` on the audio thread. The samples vector is resized
 // only off the audio thread.
@@ -25,6 +36,7 @@ struct TTSClip {
     std::vector<float> samples;    // mono float32, at sampleRate
     std::vector<WordSegment> words;   // empty = not segmented
     std::vector<WordSegment> syllables;  // optional; empty = no syllable map
+    std::vector<EngineMark>  engineMarks;  // from the speech engine; empty = none
 
     // v2: phoneme-aligned syllable map. Populated by
     // PhonemeAlignedClipBuilder; empty for v1 clips. v1's `syllables`

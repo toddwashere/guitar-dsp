@@ -3,6 +3,7 @@
 
 #import <AVFoundation/AVFoundation.h>
 
+#include <algorithm>
 #include <condition_variable>
 #include <iostream>
 #include <mutex>
@@ -53,6 +54,11 @@ TTSClipPtr AppleTTSSource::synthesize(const std::string& text) {
         bool gotAnyAudio = false;
         double srcSampleRate = 0.0;
         std::vector<float> collected;
+        // Speech-engine timing (macOS 14 / iOS 17+): where each word and
+        // phoneme starts. Offsets are converted to samples after synthesis.
+        struct RawMark { EngineMark::Kind kind; std::string text; long long offset; };
+        std::vector<RawMark> marks;
+        unsigned bytesPerFrame = 0;
     };
     auto state = std::make_shared<SynthState>();
 
@@ -71,7 +77,7 @@ TTSClipPtr AppleTTSSource::synthesize(const std::string& text) {
         // with successive AVAudioPCMBuffer chunks, then once with a nil
         // (empty) buffer to signal end-of-synthesis. `state` is captured by
         // value (shared_ptr retain), so a late callback is always safe.
-        [impl_->synth writeUtterance:utterance toBufferCallback:^(AVAudioBuffer* _Nonnull buffer) {
+        AVSpeechSynthesizerBufferCallback bufferBlock = ^(AVAudioBuffer* _Nonnull buffer) {
             std::lock_guard<std::mutex> lock(state->mu);
 
             AVAudioPCMBuffer* pcm = (AVAudioPCMBuffer*)buffer;
@@ -87,6 +93,7 @@ TTSClipPtr AppleTTSSource::synthesize(const std::string& text) {
             // Remember the source sample rate (first chunk).
             if (state->srcSampleRate == 0.0) {
                 state->srcSampleRate = pcm.format.sampleRate;
+                state->bytesPerFrame = pcm.format.streamDescription->mBytesPerFrame;
             }
 
             // AVSpeechSynthesizer typically returns Int16 mono (format may
@@ -121,7 +128,37 @@ TTSClipPtr AppleTTSSource::synthesize(const std::string& text) {
                 std::fill(state->collected.begin() + static_cast<long>(prevSize),
                           state->collected.end(), 0.0f);
             }
-        }];
+        };
+
+        // With the marker callback the engine also tells us where each word
+        // (and phoneme) starts, which gives exact slice cuts (EngineAligner).
+        if (@available(macOS 14.0, iOS 17.0, *)) {
+            NSString* textRef = nsText;
+            [impl_->synth writeUtterance:utterance
+                        toBufferCallback:bufferBlock
+                        toMarkerCallback:^(NSArray<AVSpeechSynthesisMarker*>* _Nonnull markers) {
+                std::lock_guard<std::mutex> lock(state->mu);
+                for (AVSpeechSynthesisMarker* m in markers) {
+                    EngineMark::Kind kind;
+                    std::string label;
+                    if (m.mark == AVSpeechSynthesisMarkerMarkWord) {
+                        kind = EngineMark::Kind::Word;
+                        const NSRange r = m.textRange;
+                        if (r.location != NSNotFound && NSMaxRange(r) <= textRef.length)
+                            label = [[textRef substringWithRange:r] UTF8String] ?: "";
+                    } else if (m.mark == AVSpeechSynthesisMarkerMarkPhoneme) {
+                        kind = EngineMark::Kind::Phoneme;
+                        if (m.phoneme) label = [m.phoneme UTF8String] ?: "";
+                    } else {
+                        continue;
+                    }
+                    state->marks.push_back({ kind, std::move(label),
+                                             static_cast<long long>(m.byteSampleOffset) });
+                }
+            }];
+        } else {
+            [impl_->synth writeUtterance:utterance toBufferCallback:bufferBlock];
+        }
 
         // Wait for synthesis to finish (with a generous timeout). On timeout
         // we return nullptr; any callbacks that arrive later still find a
@@ -147,6 +184,31 @@ TTSClipPtr AppleTTSSource::synthesize(const std::string& text) {
         // mutate `state`, so we can read it without the lock.
         const double srcSampleRate = state->srcSampleRate;
         std::vector<float>& collected = state->collected;
+
+        // Engine marks -> samples at the target rate. byteSampleOffset is a
+        // BYTE offset into the audio (confirmed 2026-12-05 with
+        // tools/tts_marker_probe on Shelley and Daniel: read as frames the
+        // last word landed at 3x the clip length), so divide by the bytes
+        // per frame of the engine's buffer format.
+        std::vector<SynthState::RawMark> rawMarks;
+        {
+            std::lock_guard<std::mutex> lock(state->mu);
+            rawMarks = state->marks;
+        }
+        if (!rawMarks.empty() && srcSampleRate > 0.0 && !collected.empty()
+            && state->bytesPerFrame > 0) {
+            const double div = static_cast<double>(state->bytesPerFrame);
+            const double scale = targetSampleRate_ / srcSampleRate;
+            const double outLen = static_cast<double>(collected.size()) * scale;
+            int nWords = 0, nPh = 0;
+            for (const auto& m : rawMarks) {
+                const double at = std::min(outLen - 1.0, static_cast<double>(m.offset) / div * scale);
+                clip->engineMarks.push_back({ m.kind, m.text, static_cast<std::size_t>(std::max(0.0, at)) });
+                if (m.kind == EngineMark::Kind::Word) ++nWords; else ++nPh;
+            }
+            guitar_dsp::log::info(juce::String("AppleTTS marks: ") + juce::String(nWords) + " words, "
+                                  + juce::String(nPh) + " phonemes");
+        }
 
         // Resample if needed (linear, same approach as PrebakedTTSSource).
         if (std::abs(srcSampleRate - targetSampleRate_) < 0.5) {
