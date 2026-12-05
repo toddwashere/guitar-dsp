@@ -1,0 +1,60 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 166,
+      "length" : 19,
+      "start" : 0,
+      "text" : "hey man are you ok?",
+      "type" : "sentence"
+    },
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 166,
+      "length" : 3,
+      "start" : 0,
+      "text" : "hey",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 16720,
+      "framesSoFar" : 3750,
+      "length" : 3,
+      "start" : 4,
+      "text" : "man",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 39600,
+      "framesSoFar" : 9382,
+      "length" : 3,
+      "start" : 8,
+      "text" : "are",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 51040,
+      "framesSoFar" : 12198,
+      "length" : 3,
+      "start" : 12,
+      "text" : "you",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 67760,
+      "framesSoFar" : 16550,
+      "length" : 3,
+      "start" : 16,
+      "text" : "ok?",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 22050,
+  "text" : "hey man are you ok?",
+  "totalFrames" : 32934,
+  "voice" : "com.apple.voice.compact.en-US.Samantha",
+  "voiceName" : "Samantha"
+}

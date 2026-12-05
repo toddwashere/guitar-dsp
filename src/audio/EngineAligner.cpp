@@ -42,6 +42,26 @@ std::size_t EngineAligner::quietestPoint(const std::vector<float>& samples, doub
     return best;
 }
 
+void EngineAligner::snapStarts(const std::vector<float>& samples, double sampleRate,
+                               std::vector<std::size_t>& starts) {
+    // Snap each cut (not the first start) to the quietest point nearby,
+    // keeping at least 10 ms between cuts.
+    const auto win = static_cast<std::size_t>(kSnapWindowMs * 0.001 * sampleRate);
+    const auto gap = static_cast<std::size_t>(0.010 * sampleRate);
+    for (std::size_t i = 1; i < starts.size(); ++i) {
+        const std::size_t prev = starts[i - 1] + gap;
+        const std::size_t next = (i + 1 < starts.size() ? starts[i + 1] : samples.size());
+        std::size_t lo = starts[i] > win ? starts[i] - win : 0;
+        std::size_t hi = starts[i] + win;
+        lo = std::max(lo, prev);
+        hi = std::min(hi, next > gap ? next - gap : next);
+        if (lo < hi) starts[i] = quietestPoint(samples, sampleRate, lo, hi);
+        starts[i] = std::max(starts[i], prev);
+    }
+    if (!starts.empty()) starts[0] = 0;   // keep the breath / attack before the first word
+
+}
+
 std::vector<WordSegment> EngineAligner::alignWords(const std::vector<float>& samples,
                                                    double sampleRate,
                                                    const std::vector<EngineMark>& marks,
@@ -81,21 +101,7 @@ std::vector<WordSegment> EngineAligner::alignWords(const std::vector<float>& sam
     }
     if (starts.size() != words.size()) return {};
 
-    // Snap each cut (not the first start) to the quietest point nearby,
-    // keeping at least 10 ms between cuts.
-    const auto win = static_cast<std::size_t>(kSnapWindowMs * 0.001 * sampleRate);
-    const auto gap = static_cast<std::size_t>(0.010 * sampleRate);
-    for (std::size_t i = 1; i < starts.size(); ++i) {
-        const std::size_t prev = starts[i - 1] + gap;
-        const std::size_t next = (i + 1 < starts.size() ? starts[i + 1] : samples.size());
-        std::size_t lo = starts[i] > win ? starts[i] - win : 0;
-        std::size_t hi = starts[i] + win;
-        lo = std::max(lo, prev);
-        hi = std::min(hi, next > gap ? next - gap : next);
-        if (lo < hi) starts[i] = quietestPoint(samples, sampleRate, lo, hi);
-        starts[i] = std::max(starts[i], prev);
-    }
-    if (!starts.empty()) starts[0] = 0;   // keep the breath / attack before the first word
+    snapStarts(samples, sampleRate, starts);
 
     std::vector<WordSegment> out;
     for (std::size_t i = 0; i < words.size(); ++i) {
@@ -128,30 +134,150 @@ std::vector<WordSegment> EngineAligner::splitSyllables(const std::vector<float>&
         }
         if (parts.size() <= 1) { out.push_back(seg); continue; }
 
-        std::size_t totalLetters = 0;
-        for (const auto& p : parts) totalLetters += std::max<std::size_t>(1, p.size());
-        const double len = static_cast<double>(seg.endSample - seg.startSample);
-        std::size_t start = seg.startSample, acc = 0;
-        for (std::size_t p = 0; p < parts.size(); ++p) {
-            WordSegment s;
-            s.word = parts[p];
-            s.startSample = start;
-            if (p + 1 == parts.size()) {
-                s.endSample = seg.endSample;
-            } else {
-                acc += std::max<std::size_t>(1, parts[p].size());
-                const double partLen = len * static_cast<double>(std::max<std::size_t>(1, parts[p].size())) / totalLetters;
-                const auto guess = seg.startSample + static_cast<std::size_t>(len * acc / totalLetters);
-                const auto reach = static_cast<std::size_t>(0.35 * partLen);
-                const std::size_t lo = std::max(start + 1, guess > reach ? guess - reach : 0);
-                const std::size_t hi = std::min(seg.endSample - 1, guess + reach);
-                s.endSample = lo < hi ? quietestPoint(samples, sampleRate, lo, hi) : guess;
-                s.endSample = std::clamp(s.endSample, start + 1, seg.endSample - 1);
-            }
-            start = s.endSample;
-            out.push_back(std::move(s));
-        }
+        std::vector<double> weights;
+        for (const auto& p : parts) weights.push_back(static_cast<double>(std::max<std::size_t>(1, p.size())));
+        for (auto& piece : splitWord(samples, sampleRate, seg, parts, weights)) out.push_back(std::move(piece));
     }
+    return out;
+}
+
+std::vector<WordSegment> EngineAligner::slicesFromMarks(const std::vector<float>& samples,
+                                                        double sampleRate,
+                                                        const std::vector<EngineMark>& marks) {
+    if (samples.empty() || sampleRate <= 0.0) return {};
+    std::vector<const EngineMark*> wm;
+    for (const auto& m : marks)
+        if (m.kind == EngineMark::Kind::Word && !normalise(m.text).empty()) wm.push_back(&m);
+    if (wm.empty()) return {};
+    std::stable_sort(wm.begin(), wm.end(), [](auto* a, auto* b) { return a->sample < b->sample; });
+    std::vector<std::size_t> starts;
+    for (auto* m : wm) starts.push_back(std::min(m->sample, samples.size() - 1));
+    snapStarts(samples, sampleRate, starts);
+    std::vector<WordSegment> out;
+    for (std::size_t i = 0; i < wm.size(); ++i) {
+        WordSegment s;
+        s.word = wm[i]->text;
+        s.startSample = starts[i];
+        s.endSample = i + 1 < starts.size() ? starts[i + 1] : samples.size();
+        if (s.endSample <= s.startSample) return {};
+        out.push_back(std::move(s));
+    }
+    return out;
+}
+
+bool EngineAligner::marksMatchWords(const std::vector<WordSegment>& slices,
+                                    const std::vector<std::string>& words,
+                                    std::string* why) {
+    if (slices.size() != words.size()) {
+        if (why) *why = std::to_string(slices.size()) + " engine words for " + std::to_string(words.size()) + " typed words";
+        return false;
+    }
+    for (std::size_t i = 0; i < words.size(); ++i)
+        if (normalise(slices[i].word) != normalise(words[i])) {
+            if (why) *why = "word " + std::to_string(i + 1) + ": engine \"" + slices[i].word + "\" vs typed \"" + words[i] + "\"";
+            return false;
+        }
+    return true;
+}
+
+std::vector<WordSegment> EngineAligner::splitWord(const std::vector<float>& samples,
+                                                  double sampleRate,
+                                                  const WordSegment& seg,
+                                                  const std::vector<std::string>& labels,
+                                                  const std::vector<double>& weights) {
+    if (labels.size() <= 1 || labels.size() != weights.size() || seg.endSample <= seg.startSample
+        || seg.endSample > samples.size())
+        return {seg};
+    double total = 0.0;
+    for (double w : weights) total += std::max(1e-6, w);
+    const double len = static_cast<double>(seg.endSample - seg.startSample);
+    // Every part needs room (>= 15 ms) or the word stays whole.
+    if (len < static_cast<double>(labels.size()) * 0.015 * sampleRate) return {seg};
+    std::vector<WordSegment> out;
+    std::size_t start = seg.startSample;
+    double acc = 0.0;
+    for (std::size_t p = 0; p < labels.size(); ++p) {
+        WordSegment s;
+        s.word = labels[p];
+        s.startSample = start;
+        if (p + 1 == labels.size()) {
+            s.endSample = seg.endSample;
+        } else {
+            const double w = std::max(1e-6, weights[p]);
+            acc += w;
+            const auto guess = seg.startSample + static_cast<std::size_t>(len * acc / total);
+            const auto reach = static_cast<std::size_t>(0.35 * len * w / total);
+            const std::size_t lo = std::max(start + 1, guess > reach ? guess - reach : 0);
+            const std::size_t hi = std::min(seg.endSample - 1, guess + reach);
+            s.endSample = lo < hi ? quietestPoint(samples, sampleRate, lo, hi) : guess;
+            s.endSample = std::clamp(s.endSample, start + 1, seg.endSample - 1);
+        }
+        start = s.endSample;
+        out.push_back(std::move(s));
+    }
+    return out;
+}
+
+std::vector<std::string> EngineAligner::splitLabel(const std::string& word, int n) {
+    if (n <= 1) return {word};
+    // Letters only (ASCII); anything else (punctuation) rides along at the ends.
+    auto isLetter = [](char c) { return std::isalpha(static_cast<unsigned char>(c)) != 0; };
+    std::size_t a = 0, b = word.size();
+    while (a < b && !isLetter(word[a])) ++a;
+    while (b > a && !isLetter(word[b - 1])) --b;
+    const std::string core = word.substr(a, b - a);
+    for (char c : core) if (!isLetter(c) && c != '\'') return {};
+    auto isVowel = [&](std::size_t i) {
+        const char c = static_cast<char>(std::tolower(static_cast<unsigned char>(core[i])));
+        if (c == 'y') return i > 0;   // "yes": consonant; "gently": vowel
+        return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';
+    };
+    // Vowel groups [begin, end).
+    std::vector<std::pair<std::size_t, std::size_t>> groups;
+    for (std::size_t i = 0; i < core.size();) {
+        if (!isVowel(i)) { ++i; continue; }
+        std::size_t j = i;
+        while (j < core.size() && isVowel(j)) ++j;
+        groups.push_back({i, j});
+        i = j;
+    }
+    // Silent final "e" ("sentence", "gentle" keeps its "le").
+    if (groups.size() > 1) {
+        const auto& last = groups.back();
+        const std::size_t L = core.size();
+        if (last.first == L - 1 && std::tolower(static_cast<unsigned char>(core[L - 1])) == 'e'
+            && !(L >= 3 && std::tolower(static_cast<unsigned char>(core[L - 2])) == 'l'
+                 && !isVowel(L - 3)))
+            groups.pop_back();
+    }
+    if (static_cast<int>(groups.size()) < n) return {};
+    // Candidate cut between each pair of vowel groups: one consonant goes to
+    // the next syllable (ba-by), a cluster splits after its first letter (sen-tence).
+    std::vector<std::size_t> cand;
+    for (std::size_t g = 0; g + 1 < groups.size(); ++g) {
+        const std::size_t c0 = groups[g].second, c1 = groups[g + 1].first;
+        cand.push_back(c1 - c0 <= 1 ? c0 : c0 + 1);
+    }
+    // Choose n-1 of them nearest the even split of the letters, in order.
+    std::vector<std::size_t> cuts;
+    std::size_t from = 0;
+    for (int k = 1; k < n; ++k) {
+        const double target = static_cast<double>(core.size()) * k / n;
+        const std::size_t last = cand.size() - static_cast<std::size_t>(n - k);   // leave room for the rest
+        std::size_t best = from;
+        for (std::size_t c = from; c <= last; ++c)
+            if (std::abs(static_cast<double>(cand[c]) - target) < std::abs(static_cast<double>(cand[best]) - target))
+                best = c;
+        cuts.push_back(cand[best]);
+        from = best + 1;
+    }
+    std::vector<std::string> out;
+    std::size_t prev = 0;
+    for (std::size_t c : cuts) { out.push_back(core.substr(prev, c - prev)); prev = c; }
+    out.push_back(core.substr(prev));
+    for (const auto& part : out) if (part.empty()) return {};
+    out.front() = word.substr(0, a) + out.front();
+    out.back() += word.substr(b);
     return out;
 }
 

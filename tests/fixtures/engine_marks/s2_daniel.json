@@ -1,0 +1,76 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 207,
+      "length" : 41,
+      "start" : 0,
+      "text" : "this is a sentence with interesting words",
+      "type" : "sentence"
+    },
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 207,
+      "length" : 4,
+      "start" : 0,
+      "text" : "this",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 24640,
+      "framesSoFar" : 6351,
+      "length" : 2,
+      "start" : 5,
+      "text" : "is",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 37840,
+      "framesSoFar" : 9167,
+      "length" : 1,
+      "start" : 8,
+      "text" : "a",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 42240,
+      "framesSoFar" : 10191,
+      "length" : 8,
+      "start" : 10,
+      "text" : "sentence",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 90640,
+      "framesSoFar" : 22479,
+      "length" : 4,
+      "start" : 19,
+      "text" : "with",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 103840,
+      "framesSoFar" : 25551,
+      "length" : 11,
+      "start" : 24,
+      "text" : "interesting",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 156640,
+      "framesSoFar" : 38607,
+      "length" : 5,
+      "start" : 36,
+      "text" : "words",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 22050,
+  "text" : "this is a sentence with interesting words",
+  "totalFrames" : 57039,
+  "voice" : "com.apple.voice.super-compact.en-GB.Daniel",
+  "voiceName" : "Daniel"
+}

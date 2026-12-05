@@ -1,0 +1,68 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 348,
+      "length" : 4,
+      "start" : 0,
+      "text" : "this",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 11644,
+      "framesSoFar" : 3308,
+      "length" : 2,
+      "start" : 5,
+      "text" : "is",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 19960,
+      "framesSoFar" : 5158,
+      "length" : 1,
+      "start" : 8,
+      "text" : "a",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 22520,
+      "framesSoFar" : 5898,
+      "length" : 8,
+      "start" : 10,
+      "text" : "sentence",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 60380,
+      "framesSoFar" : 15148,
+      "length" : 4,
+      "start" : 19,
+      "text" : "with",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 72364,
+      "framesSoFar" : 18108,
+      "length" : 11,
+      "start" : 24,
+      "text" : "interesting",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 110792,
+      "framesSoFar" : 28098,
+      "length" : 5,
+      "start" : 36,
+      "text" : "words",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 16000,
+  "text" : "this is a sentence with interesting words",
+  "totalFrames" : 42713,
+  "voice" : "com.apple.eloquence.en-US.Shelley",
+  "voiceName" : "Shelley"
+}

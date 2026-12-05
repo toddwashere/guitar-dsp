@@ -1,0 +1,108 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 143,
+      "length" : 2,
+      "start" : 0,
+      "text" : "do",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 13024,
+      "framesSoFar" : 3288,
+      "length" : 3,
+      "start" : 3,
+      "text" : "the",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 21016,
+      "framesSoFar" : 5323,
+      "length" : 5,
+      "start" : 7,
+      "text" : "words",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 45032,
+      "framesSoFar" : 11243,
+      "length" : 5,
+      "start" : 13,
+      "text" : "start",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 66220,
+      "framesSoFar" : 16608,
+      "length" : 7,
+      "start" : 19,
+      "text" : "cleanly",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 101224,
+      "framesSoFar" : 25303,
+      "length" : 4,
+      "start" : 27,
+      "text" : "when",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 114380,
+      "framesSoFar" : 28633,
+      "length" : 3,
+      "start" : 32,
+      "text" : "you",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 122572,
+      "framesSoFar" : 30668,
+      "length" : 5,
+      "start" : 36,
+      "text" : "pluck",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 145732,
+      "framesSoFar" : 36588,
+      "length" : 7,
+      "start" : 42,
+      "text" : "through",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 163020,
+      "framesSoFar" : 40843,
+      "length" : 1,
+      "start" : 50,
+      "text" : "a",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 166984,
+      "framesSoFar" : 41768,
+      "length" : 5,
+      "start" : 52,
+      "text" : "typed",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 189956,
+      "framesSoFar" : 47688,
+      "length" : 8,
+      "start" : 58,
+      "text" : "sentence",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 16000,
+  "text" : "do the words start cleanly when you pluck through a typed sentence?",
+  "totalFrames" : 65263,
+  "voice" : "com.apple.eloquence.en-US.Shelley",
+  "voiceName" : "Shelley"
+}

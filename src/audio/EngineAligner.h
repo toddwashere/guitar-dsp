@@ -42,12 +42,50 @@ public:
                                                    const std::vector<WordSegment>& words,
                                                    const std::vector<std::string>& hyphenatedWords);
 
+    // Talk slicing: one slice per engine Word mark, labelled with that mark's
+    // own text, so the label and the cut always come from the same mark (no
+    // way for labels to drift by one). Cuts are snapped like alignWords.
+    // Returns empty if the engine gave no word marks.
+    static std::vector<WordSegment> slicesFromMarks(const std::vector<float>& samples,
+                                                    double sampleRate,
+                                                    const std::vector<EngineMark>& marks);
+
+    // True when `slices` (from slicesFromMarks) are exactly the typed `words`:
+    // same count, and the same text (normalise) in the same order. Any
+    // difference means the caller should fall back rather than relabel.
+    // `why` (optional) says what differed, for the log.
+    static bool marksMatchWords(const std::vector<WordSegment>& slices,
+                                const std::vector<std::string>& words,
+                                std::string* why = nullptr);
+
+    // Splits one word segment into labelled parts. `weights` (one per label)
+    // set where each cut starts (in proportion); each cut then moves to the
+    // quietest point within +-35 % of its part. Cuts never leave the word.
+    // Returns {seg} unchanged if labels/weights are unusable.
+    static std::vector<WordSegment> splitWord(const std::vector<float>& samples,
+                                              double sampleRate,
+                                              const WordSegment& seg,
+                                              const std::vector<std::string>& labels,
+                                              const std::vector<double>& weights);
+
+    // Splits a written word into n syllable labels at vowel-group boundaries
+    // ("sentence", 2 -> "sen", "tence"); the parts join back to the word,
+    // punctuation included. Empty when the spelling has fewer than n vowel
+    // groups (the word then stays whole).
+    static std::vector<std::string> splitLabel(const std::string& word, int n);
+
     // Lowercase letters, digits and apostrophes only ("Here." -> "here").
     static std::string normalise(const std::string& word);
 
     // Index of the quietest 5 ms window centred in [lo, hi). Exposed for tests.
     static std::size_t quietestPoint(const std::vector<float>& samples, double sampleRate,
                                      std::size_t lo, std::size_t hi);
+
+private:
+    // Moves each start after the first to the quietest point within the snap
+    // window (keeping 10 ms between cuts); the first start becomes 0.
+    static void snapStarts(const std::vector<float>& samples, double sampleRate,
+                           std::vector<std::size_t>& starts);
 };
 
 } // namespace guitar_dsp::audio

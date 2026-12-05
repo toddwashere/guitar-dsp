@@ -1,0 +1,116 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 75,
+      "length" : 67,
+      "start" : 0,
+      "text" : "do the words start cleanly when you pluck through a typed sentence?",
+      "type" : "sentence"
+    },
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 75,
+      "length" : 2,
+      "start" : 0,
+      "text" : "do",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 17600,
+      "framesSoFar" : 3915,
+      "length" : 3,
+      "start" : 3,
+      "text" : "the",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 27280,
+      "framesSoFar" : 6219,
+      "length" : 5,
+      "start" : 7,
+      "text" : "words",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 55440,
+      "framesSoFar" : 13387,
+      "length" : 5,
+      "start" : 13,
+      "text" : "start",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 83600,
+      "framesSoFar" : 20299,
+      "length" : 7,
+      "start" : 19,
+      "text" : "cleanly",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 118800,
+      "framesSoFar" : 29259,
+      "length" : 4,
+      "start" : 27,
+      "text" : "when",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 136400,
+      "framesSoFar" : 33611,
+      "length" : 3,
+      "start" : 32,
+      "text" : "you",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 146080,
+      "framesSoFar" : 35915,
+      "length" : 5,
+      "start" : 36,
+      "text" : "pluck",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 174680,
+      "framesSoFar" : 43083,
+      "length" : 7,
+      "start" : 42,
+      "text" : "through",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 190520,
+      "framesSoFar" : 47179,
+      "length" : 1,
+      "start" : 50,
+      "text" : "a",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 195800,
+      "framesSoFar" : 48459,
+      "length" : 5,
+      "start" : 52,
+      "text" : "typed",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 225720,
+      "framesSoFar" : 55883,
+      "length" : 9,
+      "start" : 58,
+      "text" : "sentence?",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 22050,
+  "text" : "do the words start cleanly when you pluck through a typed sentence?",
+  "totalFrames" : 74571,
+  "voice" : "com.apple.voice.compact.en-US.Samantha",
+  "voiceName" : "Samantha"
+}

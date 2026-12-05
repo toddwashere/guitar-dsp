@@ -56,6 +56,7 @@ add_executable(guitar_dsp_tests
     unit/audio/test_onset_detector.cpp
     unit/audio/test_word_aligner.cpp
     unit/audio/test_engine_aligner.cpp
+    unit/audio/test_talk_slicing.cpp
     unit/audio/test_audio_file_decoder.cpp
     unit/audio/test_note_stepped_player.cpp
     unit/audio/test_v1_golden.cpp
@@ -199,6 +200,9 @@ if(GUITAR_DSP_USE_ONNX)
     target_compile_definitions(guitar_dsp_tests PRIVATE
         STUB_MODEL_PATH="${RAVE_STUB_MODEL}")
 endif()
+
+target_compile_definitions(guitar_dsp_tests PRIVATE
+    GUITAR_DSP_TEST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 include(${CMAKE_SOURCE_DIR}/external/Catch2/extras/Catch.cmake)
 catch_discover_tests(guitar_dsp_tests)

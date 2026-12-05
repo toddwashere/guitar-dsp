@@ -1,0 +1,52 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 348,
+      "length" : 3,
+      "start" : 0,
+      "text" : "hey",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 15580,
+      "framesSoFar" : 4418,
+      "length" : 3,
+      "start" : 4,
+      "text" : "man",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 36464,
+      "framesSoFar" : 9413,
+      "length" : 3,
+      "start" : 8,
+      "text" : "are",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 44528,
+      "framesSoFar" : 11448,
+      "length" : 3,
+      "start" : 12,
+      "text" : "you",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 54636,
+      "framesSoFar" : 13853,
+      "length" : 2,
+      "start" : 16,
+      "text" : "ok",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 16000,
+  "text" : "hey man are you ok?",
+  "totalFrames" : 29208,
+  "voice" : "com.apple.eloquence.en-US.Shelley",
+  "voiceName" : "Shelley"
+}

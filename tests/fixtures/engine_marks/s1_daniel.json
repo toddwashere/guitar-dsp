@@ -1,0 +1,60 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 113,
+      "length" : 3,
+      "start" : 0,
+      "text" : "hey",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 113,
+      "length" : 19,
+      "start" : 0,
+      "text" : "hey man are you ok?",
+      "type" : "sentence"
+    },
+    {
+      "byteSampleOffset" : 19360,
+      "framesSoFar" : 4465,
+      "length" : 3,
+      "start" : 4,
+      "text" : "man",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 39600,
+      "framesSoFar" : 9585,
+      "length" : 3,
+      "start" : 8,
+      "text" : "are",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 49280,
+      "framesSoFar" : 12145,
+      "length" : 3,
+      "start" : 12,
+      "text" : "you",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 62480,
+      "framesSoFar" : 15473,
+      "length" : 3,
+      "start" : 16,
+      "text" : "ok?",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 22050,
+  "text" : "hey man are you ok?",
+  "totalFrames" : 31601,
+  "voice" : "com.apple.voice.super-compact.en-GB.Daniel",
+  "voiceName" : "Daniel"
+}

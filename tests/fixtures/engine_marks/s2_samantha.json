@@ -1,0 +1,76 @@
+{
+  "bytesPerFrame" : 4,
+  "commonFormat" : "1",
+  "finished" : true,
+  "markers" : [
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 220,
+      "length" : 41,
+      "start" : 0,
+      "text" : "this is a sentence with interesting words",
+      "type" : "sentence"
+    },
+    {
+      "byteSampleOffset" : 0,
+      "framesSoFar" : 220,
+      "length" : 4,
+      "start" : 0,
+      "text" : "this",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 21120,
+      "framesSoFar" : 4572,
+      "length" : 2,
+      "start" : 5,
+      "text" : "is",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 33440,
+      "framesSoFar" : 7900,
+      "length" : 1,
+      "start" : 8,
+      "text" : "a",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 39600,
+      "framesSoFar" : 9436,
+      "length" : 8,
+      "start" : 10,
+      "text" : "sentence",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 87120,
+      "framesSoFar" : 21468,
+      "length" : 4,
+      "start" : 19,
+      "text" : "with",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 102080,
+      "framesSoFar" : 24796,
+      "length" : 11,
+      "start" : 24,
+      "text" : "interesting",
+      "type" : "word"
+    },
+    {
+      "byteSampleOffset" : 155760,
+      "framesSoFar" : 38620,
+      "length" : 5,
+      "start" : 36,
+      "text" : "words",
+      "type" : "word"
+    }
+  ],
+  "sampleRate" : 22050,
+  "text" : "this is a sentence with interesting words",
+  "totalFrames" : 52444,
+  "voice" : "com.apple.voice.compact.en-US.Samantha",
+  "voiceName" : "Samantha"
+}
