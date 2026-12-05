@@ -117,6 +117,9 @@ private:
     juce::TextButton sayButton_ {"Say it"}, startOverButton_ {"Start over"}, sendButton_ {"Send"};
     std::string pendingSay_;
     juce::int64 pendingSayExpiry_ = 0;
+    juce::int64 pendingSayStarted_ = 0;   // for the spinner's animation
+    juce::int64 sayErrorUntil_ = 0;       // show "couldn't make the voice" until then
+    juce::String sayError_;
     juce::String lastQuestion_, lastReply_;
 
     // Live values (refreshed by the timer).

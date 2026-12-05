@@ -580,7 +580,13 @@ void SimpleView::timerCallback() {
     // Talk: finish a pending "Say it", and pick up AI replies.
     if (!pendingSay_.empty()) {
         const int r = processor_.tryInstallSayText(pendingSay_);
-        if (r != 0 || juce::Time::currentTimeMillis() > pendingSayExpiry_) {
+        const bool timedOut = r == 0 && juce::Time::currentTimeMillis() > pendingSayExpiry_;
+        if (r != 0 || timedOut) {
+            if (r < 0 || timedOut) {
+                sayError_ = timedOut ? "The voice took too long. Try Say it again."
+                                     : "Couldn't make the voice. Try Say it again.";
+                sayErrorUntil_ = juce::Time::currentTimeMillis() + 4000;
+            }
             pendingSay_.clear();
             sayButton_.setEnabled(true);
             sayButton_.setButtonText("Say it");
@@ -592,6 +598,7 @@ void SimpleView::timerCallback() {
             lastReply_ = juce::String(reply);
             pendingSay_ = reply;
             pendingSayExpiry_ = juce::Time::currentTimeMillis() + 15000;
+            pendingSayStarted_ = juce::Time::currentTimeMillis();
             processor_.enqueueSayText(reply);
         }
     }
@@ -1016,6 +1023,30 @@ void SimpleView::paintSingWave(juce::Graphics& g, juce::Rectangle<int> r) {
 }
 
 void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
+    // Making the voice: a spinner where the new phrase will appear.
+    if (!pendingSay_.empty()) {
+        const float t = static_cast<float>(juce::Time::currentTimeMillis() - pendingSayStarted_) / 1000.0f;
+        const float d = 22.0f;
+        auto row = r.toFloat().withSizeKeepingCentre(std::min(static_cast<float>(r.getWidth()), 260.0f), d);
+        const auto circle = row.removeFromLeft(d).reduced(2.0f);
+        g.setColour(P::talk().withAlpha(0.2f));
+        g.drawEllipse(circle, 3.0f);
+        juce::Path arc;
+        const float a0 = t * juce::MathConstants<float>::twoPi * 1.2f;
+        arc.addCentredArc(circle.getCentreX(), circle.getCentreY(), circle.getWidth() * 0.5f, circle.getHeight() * 0.5f,
+                          0.0f, a0, a0 + juce::MathConstants<float>::pi * 0.6f, true);
+        g.setColour(P::talk());
+        g.strokePath(arc, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setFont(font(13.0f)); g.setColour(P::text2());
+        g.drawText(juce::String::fromUTF8("Making the voice\xe2\x80\xa6 ") + juce::String(t, 1) + " s",
+                   row.withTrimmedLeft(10.0f).toNearestInt(), juce::Justification::centredLeft);
+        return;
+    }
+    if (juce::Time::currentTimeMillis() < sayErrorUntil_) {
+        g.setFont(font(13.0f)); g.setColour(juce::Colour(0xffff7a62));
+        g.drawText(sayError_, r, juce::Justification::centred);
+        return;
+    }
     auto clip = processor_.lastPhonemeClip();
     if (!clip || clip->samples.empty()) clip = processor_.lastV1Clip();
     if (!clip || clip->samples.empty()) {
@@ -1617,6 +1648,7 @@ void SimpleView::sayTypedText() {
     if (text.empty() || !pendingSay_.empty()) return;
     pendingSay_ = text;
     pendingSayExpiry_ = juce::Time::currentTimeMillis() + 15000;
+    pendingSayStarted_ = juce::Time::currentTimeMillis();
     sayButton_.setEnabled(false);
     sayButton_.setButtonText(juce::String::fromUTF8("Making it\xe2\x80\xa6"));
     processor_.enqueueSayText(text);
