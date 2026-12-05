@@ -577,6 +577,18 @@ void SimpleView::timerCallback() {
         processor_.snapshotRecentSamples(scope_.data(), static_cast<int>(scope_.size()));
     }
 
+    // Talk: when a one-shot phrase is done, make Start over stand out.
+    {
+        const auto& player = processor_.graph().noteSteppedPlayer();
+        const bool done = currentMode() == Mode::Talk && processor_.lastV1Clip() != nullptr
+                          && !player.loop() && player.nextSegmentIndex() < 0;
+        if (done != phraseDoneShown_) {
+            phraseDoneShown_ = done;
+            startOverButton_.setColour(juce::TextButton::buttonColourId, done ? P::talk() : P::surface());
+            startOverButton_.setColour(juce::TextButton::textColourOffId, done ? P::bg() : P::text());
+        }
+    }
+
     // Talk: finish a pending "Say it", and pick up AI replies.
     if (!pendingSay_.empty()) {
         const int r = processor_.tryInstallSayText(pendingSay_);
@@ -1202,6 +1214,20 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         g.drawText(segs[i].label, labelBox.toNearestInt(), juce::Justification::centred, true);
     }
     g.restoreState();
+    // One-shot phrase finished: plucks are silent until Start over / Say it.
+    if (clip->sylsV2.empty() && now < 0 && processor_.graph().noteSteppedPlayer().nextSegmentIndex() < 0
+        && !processor_.graph().noteSteppedPlayer().loop()) {
+        const auto msg = juce::String("End of phrase. Press Start over to play it again.");
+        g.setFont(font(13.0f, true));
+        const float tw = juce::GlyphArrangement::getStringWidth(font(13.0f, true), msg) + 24.0f;
+        const auto pill = juce::Rectangle<float>(tw, 26.0f).withCentre(r.toFloat().getCentre().translated(0.0f, -10.0f));
+        g.setColour(P::surface().withAlpha(0.92f));
+        g.fillRoundedRectangle(pill, 13.0f);
+        g.setColour(P::talk());
+        g.drawRoundedRectangle(pill, 13.0f, 1.5f);
+        g.setColour(P::text());
+        g.drawText(msg, pill.toNearestInt(), juce::Justification::centred, false);
+    }
 }
 
 void SimpleView::paintSynthScope(juce::Graphics& g, juce::Rectangle<int> r) {

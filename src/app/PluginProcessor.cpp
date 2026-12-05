@@ -65,6 +65,24 @@ public:
             lastBlockCtr_ = ctr;
         }
 
+        // (1b) Talk phrase ran out of words (one-shot Say/AI text): plucks
+        //      give no voice until Start over or a new Say it. Logged once
+        //      per edge so "I can't hear anything" shows up in the log.
+        {
+            const auto& player = p_.graph_.noteSteppedPlayer();
+            const bool talkActive = p_.graph_.activeSpeechPlayer()
+                                        == audio::AudioGraph::ActiveSpeechPlayer::NoteStepped
+                                    && p_.lastV1Clip_ && !player.loop();
+            const int next = talkActive ? player.nextSegmentIndex() : -2;
+            if (next == -1 && lastTalkNext_ >= 0)
+                log::info("Talk phrase finished (" + juce::String((int) p_.lastV1Clip_->words.size())
+                          + " slices); plucks give no voice until Start over or a new Say it. mixWet="
+                          + juce::String(p_.mixWet(), 2));
+            else if (next == 0 && lastTalkNext_ == -1)
+                log::info("Talk phrase restarted");
+            lastTalkNext_ = next;
+        }
+
         // (2) Input present + output silent?
         const auto streak = p_.silenceBlockStreak_.load(std::memory_order_relaxed);
         if (streak >= 100 && !silenceLogged_) {  // ~290ms at 44.1k/128
@@ -96,6 +114,7 @@ private:
     int  recoveryTicks_ = 0;
     bool stallLogged_   = false;
     bool silenceLogged_ = false;
+    int  lastTalkNext_  = -2;   // -2 = no Talk phrase installed
 };
 
 class PluginProcessor::ParameterSync : public juce::Timer {
