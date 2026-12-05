@@ -200,3 +200,32 @@ TEST_CASE("Talk slicing: one word at a time joins clips with exact word slices",
     CHECK(joinWordClips({clips[0], nullptr}, {"a", "b"}, 48000.0, 40.0) == nullptr);
     CHECK(joinWordClips(clips, {"a"}, 48000.0, 40.0) == nullptr);
 }
+
+TEST_CASE("Talk slicing: a cut marked in a fricative never moves past it", "[audio][aligner][talk]") {
+    // vowel (200 Hz) | "s" noise from 12000 | stop closure (silence) at 12720 | vowel.
+    // The engine marks the word at the noise start. The quietest spot nearby
+    // is the closure AFTER the "s"; snapping there would cut the "s" off.
+    std::vector<float> x;
+    unsigned seed = 1;
+    auto noise = [&] { seed = seed * 1664525u + 1013904223u; return static_cast<float>(seed >> 8) / 8388608.0f - 1.0f; };
+    for (int i = 0; i < 12000; ++i) x.push_back(0.5f * std::sin(2.0f * 3.14159265f * 200.0f * static_cast<float>(i) / 48000.0f));
+    for (int i = 0; i < 720; ++i) x.push_back(0.05f * noise());
+    for (int i = 0; i < 480; ++i) x.push_back(0.0f);
+    for (int i = 0; i < 12000; ++i) x.push_back(0.5f * std::sin(2.0f * 3.14159265f * 200.0f * static_cast<float>(i) / 48000.0f));
+    const std::vector<EngineMark> marks{{EngineMark::Kind::Word, "words", 0}, {EngineMark::Kind::Word, "start", 12000}};
+    const auto slices = EngineAligner::slicesFromMarks(x, 48000.0, marks);
+    REQUIRE(slices.size() == 2);
+    CHECK(slices[1].startSample <= 12000);
+    CHECK(slices[1].startSample >= 12000 - 1200);
+}
+
+TEST_CASE("Talk slicing: recorded fricative word starts keep their fricative", "[audio][aligner][talk]") {
+    // Samantha marks "start" inside its /s/; the cut must not land after it.
+    const auto rec = loadFixture("s3_samantha");
+    const auto slices = EngineAligner::slicesFromMarks(rec.samples, rec.sampleRate, rec.marks);
+    REQUIRE(slices.size() == 12);
+    std::size_t startMark = 0;
+    for (const auto& m : rec.marks) if (EngineAligner::normalise(m.text) == "start") startMark = m.sample;
+    REQUIRE(startMark > 0);
+    CHECK(slices[3].startSample <= startMark);
+}

@@ -42,6 +42,35 @@ std::size_t EngineAligner::quietestPoint(const std::vector<float>& samples, doub
     return best;
 }
 
+namespace {
+// Zero-crossing rate over 5 ms at `at`, in crossings per second. Voiced speech
+// sits around 200-1000/s, fricatives well above 2500/s.
+bool isFricative(const std::vector<float>& x, double sr, std::size_t at) {
+    const auto half = static_cast<std::size_t>(0.0025 * sr);
+    const std::size_t a = at > half ? at - half : 0;
+    const std::size_t b = std::min(x.size(), at + half);
+    if (b <= a + 1) return false;
+    int crossings = 0;
+    double energy = 0.0;
+    for (std::size_t k = a + 1; k < b; ++k) {
+        if ((x[k] >= 0.0f) != (x[k - 1] >= 0.0f)) ++crossings;
+        energy += static_cast<double>(x[k]) * x[k];
+    }
+    if (energy / static_cast<double>(b - a) < 1e-8) return false;   // silence, not noise
+    return crossings / (static_cast<double>(b - a) / sr) > 2500.0;
+}
+
+// Mean square over 5 ms centred at `at`.
+double energyAt(const std::vector<float>& x, double sr, std::size_t at) {
+    const auto half = std::max<std::size_t>(1, static_cast<std::size_t>(0.0025 * sr));
+    const std::size_t a = at > half ? at - half : 0;
+    const std::size_t b = std::min(x.size(), at + half);
+    double e = 0.0;
+    for (std::size_t k = a; k < b; ++k) e += static_cast<double>(x[k]) * x[k];
+    return e / static_cast<double>(std::max<std::size_t>(1, b - a));
+}
+} // namespace
+
 void EngineAligner::snapStarts(const std::vector<float>& samples, double sampleRate,
                                std::vector<std::size_t>& starts) {
     // Snap each cut (not the first start) to the quietest point nearby,
@@ -54,8 +83,26 @@ void EngineAligner::snapStarts(const std::vector<float>& samples, double sampleR
         std::size_t lo = starts[i] > win ? starts[i] - win : 0;
         std::size_t hi = starts[i] + win;
         lo = std::max(lo, prev);
+        // A mark inside fricative noise ("s", "th", "f": many zero crossings)
+        // is at or just after the word's first sound. The quietest spot near
+        // it is usually the stop closure after the "s" ("s|t") or inside the
+        // word before, so instead cut where the noise begins.
+        if (isFricative(samples, sampleRate, starts[i])) {
+            const auto ms = std::max<std::size_t>(1, static_cast<std::size_t>(0.001 * sampleRate));
+            std::size_t p = starts[i];
+            while (p >= lo + ms && isFricative(samples, sampleRate, p - ms)) p -= ms;
+            starts[i] = std::max(p, prev);
+            continue;
+        }
         hi = std::min(hi, next > gap ? next - gap : next);
-        if (lo < hi) starts[i] = quietestPoint(samples, sampleRate, lo, hi);
+        // Move only to a real dip (>= 6 dB quieter than at the mark). In
+        // connected speech with no dip, the engine's position is the better
+        // guess; a "slightly quieter" spot 20 ms away is just noise.
+        if (lo < hi) {
+            const std::size_t q = quietestPoint(samples, sampleRate, lo, hi);
+            if (energyAt(samples, sampleRate, q) < 0.25 * energyAt(samples, sampleRate, starts[i]))
+                starts[i] = q;
+        }
         starts[i] = std::max(starts[i], prev);
     }
     if (!starts.empty()) starts[0] = 0;   // keep the breath / attack before the first word

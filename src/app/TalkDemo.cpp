@@ -7,6 +7,8 @@
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
+#include <map>
+
 namespace guitar_dsp::app {
 
 namespace {
@@ -26,6 +28,7 @@ std::vector<float> to16k(const std::vector<float>& x, std::size_t a, std::size_t
         out.push_back(x[i] * (1.0f - f) + x[i + 1] * f);
     }
     out.insert(out.end(), static_cast<std::size_t>(0.3 * 16000), 0.0f);
+    if (out.size() < static_cast<std::size_t>(1.2 * 16000)) out.resize(static_cast<std::size_t>(1.2 * 16000), 0.0f);   // whisper needs >= 1 s
     return out;
 }
 
@@ -206,7 +209,7 @@ void TalkDemo::finish() {
 
     // Plain-text summary: does each slice equal its word?
     juce::String txt;
-    int exact = 0, total = 0;
+    std::map<juce::String, std::pair<int, int>> counts;   // setting -> (heard as labelled, slices)
     if (auto* arr = report_.getArray())
         for (const auto& r : *arr) {
             txt << "[" << r["setting"].toString() << "] " << r["text"].toString() << "\n  slicing: "
@@ -215,9 +218,16 @@ void TalkDemo::finish() {
                 for (const auto& s : *sl) {
                     const auto label = s["label"].toString();
                     const auto heard = s["whisper"].toString();
-                    const bool same = audio::EngineAligner::normalise(label.toStdString())
-                                      == audio::EngineAligner::normalise(heard.toStdString());
-                    if (r["setting"].toString() == "words") { ++total; if (same) ++exact; }
+                    // Whisper tends to add words ("This is..." for "this"),
+                    // so compare the label with the FIRST word it heard.
+                    const auto first = heard.upToFirstOccurrenceOf(" ", false, false);
+                    auto norm = [](const juce::String& x) {
+                        auto n = audio::EngineAligner::normalise(x.toStdString());
+                        return n == "okay" ? std::string("ok") : n;
+                    };
+                    const bool same = norm(label) == norm(first);
+                    auto& c = counts[r["setting"].toString()];
+                    ++c.second; if (same) ++c.first;
                     txt << "    " << (same ? "ok   " : "     ") << label.paddedRight(' ', 12)
                         << juce::String(static_cast<int>(s["ms"])).paddedLeft(' ', 5) << " ms   heard: " << heard << "\n";
                 }
@@ -228,7 +238,9 @@ void TalkDemo::finish() {
                 txt << "\n";
             }
         }
-    txt << "\nwords setting: whisper heard exactly the label in " << exact << " of " << total << " slices\n";
+    txt << "\nwhisper's first word equals the slice label:\n";
+    for (const auto& [setting, c] : counts)
+        txt << "  " << setting.paddedRight(' ', 10) << c.first << " of " << c.second << " slices\n";
     out_.getChildFile("report.txt").replaceWithText(txt);
 
     auto& prefs = p_.appPreferences();
