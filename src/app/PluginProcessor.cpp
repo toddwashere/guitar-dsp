@@ -73,10 +73,10 @@ public:
             const bool talkActive = p_.graph_.activeSpeechPlayer()
                                         == audio::AudioGraph::ActiveSpeechPlayer::NoteStepped
                                     && p_.lastV1Clip_ && !player.loop();
-            const int next = talkActive ? player.nextSegmentIndex() : -2;
+            const int next = talkActive ? (player.phraseFinished() ? -1 : std::max(0, player.nextSegmentIndex())) : -2;
             if (next == -1 && lastTalkNext_ >= 0)
                 log::info("Talk phrase finished (" + juce::String((int) p_.lastV1Clip_->words.size())
-                          + " slices); plucks give no voice until Start over or a new Say it. mixWet="
+                          + " slices); guitar plays through dry until Start over or a new Say it. mixWet="
                           + juce::String(p_.mixWet(), 2));
             else if (next == 0 && lastTalkNext_ == -1)
                 log::info("Talk phrase restarted");
@@ -1603,7 +1603,15 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
 
     const auto sceneParams = sceneEngine_.currentMixerParams();
     graph_.mixer().setMasterGainDb(sceneParams.masterGainDb);
-    graph_.mixer().setDryWet(mixParam_ != nullptr ? mixParam_->get() : sceneParams.dryWet);
+    float dryWet = mixParam_ != nullptr ? mixParam_->get() : sceneParams.dryWet;
+    // Talk: once a one-shot phrase has run out of words, let the guitar
+    // through at full level instead of near-silence (the Mixer smooths the
+    // change). Start over or a new Say it brings the voice back.
+    if (graph_.wetSource() == audio::AudioGraph::WetSource::Vocoder
+        && graph_.activeSpeechPlayer() == audio::AudioGraph::ActiveSpeechPlayer::NoteStepped
+        && graph_.noteSteppedPlayer().phraseFinished())
+        dryWet = 0.0f;
+    graph_.mixer().setDryWet(dryWet);
 
     // Check if the active scene id changed. If so, hop to the message
     // thread to (a) re-check (scene may have moved again), (b) read the

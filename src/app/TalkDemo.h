@@ -29,7 +29,7 @@ public:
 
 private:
     struct Run { std::string text; int setting; };   // 0 words, 1 syllables, 2 one word at a time
-    enum class Step { Start, WaitScene, Say, WaitInstall, Pluck, WaitPluck, Settle, Next, Done };
+    enum class Step { Start, WaitScene, Say, WaitInstall, Pluck, WaitPluck, EndPluck, WaitEndPluck, Settle, Next, Done };
 
     void timerCallback() override;
     void snapshot(const juce::String& name);
@@ -49,6 +49,7 @@ private:
     int pluck_ = 0;
     int lastNext_ = -1;
     bool midShot_ = false;
+    float inMax_ = 0.0f, outMax_ = 0.0f;   // peaks during the current pluck
     juce::String tag_;
     juce::var report_;
     juce::var runReport_;

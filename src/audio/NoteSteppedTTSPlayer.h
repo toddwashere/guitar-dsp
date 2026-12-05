@@ -69,6 +69,11 @@ public:
     std::size_t playSample() const noexcept {
         return playSample_.load(std::memory_order_relaxed);
     }
+    // True once a one-shot (non-loop) phrase has played its last slice and
+    // that slice has finished sounding. Talk then lets the dry guitar through.
+    bool phraseFinished() const noexcept {
+        return finished_.load(std::memory_order_relaxed);
+    }
     // UI: true when the player steps through clip->syllables (Syllable
     // mode and the clip has them), false when it steps clip->words.
     bool steppingSyllables() const noexcept {
@@ -90,6 +95,7 @@ private:
     std::atomic<int>  currentWordIndex_ {-1};
     std::atomic<int>  nextIndex_ {-1};
     std::atomic<int>  soundingIndex_ {-1};
+    std::atomic<bool> finished_ {false};
     std::atomic<std::size_t> playSample_ {0};
     std::atomic<bool> steppingSyllables_ {false};
     std::atomic<int>  mode_ {static_cast<int>(WordSyncMode::Latch)};

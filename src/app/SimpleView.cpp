@@ -580,12 +580,14 @@ void SimpleView::timerCallback() {
     // Talk: when a one-shot phrase is done, make Start over stand out.
     {
         const auto& player = processor_.graph().noteSteppedPlayer();
-        const bool done = currentMode() == Mode::Talk && processor_.lastV1Clip() != nullptr
-                          && !player.loop() && player.nextSegmentIndex() < 0;
+        const bool done = currentMode() == Mode::Talk && !kitScene() && processor_.lastV1Clip() != nullptr
+                          && player.phraseFinished();
         if (done != phraseDoneShown_) {
             phraseDoneShown_ = done;
-            startOverButton_.setColour(juce::TextButton::buttonColourId, done ? P::talk() : P::surface());
-            startOverButton_.setColour(juce::TextButton::textColourOffId, done ? P::bg() : P::text());
+            startOverButton_.setColour(juce::TextButton::textColourOffId, done ? P::talk() : P::text());
+            if (done) startOverButton_.setColour(juce::ComboBox::outlineColourId, P::talk());
+            else      startOverButton_.removeColour(juce::ComboBox::outlineColourId);
+            repaint();
         }
     }
 
@@ -858,10 +860,14 @@ void SimpleView::paintCard(juce::Graphics& g) {
     auto status = c.removeFromTop(16);
     g.setFont(font(12.0f));
     const bool listening = inLevel_ > 0.15f;
-    g.setColour(listening ? P::meter() : P::dim());
+    // Talk phrase done: say so quietly, in the status line.
+    const bool phraseDone = phraseDoneShown_;
+    g.setColour(phraseDone ? P::talk() : listening ? P::meter() : P::dim());
     g.fillEllipse(static_cast<float>(status.getX()), static_cast<float>(status.getCentreY() - 4), 8.0f, 8.0f);
-    g.setColour(P::muted());
-    g.drawText(listening ? "Listening" : "Waiting for guitar", status.withTrimmedLeft(14), juce::Justification::centredLeft);
+    g.setColour(phraseDone ? P::text2() : P::muted());
+    g.drawText(phraseDone ? juce::String::fromUTF8("End of phrase \xc2\xb7 guitar only")
+                          : juce::String(listening ? "Listening" : "Waiting for guitar"),
+               status.withTrimmedLeft(14), juce::Justification::centredLeft);
     auto meter = status.removeFromRight(110).withSizeKeepingCentre(110, 6).toFloat();
     g.drawText("In", status.removeFromRight(24), juce::Justification::centredRight);
     g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(meter, 3.0f);
@@ -1214,20 +1220,6 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         g.drawText(segs[i].label, labelBox.toNearestInt(), juce::Justification::centred, true);
     }
     g.restoreState();
-    // One-shot phrase finished: plucks are silent until Start over / Say it.
-    if (clip->sylsV2.empty() && now < 0 && processor_.graph().noteSteppedPlayer().nextSegmentIndex() < 0
-        && !processor_.graph().noteSteppedPlayer().loop()) {
-        const auto msg = juce::String("End of phrase. Press Start over to play it again.");
-        g.setFont(font(13.0f, true));
-        const float tw = juce::GlyphArrangement::getStringWidth(font(13.0f, true), msg) + 24.0f;
-        const auto pill = juce::Rectangle<float>(tw, 26.0f).withCentre(r.toFloat().getCentre().translated(0.0f, -10.0f));
-        g.setColour(P::surface().withAlpha(0.92f));
-        g.fillRoundedRectangle(pill, 13.0f);
-        g.setColour(P::talk());
-        g.drawRoundedRectangle(pill, 13.0f, 1.5f);
-        g.setColour(P::text());
-        g.drawText(msg, pill.toNearestInt(), juce::Justification::centred, false);
-    }
 }
 
 void SimpleView::paintSynthScope(juce::Graphics& g, juce::Rectangle<int> r) {

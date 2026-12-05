@@ -167,12 +167,15 @@ void TalkDemo::timerCallback() {
             if (!clip || pluck_ >= static_cast<int>(clip->words.size())) { go(Step::Next); break; }
             p_.requestReplay();
             midShot_ = false;
+            inMax_ = outMax_ = 0.0f;
             go(Step::WaitPluck);
             break;
         }
         case Step::WaitPluck: {
             const auto& player = p_.graph().noteSteppedPlayer();
             const int next = player.nextSegmentIndex();
+            inMax_ = std::max(inMax_, p_.getInputPeak());
+            outMax_ = std::max(outMax_, p_.getOutputPeak());
             // Mid-word screenshot: the slice is sounding and half-filled.
             if (!midShot_ && player.soundingSegmentIndex() >= 0 && elapsed > 150) {
                 snapshot(tag_ + "_" + juce::String(pluck_ + 1) + "_playing");
@@ -190,11 +193,34 @@ void TalkDemo::timerCallback() {
             pk->setProperty("playedLabel", clip && played >= 0 && played < static_cast<int>(clip->words.size())
                                                ? juce::String(clip->words[static_cast<std::size_t>(played)].word) : juce::String());
             pk->setProperty("nextIndex", next);
+            pk->setProperty("inPeakDb", juce::Decibels::gainToDecibels(inMax_, -120.0f));
+            pk->setProperty("outPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
             pk->setProperty("advancedBy", lastNext_ < 0 ? 0 : (next < 0 ? static_cast<int>(clip ? clip->words.size() : 0) : next) - lastNext_);
             if (auto* arr = runReport_["plucks"].getArray()) arr->add(juce::var(pk));
             snapshot(tag_ + "_" + juce::String(pluck_) + "_pluck");
             lastNext_ = next;
-            go(next < 0 ? Step::Next : Step::Pluck);
+            go(next < 0 ? Step::EndPluck : Step::Pluck);
+            break;
+        }
+        case Step::EndPluck:
+            // One more pluck after the last word: the guitar should come through.
+            if (elapsed < 600) break;
+            snapshot(tag_ + "_end");
+            p_.requestReplay();
+            inMax_ = outMax_ = 0.0f;
+            go(Step::WaitEndPluck);
+            break;
+        case Step::WaitEndPluck: {
+            inMax_ = std::max(inMax_, p_.getInputPeak());
+            outMax_ = std::max(outMax_, p_.getOutputPeak());
+            if (elapsed < 2500) break;
+            auto* e = new juce::DynamicObject();
+            e->setProperty("phraseFinished", p_.graph().noteSteppedPlayer().phraseFinished());
+            e->setProperty("inPeakDb", juce::Decibels::gainToDecibels(inMax_, -120.0f));
+            e->setProperty("outPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
+            if (auto* o = runReport_.getDynamicObject()) o->setProperty("afterEnd", juce::var(e));
+            snapshot(tag_ + "_end_pluck");
+            go(Step::Next);
             break;
         }
         case Step::Next:
@@ -242,7 +268,16 @@ void TalkDemo::finish() {
                 for (const auto& k : *pl) txt << " " << k["playedLabel"].toString()
                                               << (static_cast<int>(k["advancedBy"]) == 1 ? "" : "(+" + k["advancedBy"].toString() + ")");
                 txt << "\n";
+                if (auto* pl2 = r["plucks"].getArray(); pl2 && !pl2->isEmpty()) {
+                    txt << "  output peak per pluck (dB):";
+                    for (const auto& k : *pl2) txt << " " << juce::String(static_cast<double>(k["outPeakDb"]), 1);
+                    txt << "\n";
+                }
             }
+            if (r["afterEnd"].isObject())
+                txt << "  pluck after the end: phraseFinished=" << r["afterEnd"]["phraseFinished"].toString()
+                    << " in " << juce::String(static_cast<double>(r["afterEnd"]["inPeakDb"]), 1) << " dB, out "
+                    << juce::String(static_cast<double>(r["afterEnd"]["outPeakDb"]), 1) << " dB\n";
         }
     txt << "\nwhisper's first word equals the slice label:\n";
     for (const auto& [setting, c] : counts)

@@ -418,3 +418,35 @@ TEST_CASE("NoteSteppedTTSPlayer: reports the slice sounding now and where it is"
     CHECK(p.soundingSegmentIndex() == -1);
     CHECK(p.nextSegmentIndex() == 1);
 }
+
+TEST_CASE("NoteSteppedTTSPlayer: phraseFinished only after the last one-shot word ends",
+          "[audio][notestep][talk]") {
+    NoteSteppedTTSPlayer p;
+    p.prepare(48000.0, 8000);
+    silentBlock(p);
+    CHECK_FALSE(p.phraseFinished());              // no clip
+    p.setClip(threeWordClip());
+    p.setLoop(false);
+    silentBlock(p);
+    CHECK_FALSE(p.phraseFinished());              // not started
+
+    std::vector<float> mod;
+    pluckBlock(p, mod); silentBlock(p);
+    pluckBlock(p, mod); silentBlock(p);
+    CHECK_FALSE(p.phraseFinished());              // one word left
+    // Last word: still sounding at the end of this short block -> not finished yet.
+    std::vector<float> onset(300, 0.8f), m2(300, 0.0f);
+    p.process(onset.data(), m2.data(), m2.size());
+    CHECK(p.soundingSegmentIndex() == 2);
+    CHECK_FALSE(p.phraseFinished());
+    silentBlock(p);
+    CHECK(p.phraseFinished());                    // last word done
+
+    p.rewind(); silentBlock(p);
+    CHECK_FALSE(p.phraseFinished());
+
+    // Looping phrases never finish.
+    p.setLoop(true);
+    for (int k = 0; k < 4; ++k) { pluckBlock(p, mod); silentBlock(p); }
+    CHECK_FALSE(p.phraseFinished());
+}
