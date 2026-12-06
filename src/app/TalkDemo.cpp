@@ -307,11 +307,15 @@ void TalkDemo::timerCallback() {
                     view->showSoundsForDemo("sci", 0);
                     juce::Timer::callAfterDelay(400, [this, view] {
                         snapshot("sounds_search");
-                        view->showSoundsForDemo({}, 3);
+                        view->showSoundsForDemo("xyzzy", 0);
                         juce::Timer::callAfterDelay(400, [this, view] {
-                            snapshot("sounds_synth");
-                            view->showSoundsForDemo({}, -1);
-                            finish();
+                            snapshot("sounds_nomatch");
+                            view->showSoundsForDemo({}, 3);
+                            juce::Timer::callAfterDelay(400, [this, view] {
+                                snapshot("sounds_synth");
+                                view->showSoundsForDemo({}, -1);
+                                finish();
+                            });
                         });
                     });
                 });

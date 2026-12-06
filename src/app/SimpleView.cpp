@@ -492,6 +492,7 @@ public:
 
     void open(std::vector<Entry> entries) {
         all_ = std::move(entries);
+        base_ = all_.size();
         search_.clear();
         chip_ = 0;
         refilter();
@@ -560,15 +561,35 @@ private:
     bool matches(const Entry& e) const {
         if (chip_ == 4 && !e.mine) return false;
         if (chip_ >= 1 && chip_ <= 3 && e.kind != chipName(chip_)) return false;
+        if (!e.pick) return false;                           // the "no match" note
         if (e.kind.isEmpty() && chip_ != 0) return false;   // actions only under All
         const auto hay = (e.name + " " + e.kind + " " + e.detail).toLowerCase();
         for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
             if (word.isNotEmpty() && !hay.contains(word)) return false;
         return true;
     }
+    // No search: the actions (type new words, ask the AI, new kit, open a
+    // file...) come first, then the sounds. A search lists matching sounds
+    // (then matching actions); when no sound matches, a note and all the
+    // actions instead, so "open from a file" is always one tap away.
     void refilter() {
         shown_.clear();
-        for (std::size_t i = 0; i < all_.size(); ++i) if (matches(all_[i])) shown_.push_back(i);
+        std::vector<std::size_t> sounds, actions;
+        for (std::size_t i = 0; i < all_.size(); ++i)
+            if (matches(all_[i])) (all_[i].kind.isEmpty() ? actions : sounds).push_back(i);
+        const bool searching = search_.getText().trim().isNotEmpty();
+        if (!searching) {
+            shown_ = actions; shown_.insert(shown_.end(), sounds.begin(), sounds.end());
+        } else if (!sounds.empty()) {
+            shown_ = sounds; shown_.insert(shown_.end(), actions.begin(), actions.end());
+        } else {
+            all_.resize(base_);   // drop an earlier note
+            all_.push_back({juce::String::fromUTF8("No sounds match \xe2\x80\x9c") + search_.getText().trim()
+                                + juce::String::fromUTF8("\xe2\x80\x9d"),
+                            {}, "Try another word, or:", P::muted(), false, false, nullptr});
+            shown_.push_back(all_.size() - 1);
+            for (std::size_t i = 0; i < base_; ++i) if (all_[i].kind.isEmpty()) shown_.push_back(i);
+        }
         list_.updateContent();
         list_.repaint();
         repaint();
@@ -576,6 +597,7 @@ private:
     void choose(int row) {
         if (row < 0 || row >= static_cast<int>(shown_.size())) return;
         auto pick = all_[shown_[static_cast<std::size_t>(row)]].pick;
+        if (!pick) return;   // the "no match" note
         close();
         if (pick) pick();
     }
@@ -584,6 +606,13 @@ private:
     void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
         if (row < 0 || row >= static_cast<int>(shown_.size())) return;
         const auto& e = all_[shown_[static_cast<std::size_t>(row)]];
+        if (!e.pick) {
+            g.setColour(P::text2()); g.setFont(font(15.0f, true));
+            g.drawText(e.name, 4, 8, w - 8, h / 2 - 4, juce::Justification::bottomLeft, true);
+            g.setColour(P::muted()); g.setFont(font(13.0f));
+            g.drawText(e.detail, 4, h / 2 + 2, w - 8, h / 2 - 8, juce::Justification::topLeft, true);
+            return;
+        }
         auto r = juce::Rectangle<int>(0, 0, w, h).reduced(0, 3);
         g.setColour(e.current ? e.colour.withAlpha(0.12f) : P::surface());
         g.fillRoundedRectangle(r.toFloat(), 12.0f);
@@ -623,6 +652,7 @@ private:
     std::array<juce::Rectangle<int>, 5> chipRects_;
     int chip_ = 0;
     std::vector<Entry> all_;
+    std::size_t base_ = 0;           // all_ beyond this is the "no match" note
     std::vector<std::size_t> shown_;
 };
 
