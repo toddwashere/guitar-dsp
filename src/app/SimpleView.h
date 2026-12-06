@@ -54,6 +54,8 @@ public:
     class LabeledSlider;
     class VolumePill;
     class BypassPill;
+    class VolumeButton;
+    class VolumeDrop;
     class SettingsOverlay;
 
 private:
@@ -106,6 +108,8 @@ private:
 
     std::unique_ptr<VolumePill> volume_;
     std::unique_ptr<BypassPill> bypass_;
+    std::unique_ptr<VolumeButton> volumeBtn_;
+    std::unique_ptr<VolumeDrop> volumeDrop_;
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;

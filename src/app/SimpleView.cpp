@@ -159,9 +159,37 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// BypassPill: next to the volume. On = the raw guitar goes straight to the
-// output (volume still applies); lit amber with "Bypassed" so it can't be
-// mistaken for the effect.
+// Speaker outline (+ waves, or a cross when muted). Used by the round volume
+// button and the volume slider in its drop-down.
+namespace {
+void drawSpeakerIcon(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
+    juce::Path body;
+    const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
+    body.startNewSubPath(x, y + h * 0.35f);
+    body.lineTo(x + w * 0.25f, y + h * 0.35f);
+    body.lineTo(x + w * 0.5f, y + h * 0.1f);
+    body.lineTo(x + w * 0.5f, y + h * 0.9f);
+    body.lineTo(x + w * 0.25f, y + h * 0.65f);
+    body.lineTo(x, y + h * 0.65f);
+    body.closeSubPath();
+    g.setColour(muted ? P::muted() : P::meter());
+    g.strokePath(body, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    if (muted) {
+        g.drawLine(x + w * 0.65f, y + h * 0.35f, x + w, y + h * 0.65f, 1.6f);
+        g.drawLine(x + w, y + h * 0.35f, x + w * 0.65f, y + h * 0.65f, 1.6f);
+    } else {
+        juce::Path waves;
+        waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.25f, h * 0.25f, 0.0f, 0.6f, 2.5f, true);
+        waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.48f, h * 0.45f, 0.0f, 0.6f, 2.5f, true);
+        g.strokePath(waves, juce::PathStrokeType(1.6f));
+    }
+}
+}
+
+// ---------------------------------------------------------------------------
+// BypassPill: round power button next to the volume (like a Logic plugin's
+// power button): green = effect on; grey with an amber outline = bypassed. On = the raw guitar straight to the output (volume
+// still applies).
 class SimpleView::BypassPill : public juce::Component {
 public:
     explicit BypassPill(PluginProcessor& p) : p_(p) {
@@ -172,21 +200,107 @@ public:
     void refresh() { if (p_.isBypassed() != shown_) repaint(); }
     void paint(juce::Graphics& g) override {
         shown_ = p_.isBypassed();
-        const auto r = getLocalBounds().toFloat().reduced(0.5f);
         const auto amber = P::synth();
-        g.setColour(shown_ ? amber.withAlpha(0.18f) : P::surface());
-        g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+        const auto r = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(shown_ ? amber.withAlpha(0.10f) : P::surface());
+        g.fillEllipse(r);
         g.setColour(shown_ ? amber : P::border2());
-        g.drawRoundedRectangle(r, r.getHeight() * 0.5f, shown_ ? 1.5f : 1.0f);
-        g.setColour(shown_ ? amber : P::text2());
-        g.setFont(font(13.0f, shown_));
-        g.drawText(shown_ ? "Bypassed" : "Bypass", getLocalBounds(), juce::Justification::centred);
+        g.drawEllipse(r, shown_ ? 1.5f : 1.0f);
+
+        // Power symbol, as in Logic: lit green while the effect is on,
+        // grey (amber outline) when bypassed.
+        const auto c = r.getCentre();
+        const float rad = r.getWidth() * 0.20f;
+        juce::Path arc;
+        arc.addCentredArc(c.x, c.y + rad * 0.12f, rad, rad, 0.0f,
+                          juce::MathConstants<float>::pi * 0.22f,
+                          juce::MathConstants<float>::twoPi - juce::MathConstants<float>::pi * 0.22f, true);
+        g.setColour(shown_ ? P::dim() : P::meter());
+        g.strokePath(arc, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        juce::Path stem;
+        stem.startNewSubPath(c.x, c.y - rad * 1.15f);
+        stem.lineTo(c.x, c.y - rad * 0.05f);
+        g.strokePath(stem, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
     void mouseDown(const juce::MouseEvent&) override { p_.setBypassed(!p_.isBypassed()); repaint(); }
 
 private:
     PluginProcessor& p_;
     bool shown_ = false;
+};
+
+// ---------------------------------------------------------------------------
+// VolumeButton: round speaker button whose ring is the live output meter
+// (green, amber when hot, red near clipping - red holds for a second).
+// Tap opens the volume drop-down.
+class SimpleView::VolumeButton : public juce::Component {
+public:
+    explicit VolumeButton(PluginProcessor& p) : p_(p) {
+        setTitle("Volume");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+    std::function<void()> onTap;
+    void setLevel(float meter01, float peakGain) {
+        const auto now = juce::Time::getMillisecondCounter();
+        if (juce::Decibels::gainToDecibels(peakGain, -100.0f) > -1.0f) clipUntil_ = now + 1000;
+        const bool clip = now < clipUntil_;
+        if (std::abs(meter01 - level_) > 0.004f || clip != clipShown_ || p_.isOutputMuted() != mutedShown_) {
+            level_ = meter01; clipShown_ = clip; repaint();
+        }
+    }
+    void paint(juce::Graphics& g) override {
+        mutedShown_ = p_.isOutputMuted();
+        const auto r = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(P::surface()); g.fillEllipse(r);
+        g.setColour(P::border2()); g.drawEllipse(r, 1.0f);
+
+        // Ring: track + level arc from the top, clockwise.
+        const auto ring = r.reduced(3.5f);
+        const float rad = ring.getWidth() * 0.5f;
+        juce::Path track; track.addCentredArc(ring.getCentreX(), ring.getCentreY(), rad, rad, 0.0f, 0.0f, juce::MathConstants<float>::twoPi, true);
+        g.setColour(juce::Colour(0xff2a2e37));
+        g.strokePath(track, juce::PathStrokeType(3.0f));
+        const float lv = mutedShown_ ? 0.0f : (clipShown_ ? 1.0f : level_);
+        if (lv > 0.01f) {
+            // Meter is -60..0 dBFS: amber from -6 dB (0.9), red at the top / when clipping.
+            const auto col = clipShown_ ? P::danger() : lv > 0.9f ? P::synth() : P::meter();
+            juce::Path arc; arc.addCentredArc(ring.getCentreX(), ring.getCentreY(), rad, rad, 0.0f, 0.0f, juce::MathConstants<float>::twoPi * lv, true);
+            g.setColour(col);
+            g.strokePath(arc, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        drawSpeakerIcon(g, r.reduced(r.getWidth() * 0.31f), mutedShown_);
+    }
+    void mouseDown(const juce::MouseEvent&) override { if (onTap) onTap(); }
+
+private:
+    PluginProcessor& p_;
+    float level_ = 0.0f;
+    juce::uint32 clipUntil_ = 0;
+    bool clipShown_ = false, mutedShown_ = false;
+};
+
+// ---------------------------------------------------------------------------
+// VolumeDrop: the volume slider in a small panel under the header. Covers the
+// whole screen while open so a tap anywhere else closes it.
+class SimpleView::VolumeDrop : public juce::Component {
+public:
+    explicit VolumeDrop(juce::Component& slider) : slider_(slider) {
+        addAndMakeVisible(slider_);
+        setInterceptsMouseClicks(true, true);
+    }
+    void place(juce::Rectangle<int> panel) { panel_ = panel; slider_.setBounds(panel.reduced(10)); repaint(); }
+    void paint(juce::Graphics& g) override {
+        g.setColour(juce::Colours::black.withAlpha(0.25f));
+        g.fillAll();
+        juce::DropShadow(juce::Colours::black.withAlpha(0.6f), 16, {0, 4}).drawForRectangle(g, panel_);
+        g.setColour(P::surface()); g.fillRoundedRectangle(panel_.toFloat(), 16.0f);
+        g.setColour(P::border2()); g.drawRoundedRectangle(panel_.toFloat().reduced(0.5f), 16.0f, 1.0f);
+    }
+    void mouseDown(const juce::MouseEvent& e) override { if (!panel_.contains(e.getPosition())) setVisible(false); }
+
+private:
+    juce::Component& slider_;
+    juce::Rectangle<int> panel_;
 };
 
 // ---------------------------------------------------------------------------
@@ -259,28 +373,7 @@ private:
         p_.setOutputVolumeDb(std::round(posToVolume(pos) * 2.0f) / 2.0f);
         repaint();
     }
-    static void drawSpeaker(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
-        juce::Path body;
-        const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
-        body.startNewSubPath(x, y + h * 0.35f);
-        body.lineTo(x + w * 0.25f, y + h * 0.35f);
-        body.lineTo(x + w * 0.5f, y + h * 0.1f);
-        body.lineTo(x + w * 0.5f, y + h * 0.9f);
-        body.lineTo(x + w * 0.25f, y + h * 0.65f);
-        body.lineTo(x, y + h * 0.65f);
-        body.closeSubPath();
-        g.setColour(muted ? P::muted() : P::meter());
-        g.strokePath(body, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        if (muted) {
-            g.drawLine(x + w * 0.65f, y + h * 0.35f, x + w, y + h * 0.65f, 1.6f);
-            g.drawLine(x + w, y + h * 0.35f, x + w * 0.65f, y + h * 0.65f, 1.6f);
-        } else {
-            juce::Path waves;
-            waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.25f, h * 0.25f, 0.0f, 0.6f, 2.5f, true);
-            waves.addCentredArc(x + w * 0.5f, y + h * 0.5f, w * 0.48f, h * 0.45f, 0.0f, 0.6f, 2.5f, true);
-            g.strokePath(waves, juce::PathStrokeType(1.6f));
-        }
-    }
+    static void drawSpeaker(juce::Graphics& g, juce::Rectangle<float> r, bool muted) { drawSpeakerIcon(g, r, muted); }
     PluginProcessor& p_;
     float level_ = 0.0f, peak_ = 0.0f;
     bool dragging_ = false;
@@ -365,7 +458,14 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     lnf_ = std::make_unique<SliderLook>();
 
     volume_ = std::make_unique<VolumePill>(processor_);
-    addAndMakeVisible(*volume_);
+    volumeDrop_ = std::make_unique<VolumeDrop>(*volume_);
+    addChildComponent(*volumeDrop_);
+    volumeBtn_ = std::make_unique<VolumeButton>(processor_);
+    volumeBtn_->onTap = [this] {
+        volumeDrop_->setVisible(!volumeDrop_->isVisible());
+        if (volumeDrop_->isVisible()) volumeDrop_->toFront(false);
+    };
+    addAndMakeVisible(*volumeBtn_);
     bypass_ = std::make_unique<BypassPill>(processor_);
     addAndMakeVisible(*bypass_);
 
@@ -590,7 +690,8 @@ void SimpleView::timerCallback() {
     inLevel_  = 0.8f * inLevel_  + 0.2f * gainToMeter(processor_.getInputPeak());
     const float out = gainToMeter(processor_.getOutputPeak());
     outLevel_ = out > outLevel_ ? out : 0.85f * outLevel_ + 0.15f * out;
-    volume_->setLevel(outLevel_, std::max(outLevel_, out));
+    if (volumeDrop_->isVisible()) volume_->setLevel(outLevel_, std::max(outLevel_, out));
+    volumeBtn_->setLevel(outLevel_, processor_.getOutputPeak());
     bypass_->refresh();   // host bypass can change it too
 
     const int midi = processor_.detectedNoteMidi();
@@ -671,12 +772,17 @@ void SimpleView::resized() {
         auto h = header_;
         settingsBtn_ = h.removeFromRight(44);
         h.removeFromRight(8);
-        // Title "Guitar Speak" keeps ~130 px on the left; the volume gives way first.
-        const int bypassW = 84;
-        volume_->setBounds(h.removeFromRight(juce::jlimit(110, 190, h.getWidth() - 130 - bypassW - 8)));
+        volumeBtn_->setBounds(h.removeFromRight(44));
         h.removeFromRight(8);
-        bypass_->setBounds(h.removeFromRight(bypassW).reduced(0, 4));
+        bypass_->setBounds(h.removeFromRight(44));
         title_ = h;
+    }
+    // Volume drop-down: under the header, right edge lined up with the volume button.
+    volumeDrop_->setBounds(all);
+    {
+        const int w = std::min(300, content_.getWidth());
+        const int right = volumeBtn_->getRight();
+        volumeDrop_->place({right - w, header_.getBottom() + 8, w, 64});
     }
     r.removeFromTop(12);
     modeSwitch_ = r.removeFromTop(48);

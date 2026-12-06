@@ -44,6 +44,23 @@ void writeWav(const juce::File& f, const std::vector<float>& x, std::size_t a, s
     const float* ch[] = { x.data() + a };
     w->writeFromFloatArrays(ch, 1, static_cast<int>(b - a));
 }
+// Simulated tap on the first component titled `title` (e.g. "Volume").
+void tapComponentTitled(juce::Component& root, const juce::String& title) {
+    std::function<juce::Component*(juce::Component&)> find = [&](juce::Component& c) -> juce::Component* {
+        if (c.getTitle() == title) return &c;
+        for (auto* k : c.getChildren()) if (auto* f = find(*k)) return f;
+        return nullptr;
+    };
+    auto* c = find(root);
+    if (c == nullptr) return;
+    const juce::Point<float> pos(c->getWidth() * 0.5f, c->getHeight() * 0.5f);
+    const auto now = juce::Time::getCurrentTime();
+    juce::MouseEvent e(juce::Desktop::getInstance().getMainMouseSource(), pos, juce::ModifierKeys(),
+                       juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
+                       juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX,
+                       juce::MouseInputSource::defaultTiltY, c, c, now, pos, now, 1, false);
+    c->mouseDown(e);
+}
 } // namespace
 
 TalkDemo::TalkDemo(PluginProcessor& p, juce::Component& window, juce::File outDir,
@@ -270,7 +287,14 @@ void TalkDemo::timerCallback() {
             if (elapsed < 2500) break;
             if (auto* o = bypassReport_.getDynamicObject())
                 o->setProperty("offOutPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
-            finish();
+            // Volume drop-down: open it, screenshot, close it.
+            tapComponentTitled(window_, "Volume");
+            juce::Timer::callAfterDelay(400, [this] {
+                snapshot("volume_open");
+                tapComponentTitled(window_, "Volume");
+                finish();
+            });
+            step_ = Step::Done;
             break;
         case Step::Done:
             break;
