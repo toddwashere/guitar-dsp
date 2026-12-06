@@ -147,4 +147,89 @@ void KitDemo::timerCallback() {
     }
 }
 
+// ---------------------------------------------------------------------------
+AiDemo::AiDemo(PluginProcessor& p, juce::Component& window, juce::File outDir, std::function<void()> onFinished)
+    : p_(p), window_(window), out_(std::move(outDir)), onFinished_(std::move(onFinished)) {
+    out_.createDirectory();
+    savedFirst_ = p_.appPreferences().aiFirst();
+    savedMuted_ = p_.isOutputMuted();
+    p_.setOutputMuted(true);   // the replies get spoken; keep it quiet
+    startTimer(100);
+}
+
+AiDemo::~AiDemo() { stopTimer(); }
+
+void AiDemo::snapshot(const juce::String& name) {
+    const auto img = window_.createComponentSnapshot(window_.getLocalBounds(), true, 2.0f);
+    juce::PNGImageFormat png;
+    const auto f = out_.getChildFile(name + ".png");
+    f.deleteFile();
+    if (auto os = f.createOutputStream()) png.writeImageToStream(img, *os);
+}
+
+void AiDemo::timerCallback() {
+    auto* view = findChild<SimpleView>(window_);
+    if (view == nullptr) return;
+    ++ticks_;
+    using S = ai::ConversationEngine::State;
+    auto& eng = p_.conversationEngine();
+    static const char* questions[] = {"Hi! Who are you?", "What chord should I play next?",
+                                      "Say something fun about guitars.", "Give me a one-line pep talk."};
+    auto ask = [&](int k) {
+        report_ << "\nQ" << k + 1 << " (" << juce::String(p_.aiChainDescription()) << "): " << questions[k] << "\n";
+        view->askForDemo(questions[k]);
+        askedAt_ = juce::Time::currentTimeMillis();
+    };
+    auto done = [&] {   // the answer is in (or an error)
+        const auto st = eng.state();
+        if (ticks_ < 3) return false;
+        if (st == S::Thinking) return juce::Time::currentTimeMillis() - askedAt_ > 90000;
+        return true;
+    };
+    auto lastReply = [&] {
+        const auto msgs = p_.conversationBuffer().snapshot();
+        return msgs.empty() || msgs.back().role != ai::Message::Role::Assistant ? std::string() : msgs.back().text;
+    };
+    auto record = [&] {
+        const auto secs = static_cast<double>(juce::Time::currentTimeMillis() - askedAt_) / 1000.0;
+        if (eng.state() == S::Error) report_ << "  ERROR: " << juce::String(eng.lastError()) << "\n";
+        else report_ << "  answered by " << juce::String(eng.lastSource()) << " in " << juce::String(secs, 1)
+                     << " s: " << juce::String(eng.state() == S::Thinking ? std::string("(still thinking)") : lastReply()) << "\n";
+    };
+    switch (step_) {
+        case 0: if (ticks_ > 10) { ask(0); step_ = 1; ticks_ = 0; } break;
+        case 1: if (done()) { record(); snapshot("ai_ask_1"); ask(1); step_ = 2; ticks_ = 0; } break;
+        case 2: if (done()) {
+            record(); snapshot("ai_ask_2");
+            // Claude first with no key: must fall back.
+            savedKey_ = p_.appPreferences().anthropicApiKey();
+            p_.appPreferences().setAnthropicApiKey("");
+            p_.appPreferences().setAiFirst("claude");
+            p_.applyAiSettings();
+            ask(2); step_ = 3; ticks_ = 0;
+        } break;
+        case 3: if (done()) {
+            record();
+            p_.appPreferences().setAnthropicApiKey(savedKey_);
+            p_.appPreferences().setAiFirst("ollama");
+            p_.applyAiSettings();
+            ask(3); step_ = 4; ticks_ = 0;
+        } break;
+        case 4: if (done()) {
+            record(); snapshot("ai_ask_ollama");
+            p_.appPreferences().setAiFirst(savedFirst_);
+            p_.applyAiSettings();
+            view->showSettingsForDemo(true);
+            step_ = 5; ticks_ = 0;
+        } break;
+        case 5: if (ticks_ > 8) { snapshot("ai_settings"); view->showSettingsForDemo(false); step_ = 99; } break;
+        default:
+            stopTimer();
+            p_.setOutputMuted(savedMuted_);
+            out_.getChildFile("aidemo.txt").replaceWithText(report_);
+            if (onFinished_) onFinished_();
+            break;
+    }
+}
+
 } // namespace guitar_dsp::app

@@ -39,6 +39,26 @@ void AppPreferences::setOllamaEndpoint(std::string e) {
     save();
 }
 
+std::string AppPreferences::aiFirst() const {
+    const auto v = xml_.getStringAttribute("ai_first", "apple");
+    return v == "claude" || v == "ollama" ? v.toStdString() : std::string("apple");
+}
+void AppPreferences::setAiFirst(std::string v) { xml_.setAttribute("ai_first", juce::String(v)); save(); }
+bool AppPreferences::aiUse(const std::string& p) const { return xml_.getBoolAttribute(juce::String("ai_use_" + p), true); }
+void AppPreferences::setAiUse(const std::string& p, bool on) { xml_.setAttribute(juce::String("ai_use_" + p), on); save(); }
+std::string AppPreferences::claudeModel() const {
+    return xml_.getStringAttribute("claude_model", "claude-opus-5-5").toStdString();
+}
+void AppPreferences::setClaudeModel(std::string m) { xml_.setAttribute("claude_model", juce::String(m)); save(); }
+std::string AppPreferences::ollamaModel() const { return xml_.getStringAttribute("ollama_model", "").toStdString(); }
+void AppPreferences::setOllamaModel(std::string m) { xml_.setAttribute("ollama_model", juce::String(m)); save(); }
+std::vector<std::string> AppPreferences::aiOrder() const {
+    std::vector<std::string> out { aiFirst() };   // the first choice is always asked
+    for (const char* p : {"apple", "claude", "ollama"})
+        if (p != out.front() && aiUse(p)) out.push_back(p);
+    return out;
+}
+
 bool AppPreferences::cannedFallbackOnLlmError() const {
     return xml_.getBoolAttribute("canned_fallback_on_llm_error", false);
 }

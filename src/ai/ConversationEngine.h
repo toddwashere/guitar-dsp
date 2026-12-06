@@ -51,6 +51,7 @@ public:
     State        state()       const noexcept { return state_.load(); }
     std::string  lastError()   const;
     StageTimings lastTimings() const;
+    std::string  lastSource()  const;   // which AI gave the last answer ("" none yet)
 
     // Swap the active LLM client. shared_ptr ownership ensures the old
     // client stays alive until any in-flight worker call returns. Safe
@@ -85,6 +86,7 @@ private:
     mutable std::mutex  errorMutex_;
     std::string         lastError_;
     StageTimings        lastTimings_;
+    std::string         lastSource_;
     CancellationToken   cancel_;
     std::atomic<bool>   cannedFallback_ {false};
 

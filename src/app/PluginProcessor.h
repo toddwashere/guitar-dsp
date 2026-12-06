@@ -38,6 +38,8 @@
 #include "ai/WhisperTranscriber.h"
 #include "ai/AnthropicClient.h"
 #include "ai/OllamaClient.h"
+#include "ai/AppleLlmClient.h"
+#include "ai/FallbackLlmClient.h"
 
 #include "PluginState.h"
 
@@ -192,6 +194,9 @@ public:
 
     // Called from AiSettingsPanel when user picks a model in the dropdown.
     void        selectModelId(std::string id);
+    void        chooseModelFromClassicPicker(const std::string& id);
+    void        applyAiSettings() { rebuildLlmClient(); }   // after Settings > Ask the AI changes
+    std::string aiChainDescription() const { return llm_ ? llm_->displayName() : std::string("No AI"); }
     std::string selectedModelId() const { return selectedModelId_; }
 
     // Called from AiSettingsPanel when user picks a persona.

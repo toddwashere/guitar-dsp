@@ -48,6 +48,7 @@ void ConversationEngine::onTtsPlaybackFinished() { enqueue(Job::TtsFinished); }
 
 std::string  ConversationEngine::lastError()   const { std::lock_guard lk(errorMutex_); return lastError_; }
 StageTimings ConversationEngine::lastTimings() const { std::lock_guard lk(errorMutex_); return lastTimings_; }
+std::string  ConversationEngine::lastSource()  const { std::lock_guard lk(errorMutex_); return lastSource_; }
 
 void ConversationEngine::setLlmClient(std::shared_ptr<ILlmClient> c) {
     std::lock_guard lk(llmMutex_);
@@ -159,6 +160,7 @@ void ConversationEngine::runEndTurn() {
         state_.store(State::Error); return;
     }
     buf_->append(Message::Role::Assistant, reply.text);
+    { std::lock_guard lk(errorMutex_); lastSource_ = reply.source; }
 
     state_.store(State::Speaking);
     auto t3 = clock::now();
@@ -207,6 +209,7 @@ void ConversationEngine::runAskText(const std::string& text) {
         state_.store(State::Error); return;
     }
     buf_->append(Message::Role::Assistant, reply.text);
+    { std::lock_guard lk(errorMutex_); lastSource_ = reply.source; }
     state_.store(State::Speaking);
     say_(reply.text);
     { std::lock_guard lk(errorMutex_); lastError_.clear(); }

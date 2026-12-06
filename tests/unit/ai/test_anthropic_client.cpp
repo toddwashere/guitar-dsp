@@ -145,3 +145,55 @@ TEST_CASE("AnthropicClient: non-special status maps to 'unexpected status N'",
     REQUIRE(reply.error.find("unexpected status") != std::string::npos);
     REQUIRE(reply.error.find("418") != std::string::npos);
 }
+
+// Current Claude models (Opus/Sonnet/Haiku 5.5) think before answering: the
+// reply comes after a thinking block, effort is set low for a spoken reply,
+// and Opus/Sonnet opt into server-side fallback.
+TEST_CASE("AnthropicClient: current models read text after a thinking block", "[ai][llm][anthropic]") {
+    FakeHttpTransport http;
+    http.replies.push({200, R"({"content":[{"type":"thinking","thinking":"","signature":"x"},
+                                           {"type":"text","text":"Rock on, "},{"type":"text","text":"friend."}],
+                                "stop_reason":"end_turn","usage":{"input_tokens":20,"output_tokens":30}})", "", {}});
+    AnthropicClient c{http, "sk-ant-test", "claude-opus-5-5"};
+    auto reply = c.generate(sampleRequest());
+    REQUIRE(reply.error.empty());
+    REQUIRE(reply.text == "Rock on, friend.");
+    auto body = juce::JSON::parse(juce::String(http.calls[0].body));
+    REQUIRE(body["model"].toString() == "claude-opus-5-5");
+    REQUIRE(int(body["max_tokens"]) >= 2048);            // room for thinking
+    REQUIRE(body["output_config"]["effort"].toString() == "low");
+    REQUIRE(body["fallbacks"].toString() == "default");
+    REQUIRE(!body.hasProperty("temperature"));
+    REQUIRE(http.calls[0].headers.at("anthropic-beta") == "server-side-fallback-2026-07-01");
+}
+
+TEST_CASE("AnthropicClient: Haiku 5.5 gets low effort but no fallback", "[ai][llm][anthropic]") {
+    FakeHttpTransport http;
+    http.replies.push({200, R"({"content":[{"type":"text","text":"Hi."}],"stop_reason":"end_turn","usage":{}})", "", {}});
+    AnthropicClient c{http, "sk-ant-test", "claude-haiku-5-5"};
+    REQUIRE(c.generate(sampleRequest()).text == "Hi.");
+    auto body = juce::JSON::parse(juce::String(http.calls[0].body));
+    REQUIRE(body["output_config"]["effort"].toString() == "low");
+    REQUIRE(!body.hasProperty("fallbacks"));
+    REQUIRE(http.calls[0].headers.count("anthropic-beta") == 0);
+}
+
+TEST_CASE("AnthropicClient: refusal and thinking-only replies are errors, not silence", "[ai][llm][anthropic]") {
+    FakeHttpTransport http;
+    http.replies.push({200, R"({"content":[],"stop_reason":"refusal","stop_details":{"type":"refusal"}})", "", {}});
+    http.replies.push({200, R"({"content":[{"type":"thinking","thinking":""}],"stop_reason":"max_tokens"})", "", {}});
+    AnthropicClient c{http, "sk-ant-test", "claude-sonnet-5-5"};
+    auto r1 = c.generate(sampleRequest());
+    REQUIRE(r1.text.empty());
+    REQUIRE(r1.error.find("declined") != std::string::npos);
+    auto r2 = c.generate(sampleRequest());
+    REQUIRE(r2.text.empty());
+    REQUIRE(r2.error.find("room") != std::string::npos);
+}
+
+TEST_CASE("AnthropicClient: 404 names the model", "[ai][llm][anthropic]") {
+    FakeHttpTransport http;
+    http.replies.push({404, R"({"error":{"message":"model not found"}})", "", {}});
+    AnthropicClient c{http, "sk-ant-test", "claude-opus-5-5"};
+    REQUIRE(c.generate(sampleRequest()).error.find("claude-opus-5-5") != std::string::npos);
+}

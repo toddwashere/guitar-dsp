@@ -52,6 +52,7 @@ public:
     void shutdown() override {
         talkDemo_ = nullptr;
         kitDemo_ = nullptr;
+        aiDemo_ = nullptr;
         pluginHolder_ = nullptr;
         window_ = nullptr;
         appProperties_.saveIfNeeded();
@@ -78,6 +79,15 @@ private:
             if (auto* proc = dynamic_cast<PluginProcessor*>(window_->pluginHolder->processor.get()))
                 juce::Timer::callAfterDelay(2500, [this, proc, kitDir] {
                     kitDemo_ = std::make_unique<KitDemo>(*proc, *window_->getContentComponent(), juce::File(kitDir),
+                        [] { juce::Timer::callAfterDelay(500, [] {
+                                 if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); }); });
+                });
+        // Ask the AI check (KitDemo.h): GUITAR_SPEAK_AI_DEMO=<folder>.
+        const auto aiDir = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_AI_DEMO", {});
+        if (aiDir.isNotEmpty() && window_ != nullptr && window_->getContentComponent() != nullptr)
+            if (auto* proc = dynamic_cast<PluginProcessor*>(window_->pluginHolder->processor.get()))
+                juce::Timer::callAfterDelay(2500, [this, proc, aiDir] {
+                    aiDemo_ = std::make_unique<AiDemo>(*proc, *window_->getContentComponent(), juce::File(aiDir),
                         [] { juce::Timer::callAfterDelay(500, [] {
                                  if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); }); });
                 });
@@ -117,6 +127,7 @@ private:
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder_;
     std::unique_ptr<TalkDemo> talkDemo_;
     std::unique_ptr<KitDemo> kitDemo_;
+    std::unique_ptr<AiDemo> aiDemo_;
 };
 
 } // namespace guitar_dsp::app

@@ -116,6 +116,7 @@ add_library(guitar_dsp_ai STATIC
     ai/JuceHttpTransport.cpp
     ai/AnthropicClient.cpp
     ai/OllamaClient.cpp
+    ai/FallbackLlmClient.cpp
     ${GUITAR_DSP_WHISPER_SOURCE}
     ai/ConversationEngine.cpp
 )
@@ -123,6 +124,65 @@ add_library(guitar_dsp_ai STATIC
 target_include_directories(guitar_dsp_ai PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
+
+# Apple's on-device model (Apple Intelligence, Foundation Models framework,
+# macOS 26 / iOS 26+): ai/AppleLlmBridge.swift built with swiftc into a small
+# static library, one slice per architecture. The framework is weak-linked, so
+# the app still runs on older systems; the Swift runtime comes from the OS.
+if(APPLE)
+    set(_gs_swift_src "${CMAKE_CURRENT_SOURCE_DIR}/ai/AppleLlmBridge.swift")
+    set(_gs_swift_lib "${CMAKE_CURRENT_BINARY_DIR}/libgs_apple_llm.a")
+    set(_gs_min "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+    if(NOT _gs_min)
+        set(_gs_min 13.0)   # build folders made before the target was set (e.g. build-tests)
+    endif()
+    if(GUITAR_DSP_IOS)
+        set(_gs_sdk iphoneos)
+        set(_gs_platform iphoneos)
+        set(_gs_targets "arm64-apple-ios${_gs_min}")
+    else()
+        set(_gs_sdk macosx)
+        set(_gs_platform macosx)
+        set(_gs_targets "")
+        set(_gs_archs ${CMAKE_OSX_ARCHITECTURES})
+        if(NOT _gs_archs)
+            set(_gs_archs ${CMAKE_SYSTEM_PROCESSOR})
+        endif()
+        foreach(_a ${_gs_archs})
+            list(APPEND _gs_targets "${_a}-apple-macos${_gs_min}")
+        endforeach()
+    endif()
+    execute_process(COMMAND xcrun --sdk ${_gs_sdk} --show-sdk-path OUTPUT_VARIABLE _gs_sdk_path OUTPUT_STRIP_TRAILING_WHITESPACE)
+    execute_process(COMMAND xcrun --sdk ${_gs_sdk} -f swiftc OUTPUT_VARIABLE _gs_swiftc OUTPUT_STRIP_TRAILING_WHITESPACE)
+    get_filename_component(_gs_tc "${_gs_swiftc}" DIRECTORY)
+    get_filename_component(_gs_tc "${_gs_tc}" DIRECTORY)
+    set(_gs_slices "")
+    set(_gs_cmds "")
+    foreach(_t ${_gs_targets})
+        set(_slice "${CMAKE_CURRENT_BINARY_DIR}/libgs_apple_llm_${_t}.a")
+        list(APPEND _gs_slices "${_slice}")
+        list(APPEND _gs_cmds COMMAND xcrun --sdk ${_gs_sdk} swiftc -parse-as-library -swift-version 5 -O
+             -target ${_t} -sdk "${_gs_sdk_path}" -emit-library -static -module-name GSAppleLLM
+             -module-cache-path "${CMAKE_CURRENT_BINARY_DIR}/swift-module-cache"
+             "${_gs_swift_src}" -o "${_slice}")
+    endforeach()
+    add_custom_command(OUTPUT "${_gs_swift_lib}"
+        ${_gs_cmds}
+        COMMAND lipo -create ${_gs_slices} -output "${_gs_swift_lib}"
+        DEPENDS "${_gs_swift_src}"
+        COMMENT "Building the Apple Intelligence bridge (Swift)"
+        VERBATIM)
+    add_custom_target(gs_apple_llm_bridge DEPENDS "${_gs_swift_lib}")
+    add_dependencies(guitar_dsp_ai gs_apple_llm_bridge)
+    target_sources(guitar_dsp_ai PRIVATE ai/AppleLlmClient.cpp)
+    target_link_libraries(guitar_dsp_ai PUBLIC "${_gs_swift_lib}")
+    target_link_options(guitar_dsp_ai PUBLIC
+        "-L${_gs_sdk_path}/usr/lib/swift" "-L${_gs_tc}/lib/swift/${_gs_platform}"
+        "-Wl,-weak_framework,FoundationModels")
+    target_compile_definitions(guitar_dsp_ai PUBLIC GUITAR_DSP_APPLE_LLM=1)
+else()
+    target_sources(guitar_dsp_ai PRIVATE ai/AppleLlmClient.cpp)   # stub: "not on this platform"
+endif()
 target_compile_features(guitar_dsp_ai PUBLIC cxx_std_20)
 target_link_libraries(guitar_dsp_ai
     PUBLIC

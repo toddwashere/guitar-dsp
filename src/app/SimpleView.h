@@ -60,6 +60,8 @@ public:
     void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i
     juce::String favouriteNameForDemo(int i) const;
     std::vector<SoundEntry> soundsForDemo() { refreshSounds_(); return sounds_; }   // QA demo (KitDemo)
+    void askForDemo(const juce::String& question);                                   // QA demo (AiDemo)
+    void showSettingsForDemo(bool show);
 
     // Colours shared by the pieces.
     struct Palette {
@@ -156,7 +158,8 @@ private:
     int kitScroll_ = 0, kitScrollMax_ = 0, kitDragStart_ = -1;   // kit list scrolling
     juce::Rectangle<int> kitListBody_;   // the visible (scrolling) part
     int kitListH_ = 0;            // height resized() gave it (the timer re-lays out when the kit changes)
-    int  kitFocusCell_ = -1;                                      // hovered / tapped cell
+    int  kitFocusCell_ = -1;
+    juce::Rectangle<int> askStatus_;   // Ask the AI: status line under the buttons                                      // hovered / tapped cell
     void paintSynthScope(juce::Graphics&, juce::Rectangle<int>);
 
     PluginProcessor& processor_;

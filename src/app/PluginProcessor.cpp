@@ -1184,20 +1184,31 @@ void PluginProcessor::setActiveVoiceIndex(int idx) {
     (void) tryAutoLoadGspeak_(sceneCopy);
 }
 
+// Ask the AI (Settings): the first choice, then the others switched on, each
+// tried in turn until one answers (FallbackLlmClient). Default: Apple
+// Intelligence on this device, then Claude (if a key is set), then Ollama.
 void PluginProcessor::rebuildLlmClient() {
-    if (selectedModelId_.rfind("ollama:", 0) == 0) {
-        const auto tag = selectedModelId_.substr(7);
-        llm_ = std::make_shared<ai::OllamaClient>(
-            http_, prefs_->ollamaEndpoint(), tag);
-    } else {
-        llm_ = std::make_shared<ai::AnthropicClient>(
-            http_, prefs_->anthropicApiKey(), selectedModelId_);
+    std::vector<std::shared_ptr<ai::ILlmClient>> chain;
+    for (const auto& p : prefs_->aiOrder()) {
+        if (p == "apple")  chain.push_back(std::make_shared<ai::AppleLlmClient>());
+        if (p == "claude") chain.push_back(std::make_shared<ai::AnthropicClient>(http_, prefs_->anthropicApiKey(), prefs_->claudeModel()));
+        if (p == "ollama") chain.push_back(std::make_shared<ai::OllamaClient>(http_, prefs_->ollamaEndpoint(), prefs_->ollamaModel()));
     }
+    llm_ = std::make_shared<ai::FallbackLlmClient>(std::move(chain));
     if (engine_) engine_->setLlmClient(llm_);
 }
 
+// Saved with the plugin state; the AI that answers comes from Settings now.
 void PluginProcessor::selectModelId(std::string id) {
     selectedModelId_ = std::move(id);
+}
+
+// The full screen's model picker: make that model the first choice.
+void PluginProcessor::chooseModelFromClassicPicker(const std::string& id) {
+    selectedModelId_ = id;
+    if (id.rfind("ollama:", 0) == 0) { prefs_->setOllamaModel(id.substr(7)); prefs_->setAiFirst("ollama"); }
+    else if (id == "apple")          { prefs_->setAiFirst("apple"); }
+    else if (!id.empty())            { prefs_->setClaudeModel(id); prefs_->setAiFirst("claude"); }
     rebuildLlmClient();
 }
 

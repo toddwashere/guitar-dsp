@@ -113,7 +113,7 @@ PluginEditor::PluginEditor(PluginProcessor& p)
         resized();
     };
     aiSettingsPanel_->onModelChanged = [this](std::string id) {
-        processor_.selectModelId(std::move(id));
+        processor_.chooseModelFromClassicPicker(id);
     };
 
     setWantsKeyboardFocus(true);

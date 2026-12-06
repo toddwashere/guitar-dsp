@@ -429,32 +429,109 @@ public:
         addToggle(piper_, "Use the older Piper voice (phoneme slicing)", p_.appPreferences().talkUsePiper(),
                   [this](bool on) { p_.appPreferences().setTalkUsePiper(on); });
 #endif
-        for (auto* b : {&classic_, &done_}) addAndMakeVisible(*b);
+        // Ask the AI: which AI answers first, then which others to try.
+        auto& prefs = p_.appPreferences();
+        styleBox(first_);
+        first_.addItem("Apple Intelligence (on this device)", 1);
+        first_.addItem("Claude (online)", 2);
+        first_.addItem("Ollama (local app)", 3);
+        first_.setSelectedId(prefs.aiFirst() == "claude" ? 2 : prefs.aiFirst() == "ollama" ? 3 : 1, juce::dontSendNotification);
+        first_.onChange = [this] {
+            p_.appPreferences().setAiFirst(first_.getSelectedId() == 2 ? "claude" : first_.getSelectedId() == 3 ? "ollama" : "apple");
+            aiChanged();
+        };
+        addToggle(useApple_, "Apple Intelligence", prefs.aiUse("apple"), [this](bool on) { p_.appPreferences().setAiUse("apple", on); aiChanged(); });
+        addToggle(useClaude_, "Claude", prefs.aiUse("claude"), [this](bool on) { p_.appPreferences().setAiUse("claude", on); aiChanged(); });
+        addToggle(useOllama_, "Ollama", prefs.aiUse("ollama"), [this](bool on) { p_.appPreferences().setAiUse("ollama", on); aiChanged(); });
+        styleBox(claudeModel_);
+        claudeModel_.addItem("Claude Opus 5.5 (smartest)", 1);
+        claudeModel_.addItem("Claude Sonnet 5.5 (fast)", 2);
+        claudeModel_.addItem("Claude Haiku 5.5 (fastest, cheapest)", 3);
+        const auto cm = prefs.claudeModel();
+        claudeModel_.setSelectedId(cm == "claude-sonnet-5-5" ? 2 : cm == "claude-haiku-5-5" ? 3 : 1, juce::dontSendNotification);
+        claudeModel_.onChange = [this] {
+            static const char* ids[] = {"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"};
+            p_.appPreferences().setClaudeModel(ids[juce::jlimit(1, 3, claudeModel_.getSelectedId()) - 1]);
+            aiChanged();
+        };
+        claudeKey_.setPasswordCharacter(static_cast<juce::juce_wchar>(0x2022));
+        claudeKey_.setTextToShowWhenEmpty("Claude API key (sk-ant-...)", P::dim());
+        claudeKey_.setFont(font(14.0f));
+        claudeKey_.setIndents(10, 10);
+        claudeKey_.setColour(juce::TextEditor::backgroundColourId, P::surface());
+        claudeKey_.setColour(juce::TextEditor::outlineColourId, P::border2());
+        claudeKey_.setColour(juce::TextEditor::textColourId, P::text());
+        claudeKey_.setText(juce::String(prefs.anthropicApiKey()), false);
+        auto saveKey = [this] {
+            const auto k = claudeKey_.getText().trim().toStdString();
+            if (k != p_.appPreferences().anthropicApiKey()) { p_.appPreferences().setAnthropicApiKey(k); aiChanged(); }
+        };
+        claudeKey_.onReturnKey = saveKey;
+        claudeKey_.onFocusLost = saveKey;
+        styleBox(ollamaModel_);
+        ollamaModel_.onChange = [this] {
+            const int id = ollamaModel_.getSelectedId();
+            p_.appPreferences().setOllamaModel(id <= 1 ? std::string() : ollamaModels_[static_cast<std::size_t>(id - 2)]);
+            aiChanged();
+        };
+        for (auto* c : std::initializer_list<juce::Component*>{&first_, &claudeModel_, &claudeKey_, &ollamaModel_})
+            content_.addAndMakeVisible(*c);
+
+        content_.addAndMakeVisible(classic_);
         classic_.onClick = [this] { if (openClassic_) openClassic_(); };
         done_.onClick = [this] { if (close_) close_(); };
+        addAndMakeVisible(done_);
+        content_.paintFn = [this](juce::Graphics& g) { paintContent(g); };
+        viewport_.setViewedComponent(&content_, false);
+        viewport_.setScrollBarsShown(true, false);
+        viewport_.setScrollOnDragMode(juce::Viewport::ScrollOnDragMode::nonHover);
+        addAndMakeVisible(viewport_);
     }
+
+    // Each time Settings opens: fresh status, installed Ollama models.
+    void visibilityChanged() override {
+        if (!isVisible()) return;
+        refreshOllamaModels();
+        refreshStatus();
+    }
+
     void paint(juce::Graphics& g) override {
         g.fillAll(P::bg());
-        auto r = getLocalBounds().reduced(16, 8);
         g.setColour(P::text()); g.setFont(font(22.0f, true));
-        g.drawText("Settings", r.removeFromTop(44), juce::Justification::centredLeft);
-        g.setFont(font(12.0f, true)); g.setColour(P::muted());
-        g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
-        g.drawText("TALK (NEXT PHRASE)", talkLabel_, juce::Justification::centredLeft);
-        g.drawText("ADVANCED", advancedLabel_, juce::Justification::centredLeft);
-        g.setFont(font(12.0f)); g.setColour(P::dim());
-        g.drawFittedText("The original screen with all 15 scenes, for the presentation.",
-                         classicNote_, juce::Justification::topLeft, 2);
-        g.drawText("Guitar Speak " + juce::String(JucePlugin_VersionString), aboutLabel_,
-                   juce::Justification::centredLeft);
+        g.drawText("Settings", getLocalBounds().reduced(16, 8).removeFromTop(44), juce::Justification::centredLeft);
     }
     void resized() override {
-        auto r = getLocalBounds().reduced(16, 8);
-        done_.setBounds(r.removeFromTop(44).removeFromRight(70));
-        r.removeFromTop(12);
+        auto top = getLocalBounds().reduced(16, 8).removeFromTop(44);
+        done_.setBounds(top.removeFromRight(70));
+        viewport_.setBounds(getLocalBounds().withTrimmedTop(60));
+        const int w = viewport_.getWidth() - 8;
+        auto r = juce::Rectangle<int>(16, 0, w - 32, 4000);
+        const int y0 = r.getY();
         sectionLabel_ = r.removeFromTop(20);
         limiter_.setBounds(r.removeFromTop(44));
         midi_.setBounds(r.removeFromTop(44));
+        r.removeFromTop(18);
+        aiLabel_ = r.removeFromTop(20);
+        aiNote_ = r.removeFromTop(36);
+        firstLabel_ = r.removeFromTop(20);
+        first_.setBounds(r.removeFromTop(38));
+        r.removeFromTop(8);
+        alsoLabel_ = r.removeFromTop(20);
+        auto statusRow = [&](juce::ToggleButton& b, juce::Rectangle<int>& status) {
+            b.setBounds(r.removeFromTop(36));
+            status = r.removeFromTop(18).withTrimmedLeft(30);
+        };
+        statusRow(useApple_, appleStatus_);
+        r.removeFromTop(4);
+        statusRow(useClaude_, claudeStatus_);
+        r.removeFromTop(4);
+        claudeModel_.setBounds(r.removeFromTop(36).withTrimmedLeft(30));
+        r.removeFromTop(6);
+        claudeKey_.setBounds(r.removeFromTop(36).withTrimmedLeft(30));
+        r.removeFromTop(8);
+        statusRow(useOllama_, ollamaStatus_);
+        r.removeFromTop(4);
+        ollamaModel_.setBounds(r.removeFromTop(36).withTrimmedLeft(30));
         r.removeFromTop(18);
         talkLabel_ = r.removeFromTop(20);
         syllables_.setBounds(r.removeFromTop(44));
@@ -465,21 +542,90 @@ public:
         classic_.setBounds(r.removeFromTop(44));
         classicNote_ = r.removeFromTop(34).withTrimmedTop(4);
         aboutLabel_ = r.removeFromTop(24);
+        content_.setSize(w, r.getY() - y0 + 24);
     }
+
 private:
+    struct Content : juce::Component {
+        std::function<void(juce::Graphics&)> paintFn;
+        void paint(juce::Graphics& g) override { if (paintFn) paintFn(g); }
+    };
+    void paintContent(juce::Graphics& g) {
+        g.setFont(font(12.0f, true)); g.setColour(P::muted());
+        g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
+        g.drawText("ASK THE AI", aiLabel_, juce::Justification::centredLeft);
+        g.drawText("TALK (NEXT PHRASE)", talkLabel_, juce::Justification::centredLeft);
+        g.drawText("ADVANCED", advancedLabel_, juce::Justification::centredLeft);
+        g.setFont(font(12.5f)); g.setColour(P::dim());
+        g.drawFittedText("The AI's reply becomes the words you pluck. If the first choice can't answer, "
+                         "the others switched on below are tried in order.", aiNote_, juce::Justification::topLeft, 2);
+        g.setColour(P::text2()); g.setFont(font(13.0f));
+        g.drawText("Ask first", firstLabel_, juce::Justification::centredLeft);
+        g.drawText("If it can't answer, also try", alsoLabel_, juce::Justification::centredLeft);
+        auto status = [&](juce::Rectangle<int> r, const StatusLine& s) {
+            g.setColour(s.ok ? P::meter() : P::muted()); g.setFont(font(12.0f));
+            g.drawText(s.text, r, juce::Justification::centredLeft, true);
+        };
+        status(appleStatus_, apple_);
+        status(claudeStatus_, claude_);
+        status(ollamaStatus_, ollama_);
+        g.setFont(font(12.0f)); g.setColour(P::dim());
+        g.drawFittedText("The original screen with all 15 scenes, for the presentation.",
+                         classicNote_, juce::Justification::topLeft, 2);
+        g.drawText("Guitar Speak " + juce::String(JucePlugin_VersionString), aboutLabel_,
+                   juce::Justification::centredLeft);
+    }
+    void aiChanged() { p_.applyAiSettings(); refreshStatus(); }
+    void refreshStatus() {
+        const auto a = ai::AppleLlmClient::availability();
+        apple_ = {juce::String(ai::AppleLlmClient::availabilityText(a)), a == ai::AppleLlmClient::Available};
+        const bool key = !p_.appPreferences().anthropicApiKey().empty();
+        claude_ = {key ? juce::String("Key set (answers need the internet)") : juce::String("Needs an API key from console.anthropic.com"), key};
+        ollama_ = ollamaModels_.empty() ? StatusLine{"Not running, or no models installed (ollama.com)", false}
+                                        : StatusLine{juce::String(static_cast<int>(ollamaModels_.size())) + " models installed", true};
+        content_.repaint();
+    }
+    void refreshOllamaModels() {
+        ollamaModels_ = ai::OllamaClient::listInstalledModels(p_.httpTransport(), p_.appPreferences().ollamaEndpoint());
+        ollamaModel_.clear(juce::dontSendNotification);
+        ollamaModel_.addItem("Pick automatically", 1);
+        const auto want = p_.appPreferences().ollamaModel();
+        int sel = 1;
+        for (std::size_t i = 0; i < ollamaModels_.size(); ++i) {
+            ollamaModel_.addItem(juce::String(ollamaModels_[i]), static_cast<int>(i) + 2);
+            if (ollamaModels_[i] == want) sel = static_cast<int>(i) + 2;
+        }
+        ollamaModel_.setSelectedId(sel, juce::dontSendNotification);
+    }
     void addToggle(juce::ToggleButton& b, const juce::String& text, bool on, std::function<void(bool)> f) {
         b.setButtonText(text);
         b.setToggleState(on, juce::dontSendNotification);
         b.setColour(juce::ToggleButton::textColourId, P::text());
         b.setColour(juce::ToggleButton::tickColourId, P::meter());
         b.onClick = [&b, f] { f(b.getToggleState()); };
-        addAndMakeVisible(b);
+        content_.addAndMakeVisible(b);
     }
+    static void styleBox(juce::ComboBox& c) {
+        c.setColour(juce::ComboBox::backgroundColourId, P::surface());
+        c.setColour(juce::ComboBox::outlineColourId, P::border2());
+        c.setColour(juce::ComboBox::textColourId, P::text());
+        c.setColour(juce::ComboBox::arrowColourId, P::text2());
+    }
+    struct StatusLine { juce::String text; bool ok = false; };
+
     PluginProcessor& p_;
     std::function<void()> openClassic_, close_;
+    juce::Viewport viewport_;
+    Content content_;
     juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_;
+    juce::ToggleButton useApple_, useClaude_, useOllama_;
+    juce::ComboBox first_, claudeModel_, ollamaModel_;
+    juce::TextEditor claudeKey_;
+    std::vector<std::string> ollamaModels_;
+    StatusLine apple_, claude_, ollama_;
     juce::TextButton classic_ {"Full plugin screen"}, done_ {"Done"};
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_;
+    juce::Rectangle<int> aiLabel_, aiNote_, firstLabel_, alsoLabel_, appleStatus_, claudeStatus_, ollamaStatus_;
 };
 
 // Kits that ship with the app: assets/kits and its folders (Drums,
@@ -1163,6 +1309,7 @@ void SimpleView::timerCallback() {
 
     repaint(card_);
     repaint(packBar_);
+    if (!askStatus_.isEmpty()) repaint(askStatus_);
 }
 
 // ---------------------------------------------------------------------------
@@ -1274,13 +1421,16 @@ void SimpleView::resized() {
         auto t = panel_;
         talkTabs_ = t.removeFromTop(40);
         t.removeFromTop(10);
-        (askTab_ ? askText_ : sayText_).setBounds(t.removeFromTop(std::min(t.getHeight() - 54, 96)));
+        (askTab_ ? askText_ : sayText_).setBounds(t.removeFromTop(std::min(t.getHeight() - (askTab_ ? 100 : 54), 96)));
         t.removeFromTop(10);
         auto buttons = t.removeFromTop(44);
+        askStatus_ = {};
         if (askTab_) {
             sendButton_.setBounds(buttons.removeFromRight(buttons.getWidth() / 2 - 4));
             buttons.removeFromRight(8);
             startOverButton_.setBounds(buttons);
+            t.removeFromTop(6);
+            askStatus_ = t.removeFromTop(40);   // thinking / who answered / what went wrong
         } else {
             sayButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
             buttons.removeFromLeft(8);
@@ -1329,9 +1479,25 @@ void SimpleView::paint(juce::Graphics& g) {
         g.setFont(font(14.0f, true));
         g.setColour(!askTab_ ? P::text() : P::text2()); g.drawText("Type it", left, juce::Justification::centred);
         g.setColour(askTab_ ? P::text() : P::text2()); g.drawText("Ask the AI", inner, juce::Justification::centred);
-        if (askTab_ && (lastQuestion_.isNotEmpty() || lastReply_.isNotEmpty())) {
-            auto bubbles = askText_.getBounds().withY(askText_.getBottom() + 4).withHeight(0);
-            juce::ignoreUnused(bubbles);
+        if (askTab_ && !askStatus_.isEmpty()) {
+            // Ask the AI: what it's doing, who answered, or why it couldn't.
+            const auto& eng = processor_.conversationEngine();
+            const auto st = eng.state();
+            juce::String text; juce::Colour col = P::muted();
+            if (st == ai::ConversationEngine::State::Thinking) {
+                text = juce::String::fromUTF8("Thinking\xe2\x80\xa6 (") + juce::String(processor_.aiChainDescription()) + ")";
+                col = P::talk();
+            } else if (st == ai::ConversationEngine::State::Error) {
+                text = juce::String(eng.lastError());
+                col = juce::Colour(0xffff7a70);
+            } else if (lastReply_.isNotEmpty() && !eng.lastSource().empty()) {
+                text = "Answered by " + juce::String(eng.lastSource()) + juce::String::fromUTF8(". Pluck to speak it.");
+            } else {
+                text = "Asks " + juce::String(processor_.aiChainDescription()) + juce::String::fromUTF8(" \xc2\xb7 change in Settings");
+                col = P::dim();
+            }
+            g.setFont(font(12.5f)); g.setColour(col);
+            g.drawFittedText(text, askStatus_, juce::Justification::topLeft, 3, 0.9f);
         }
     } else if (m == Mode::Synth) {
         static const char* sounds[4] = {"Saw", "Square", "Soft", "Vocal"};
@@ -2754,6 +2920,20 @@ juce::String SimpleView::kitOutputText_() const {
     const int i = kp.lastSoundIndex();
     if (map && i >= 0 && i < static_cast<int>(map->sounds.size())) return juce::String(map->sounds[static_cast<std::size_t>(i)].name);
     return juce::String::fromUTF8("\xe2\x80\x93");
+}
+
+void SimpleView::askForDemo(const juce::String& question) {
+    if (currentMode() != Mode::Talk || kitScene()) setMode(Mode::Talk);
+    askTab_ = true;
+    updateModeVisibility();
+    resized();
+    askText_.setText(question, false);
+    askAi();
+}
+
+void SimpleView::showSettingsForDemo(bool show) {
+    settings_->setVisible(show);
+    if (show) settings_->toFront(false);
 }
 
 void SimpleView::askAi() {

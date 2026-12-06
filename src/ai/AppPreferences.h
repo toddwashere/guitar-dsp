@@ -1,6 +1,7 @@
 #pragma once
 #include <juce_core/juce_core.h>
 #include <string>
+#include <vector>
 
 namespace guitar_dsp::ai {
 
@@ -15,6 +16,21 @@ public:
     // Default: http://localhost:11434
     std::string ollamaEndpoint() const;
     void        setOllamaEndpoint(std::string);
+
+    // Ask the AI (Settings): which AI answers first, then the others that are
+    // switched on, in the order Apple Intelligence, Claude, Ollama.
+    //   aiFirst: "apple" (default), "claude" or "ollama".
+    //   aiUse*: switched on (all on by default; one not set up just fails over).
+    //   claudeModel: default claude-opus-5-5. ollamaModel: "" = pick an installed one.
+    std::string aiFirst() const;
+    void        setAiFirst(std::string);
+    bool        aiUse(const std::string& provider) const;
+    void        setAiUse(const std::string& provider, bool);
+    std::string claudeModel() const;
+    void        setClaudeModel(std::string);
+    std::string ollamaModel() const;
+    void        setOllamaModel(std::string);
+    std::vector<std::string> aiOrder() const;   // the chain: first choice, then the others switched on
 
     // Default: false
     bool        cannedFallbackOnLlmError() const;

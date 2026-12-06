@@ -128,3 +128,25 @@ TEST_CASE("OllamaClient: displayName + statusText + modelId",
     REQUIRE(c.statusText().find("Ollama") != std::string::npos);
     REQUIRE(c.modelId() == "ollama:llama3.2:3b");
 }
+
+TEST_CASE("OllamaClient: a model name that isn't installed falls back to the same family", "[ai][llm][ollama]") {
+    FakeHttpTransport http;
+    http.replies.push({404, R"({"error":"model 'llama3.2' not found"})", "", {}});        // chat: not found
+    http.replies.push({200, R"({"models":[{"name":"deepseek-r1:7b"},{"name":"llama3.2:3b"}]})", "", {}});   // tags
+    http.replies.push({200, R"({"message":{"role":"assistant","content":"Howdy."}})", "", {}});           // chat again
+    OllamaClient c{http, "http://localhost:11434", "llama3.2"};
+    auto reply = c.generate(sampleRequest());
+    REQUIRE(reply.error.empty());
+    REQUIRE(reply.text == "Howdy.");
+    REQUIRE(juce::JSON::parse(juce::String(http.calls[2].body))["model"].toString() == "llama3.2:3b");
+    REQUIRE(c.displayName().find("llama3.2:3b") != std::string::npos);
+}
+
+TEST_CASE("OllamaClient: resolveTag", "[ai][llm][ollama]") {
+    const std::vector<std::string> installed {"deepseek-r1:7b", "llama3.2:3b", "llama3.2:1b"};
+    REQUIRE(OllamaClient::resolveTag("llama3.2:1b", installed) == "llama3.2:1b");
+    REQUIRE(OllamaClient::resolveTag("llama3.2", installed) == "llama3.2:3b");
+    REQUIRE(OllamaClient::resolveTag("", installed) == "llama3.2:3b");
+    REQUIRE(OllamaClient::resolveTag("mistral", installed).empty());
+    REQUIRE(OllamaClient::resolveTag("", {}).empty());
+}
