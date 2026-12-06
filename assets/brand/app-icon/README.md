@@ -1,8 +1,11 @@
 # Guitar Speak app icon
 
-Chosen 2026-12-05: **01 Speech Pick** (Talk-blue pick, three dots, tilted −12°) on Stage Black.
-Runner-up: **P01 Tri-dot** (`alt-tridot-light.svg` / `app-icon-alt-tridot.png`), kept for a possible alternate icon.
-Design canvas: https://claude.ai/artifact/TfmRPKamVxcoHCXxkmuBDT
+Chosen 2026-12-06: **T01 Refined Classic** (the Talking Pick: teal pick, cartoon eyes, open smile with an
+orange tongue, upright) on the Stage Black gradient. From the brand book's "Talking Pick icon candidates":
+https://claude.ai/artifact/TfmRPKamVxcoHCXxkmuBDT
+
+Before it (2026-12-05): **01 Speech Pick** (blue pick, three dots) and its runner-up **P01 Tri-dot**, kept in
+`speech-pick/` for reference.
 
 | File | Used for |
 |---|---|
@@ -10,16 +13,25 @@ Design canvas: https://claude.ai/artifact/TfmRPKamVxcoHCXxkmuBDT
 | `ios-dark.svg` → `app-icon-ios-dark.png` | Dark home screen. Transparent background; the system draws the dark backdrop. |
 | `ios-tinted.svg` → `app-icon-ios-tinted.png` | Tinted home screen. Light grey pick with the dots cut out; the system tints it. |
 | `macos.svg` → `app-icon-macos.png` | Mac Standalone app (Dock, Finder, Launchpad). macOS shape baked in: 824 px rounded square, 100 px margin, soft shadow, faint edge so it reads in a dark Dock. |
-| `layer-pick.svg`, `layer-dots.svg` | Layers for Icon Composer (background fill `#0E0F12`). |
+| `layer-pick.svg`, `layer-face.svg` | Layers for Icon Composer (background fill `#0E0F12`). |
+| `pick-mark.svg` → `pick-mark.png` | The pick alone, cropped tight: the logo beside "Guitar Speak" in the app's header (drawn from the same shapes in `SimpleView.cpp`). |
 
 Where it's wired:
 - **iOS app** (`apps/ios/GuitarSpeak`): `GuitarSpeak/Assets.xcassets/AppIcon.appiconset` (default, dark, tinted) + `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
 - **JUCE Standalone / AU / AUv3** (`src/app/CMakeLists.txt`): `ICON_BIG` = `app-icon-macos.png` on Mac, `app-icon-ios.png` for the iOS build. Re-run CMake configure after changing it.
 
-Regenerate PNGs: `rsvg-convert -w 1024 -h 1024 ios-light.svg -o app-icon-ios.png` (strip alpha from the default iOS icon: App Store icons must be opaque).
+Regenerate PNGs (headless Chrome renders the SVGs exactly, shadow included):
+```
+C="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+"$C" --headless=new --hide-scrollbars --force-device-scale-factor=1 --default-background-color=00000000 \
+     --window-size=1024,1024 --screenshot="$PWD/app-icon-ios.png" "file://$PWD/ios-light.svg"
+magick app-icon-ios.png -alpha off app-icon-ios.png   # the default iOS icon must be opaque
+```
+(`rsvg-convert -w 1024 -h 1024 in.svg -o out.png` works too, if librsvg is installed.) Then copy the three
+iOS PNGs into the asset catalog as `AppIcon.png`, `AppIcon-Dark.png`, `AppIcon-Tinted.png`.
 
 ## Optional: Liquid Glass with Icon Composer
 iOS/macOS 26+ render asset-catalog icons fine, but a layered `.icon` gets the full glass, clear and tinted treatment.
 1. Open Icon Composer, set the background fill to `#0E0F12`.
-2. Drag in `layer-pick.svg`, then `layer-dots.svg` above it (glass on for the pick, off for the dots).
+2. Drag in `layer-pick.svg`, then `layer-face.svg` above it (glass on for the pick, off for the face).
 3. Save as `AppIcon.icon` next to `Assets.xcassets` in `apps/ios/GuitarSpeak/GuitarSpeak/`. Keep the same name, `AppIcon`; it replaces the asset-catalog icon on 26+.

@@ -170,6 +170,29 @@ juce::Path starPath(juce::Rectangle<float> r) {
     return p;
 }
 
+// The Talking Pick (brand book T01 Refined Classic, the app icon), fitted in r.
+// Same shapes as assets/brand/app-icon/pick-mark.svg (its 96 x 104 box at 12, 6).
+void drawTalkingPick(juce::Graphics& g, juce::Rectangle<float> r) {
+    const auto box = juce::Rectangle<float>(12.0f, 6.0f, 96.0f, 104.0f);
+    const auto fit = juce::RectanglePlacement(juce::RectanglePlacement::centred).getTransformToFit(box, r);
+    juce::Path body;
+    body.startNewSubPath(60, 13);
+    body.cubicTo(79, 13, 95, 19, 99, 31);  body.cubicTo(102, 40, 100, 50, 94, 60);
+    body.cubicTo(86, 74, 76, 89, 67, 100); body.cubicTo(63, 105, 57, 105, 53, 100);
+    body.cubicTo(44, 89, 34, 74, 26, 60);  body.cubicTo(20, 50, 18, 40, 21, 31);
+    body.cubicTo(25, 19, 41, 13, 60, 13);  body.closeSubPath();
+    g.setColour(juce::Colour(0xff2fd3b5)); g.fillPath(body, fit);
+    juce::Path eyes, pupils, mouth, tongue;
+    eyes.addEllipse(36.5f, 34.5f, 19, 19);  eyes.addEllipse(64.5f, 34.5f, 19, 19);
+    pupils.addEllipse(44.5f, 40.5f, 9, 9);  pupils.addEllipse(72.5f, 40.5f, 9, 9);
+    mouth.startNewSubPath(44, 63); mouth.quadraticTo(60, 66, 76, 63); mouth.quadraticTo(74, 84, 60, 84);
+    mouth.quadraticTo(46, 84, 44, 63); mouth.closeSubPath();
+    tongue.addEllipse(52, 74, 16, 8);
+    g.setColour(juce::Colour(0xfff2f3f5)); g.fillPath(eyes, fit);
+    g.setColour(juce::Colour(0xff0e0f12)); g.fillPath(pupils, fit); g.fillPath(mouth, fit);
+    g.setColour(juce::Colour(0xffff9a3c)); g.fillPath(tongue, fit);
+}
+
 void drawSpeakerIcon(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
     juce::Path body;
     const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
@@ -1319,9 +1342,13 @@ void SimpleView::paint(juce::Graphics& g) {
 }
 
 void SimpleView::paintHeader(juce::Graphics& g) {
+    // The Talking Pick beside the name (brand book T01, the app icon).
+    auto t = title_;
+    drawTalkingPick(g, t.removeFromLeft(30).toFloat().withSizeKeepingCentre(28.0f, 30.0f));
+    t.removeFromLeft(8);
     g.setColour(P::text());
     g.setFont(font(18.0f, true));
-    g.drawText("Guitar Speak", title_, juce::Justification::centredLeft);
+    g.drawText("Guitar Speak", t, juce::Justification::centredLeft);
 
     roundedPanel(g, settingsBtn_, 22.0f, P::surface(), P::border2());
     auto c = settingsBtn_.toFloat().reduced(13.0f);
