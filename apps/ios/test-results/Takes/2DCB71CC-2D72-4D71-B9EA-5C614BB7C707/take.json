@@ -1,0 +1,22 @@
+{
+  "audioFileName" : "audio.caf",
+  "barTimes" : [
+    1.6317748513287427
+  ],
+  "beatsPerBar" : 5,
+  "bpm" : 70.94277954101562,
+  "chords" : [
+    {
+      "at" : 0,
+      "name" : "D#"
+    }
+  ],
+  "createdAt" : "2026-12-04T06:46:11Z",
+  "duration" : 4.131845665999997,
+  "id" : "2DCB71CC-2D72-4D71-B9EA-5C614BB7C707",
+  "key" : "E minor",
+  "notes" : [
+
+  ],
+  "title" : "Take · Dec 3, 11:46 PM"
+}
