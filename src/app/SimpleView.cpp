@@ -451,6 +451,181 @@ private:
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_;
 };
 
+// ---------------------------------------------------------------------------
+// KitBrowser: every sound in one scrolling list (Sing voices, Talk words and
+// Speak Kits, Synth presets, yours), with search and filter chips. Rows carry
+// a coloured type badge. Picking one switches to it and closes the list.
+class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel {
+public:
+    struct Entry {
+        juce::String name, kind, detail;   // kind: "Sing" / "Talk" / "Synth" ("" = an action row)
+        juce::Colour colour;
+        bool mine = false, current = false;
+        std::function<void()> pick;
+    };
+    std::function<void()> onClose;
+
+    KitBrowser() {
+        search_.setTextToShowWhenEmpty("Search sounds", P::dim());
+        search_.setFont(font(16.0f));
+        search_.setIndents(14, 12);
+        search_.setColour(juce::TextEditor::backgroundColourId, P::surface());
+        search_.setColour(juce::TextEditor::outlineColourId, P::border2());
+        search_.setColour(juce::TextEditor::focusedOutlineColourId, P::talk());
+        search_.setColour(juce::TextEditor::textColourId, P::text());
+        search_.setColour(juce::CaretComponent::caretColourId, P::text());
+        search_.onTextChange = [this] { refilter(); };
+        search_.onEscapeKey = [this] { close(); };
+        search_.onReturnKey = [this] { if (!shown_.empty()) choose(0); };
+        addAndMakeVisible(search_);
+
+        list_.setModel(this);
+        list_.setRowHeight(58);
+        list_.setOutlineThickness(0);
+        list_.setColour(juce::ListBox::backgroundColourId, juce::Colours::transparentBlack);
+        addAndMakeVisible(list_);
+
+        done_.onClick = [this] { close(); };
+        addAndMakeVisible(done_);
+        setWantsKeyboardFocus(true);
+    }
+
+    void open(std::vector<Entry> entries) {
+        all_ = std::move(entries);
+        search_.clear();
+        chip_ = 0;
+        refilter();
+        setVisible(true);
+        toFront(true);
+        for (int i = 0; i < static_cast<int>(shown_.size()); ++i)
+            if (all_[shown_[static_cast<std::size_t>(i)]].current) { list_.scrollToEnsureRowIsOnscreen(i); break; }
+#if ! JUCE_IOS
+        search_.grabKeyboardFocus();   // type to search straight away (not on iPhone: the keyboard would cover the list)
+#endif
+    }
+    void close() { setVisible(false); if (onClose) onClose(); }
+    void setSearchAndChip(const juce::String& text, int chip) { search_.setText(text, false); chip_ = chip; refilter(); }   // QA demo
+
+    void paint(juce::Graphics& g) override {
+        g.fillAll(P::bg());
+        g.setColour(P::text()); g.setFont(font(22.0f, true));
+        g.drawText("Sounds", title_, juce::Justification::centredLeft);
+        // Filter chips.
+        for (std::size_t i = 0; i < chipRects_.size(); ++i) {
+            const auto r = chipRects_[i].toFloat();
+            const bool on = static_cast<int>(i) == chip_;
+            const auto col = chipColour(static_cast<int>(i));
+            g.setColour(on ? col : P::surface()); g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+            g.setColour(on ? col : P::border2()); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
+            g.setColour(on ? P::bg() : P::text2()); g.setFont(font(14.0f, on));
+            g.drawText(chipName(static_cast<int>(i)), chipRects_[i], juce::Justification::centred);
+        }
+        if (shown_.empty()) {
+            g.setColour(P::muted()); g.setFont(font(15.0f));
+            const bool noneSaved = chip_ == 4 && search_.isEmpty();
+            g.drawFittedText(noneSaved ? juce::String::fromUTF8("Nothing saved yet. Use \xe2\x8b\xaf \xe2\x80\xba Save as your own to keep a sound here.")
+                                       : juce::String("No sounds match"),
+                             list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
+        }
+    }
+    void resized() override {
+        auto all = getLocalBounds();
+        auto r = all.withSizeKeepingCentre(std::min(all.getWidth() - 32, 560), all.getHeight() - 16);
+        auto top = r.removeFromTop(48);
+        done_.setBounds(top.removeFromRight(70).withSizeKeepingCentre(70, 34));
+        title_ = top;
+        r.removeFromTop(6);
+        search_.setBounds(r.removeFromTop(44));
+        r.removeFromTop(10);
+        auto chips = r.removeFromTop(32);
+        const int gap = 6, w = (chips.getWidth() - gap * 4) / 5;
+        for (auto& c : chipRects_) { c = chips.removeFromLeft(w); chips.removeFromLeft(gap); }
+        r.removeFromTop(8);
+        list_.setBounds(r);
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        for (std::size_t i = 0; i < chipRects_.size(); ++i)
+            if (chipRects_[i].contains(e.getPosition())) { chip_ = static_cast<int>(i); refilter(); return; }
+    }
+    bool keyPressed(const juce::KeyPress& k) override {
+        if (k == juce::KeyPress::escapeKey) { close(); return true; }
+        return false;
+    }
+
+private:
+    static juce::String chipName(int i) { static const char* n[] = {"All", "Sing", "Talk", "Synth", "Mine"}; return n[i]; }
+    static juce::Colour chipColour(int i) {
+        switch (i) { case 1: return P::sing(); case 2: return P::talk(); case 3: return P::synth(); default: return P::text2(); }
+    }
+    bool matches(const Entry& e) const {
+        if (chip_ == 4 && !e.mine) return false;
+        if (chip_ >= 1 && chip_ <= 3 && e.kind != chipName(chip_)) return false;
+        if (e.kind.isEmpty() && chip_ != 0) return false;   // actions only under All
+        const auto hay = (e.name + " " + e.kind + " " + e.detail).toLowerCase();
+        for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
+            if (word.isNotEmpty() && !hay.contains(word)) return false;
+        return true;
+    }
+    void refilter() {
+        shown_.clear();
+        for (std::size_t i = 0; i < all_.size(); ++i) if (matches(all_[i])) shown_.push_back(i);
+        list_.updateContent();
+        list_.repaint();
+        repaint();
+    }
+    void choose(int row) {
+        if (row < 0 || row >= static_cast<int>(shown_.size())) return;
+        auto pick = all_[shown_[static_cast<std::size_t>(row)]].pick;
+        close();
+        if (pick) pick();
+    }
+
+    int getNumRows() override { return static_cast<int>(shown_.size()); }
+    void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
+        if (row < 0 || row >= static_cast<int>(shown_.size())) return;
+        const auto& e = all_[shown_[static_cast<std::size_t>(row)]];
+        auto r = juce::Rectangle<int>(0, 0, w, h).reduced(0, 3);
+        g.setColour(e.current ? e.colour.withAlpha(0.12f) : P::surface());
+        g.fillRoundedRectangle(r.toFloat(), 12.0f);
+        g.setColour(e.current ? e.colour : P::border());
+        g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 12.0f, 1.0f);
+        r.reduce(12, 0);
+        // Badge.
+        auto badge = r.removeFromLeft(58).withSizeKeepingCentre(58, 22);
+        if (e.kind.isNotEmpty()) {
+            g.setColour(e.colour.withAlpha(0.18f)); g.fillRoundedRectangle(badge.toFloat(), 11.0f);
+            g.setColour(e.colour); g.setFont(font(11.0f, true));
+            g.drawText(e.kind.toUpperCase(), badge, juce::Justification::centred);
+        } else {
+            g.setColour(P::muted()); g.setFont(font(20.0f));
+            g.drawText("+", badge, juce::Justification::centred);
+        }
+        r.removeFromLeft(12);
+        if (e.current) {
+            auto tick = r.removeFromRight(20).toFloat().withSizeKeepingCentre(14.0f, 10.0f);
+            juce::Path t; t.startNewSubPath(tick.getX(), tick.getCentreY()); t.lineTo(tick.getX() + 5.0f, tick.getBottom());
+            t.lineTo(tick.getRight(), tick.getY());
+            g.setColour(e.colour); g.strokePath(t, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+        g.setColour(P::text()); g.setFont(font(15.0f, true));
+        if (e.detail.isEmpty()) { g.drawText(e.name, r, juce::Justification::centredLeft, true); return; }
+        g.drawText(e.name, r.withTrimmedBottom(r.getHeight() / 2 - 2).withTrimmedTop(6), juce::Justification::bottomLeft, true);
+        g.setColour(P::muted()); g.setFont(font(12.0f));
+        g.drawText(e.detail, r.withTrimmedTop(r.getHeight() / 2 + 2).withTrimmedBottom(6), juce::Justification::topLeft, true);
+    }
+    void listBoxItemClicked(int row, const juce::MouseEvent&) override { choose(row); }
+    void returnKeyPressed(int row) override { choose(row); }
+
+    juce::TextEditor search_;
+    juce::ListBox list_ {"Sounds"};
+    juce::TextButton done_ {"Done"};
+    juce::Rectangle<int> title_;
+    std::array<juce::Rectangle<int>, 5> chipRects_;
+    int chip_ = 0;
+    std::vector<Entry> all_;
+    std::vector<std::size_t> shown_;
+};
+
 // ===========================================================================
 SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     : processor_(p), onOpenClassic_(std::move(onOpenClassic)) {
@@ -468,6 +643,8 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addAndMakeVisible(*volumeBtn_);
     bypass_ = std::make_unique<BypassPill>(processor_);
     addAndMakeVisible(*bypass_);
+    kitBrowser_ = std::make_unique<KitBrowser>();
+    addChildComponent(*kitBrowser_);
 
     sensitivity_ = std::make_unique<LabeledSlider>("Sensitivity", -60.0, 0.0, 1.0,
         [](double v) { return juce::String(static_cast<int>(v)) + " dB"; });
@@ -760,6 +937,7 @@ void SimpleView::timerCallback() {
 void SimpleView::resized() {
     auto all = getLocalBounds();
     if (settings_ != nullptr) settings_->setBounds(all);
+    if (kitBrowser_ != nullptr) kitBrowser_->setBounds(all);
     if (editSlices_ != nullptr) editSlices_->setBounds(all);
     if (kitEditor_ != nullptr) kitEditor_->setBounds(all);
 
@@ -1418,7 +1596,7 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
         if (want != currentMode()) setMode(want);
         return;
     }
-    if (packName_.contains(pt)) { showPackMenu(); return; }
+    if (packName_.contains(pt)) { openKitBrowser_(); return; }   // showPackMenu() is the older pop-up menu
     if (moreBtn_.contains(pt)) { showMoreMenu(); return; }
 
     const Mode m = currentMode();
@@ -1719,6 +1897,88 @@ void SimpleView::shareCurrentPack() {
         if (dest != file && file.copyFileTo(dest)) dest.revealToUser();
     });
 #endif
+}
+
+void SimpleView::showSoundsForDemo(const juce::String& search, int chip) {
+    if (search.isEmpty() && chip < 0) { if (kitBrowser_->isVisible()) kitBrowser_->close(); return; }
+    if (!kitBrowser_->isVisible()) openKitBrowser_();
+    kitBrowser_->setSearchAndChip(search, std::max(0, chip));
+}
+
+void SimpleView::openKitBrowser_() {
+    using Entry = KitBrowser::Entry;
+    std::vector<Entry> out;
+    const std::string curId = currentMode() == Mode::Other ? std::string() : currentPack().id;
+    auto kindOf = [](Pack::Mode m) { return m == Pack::Mode::Sing ? "Sing" : m == Pack::Mode::Synth ? "Synth" : "Talk"; };
+    auto colourOf = [](Pack::Mode m) { return m == Pack::Mode::Sing ? P::sing() : m == Pack::Mode::Synth ? P::synth() : P::talk(); };
+    // Kits list manifests only; they get their audio when picked.
+    auto pick = [this](Pack p) {
+        if (p.mode == Pack::Mode::Kit && p.file.existsAsFile()) {
+            const bool builtIn = p.builtIn;
+            if (auto full = PackStore::read(p.file)) { p = *full; p.builtIn = builtIn; }
+        }
+        applyPack(p);
+    };
+    auto add = [&](const Pack& p, juce::String detail, bool mine) {
+        out.push_back({juce::String(p.name), kindOf(p.mode), std::move(detail), colourOf(p.mode), mine,
+                       !curId.empty() && p.id == curId, [pick, p] { pick(p); }});
+    };
+
+    // Yours first.
+    for (const auto& p : store_.listAll())
+        add(p, p.mode == Pack::Mode::Kit ? juce::String::fromUTF8("Yours \xc2\xb7 sounds on notes") : juce::String("Yours"), true);
+
+    // Built-in Sing voices and the Synth presets come from their scenes,
+    // whichever one is active now.
+    std::vector<std::string> singVoices;
+    float singMix = 0.6f, synthMix = 0.6f;
+    processor_.sceneEngine().forEachScene([&](const auto& sc) {
+        if (sc.id == PluginProcessor::kSceneSing) {
+            for (const auto& v : sc.voicePacks) singVoices.push_back(v.label);
+            singMix = sc.mixer.dryWet;
+        }
+        if (sc.id == PluginProcessor::kSceneSynth) synthMix = sc.mixer.dryWet;
+    });
+    auto builtIn = [](Pack p) {
+        p.builtIn = true;
+        p.id = Pack::idFromSeed(std::string("builtin/") + Pack::modeName(p.mode) + "/" + p.name);
+        return p;
+    };
+    for (std::size_t i = 0; i < singVoices.size(); ++i) {
+        Pack p; p.mode = Pack::Mode::Sing; p.name = singVoices[i];
+        p.voiceIndex = static_cast<int>(i); p.voiceLabel = singVoices[i];
+        p.vowelMask = 0x1f; p.mix = singMix; p.sensitivityDb = -32.0f;
+        add(builtIn(p), "Sung voice", false);
+    }
+    const auto kitsDir = AssetLocator::kitsDirectory();
+    if (!kitsDir.empty() && juce::File(kitsDir).isDirectory())
+        for (auto p : PackStore(juce::File(kitsDir)).list(Pack::Mode::Kit)) {
+            p.builtIn = true;
+            add(p, p.author.empty() ? juce::String("Sounds on notes")
+                                    : juce::String::fromUTF8("Sounds on notes \xc2\xb7 ") + juce::String(p.author), false);
+        }
+    for (const auto& pr : audio::GuitarSynth::presets()) {
+        Pack p; p.mode = Pack::Mode::Synth; p.name = pr.name; p.synth = pr.settings;
+        p.mix = synthMix; p.sensitivityDb = -32.0f;
+        add(builtIn(p), "Synth preset", false);
+    }
+
+    // Actions (shown under All).
+    auto action = [&](juce::String name, juce::String detail, std::function<void()> f) {
+        out.push_back({std::move(name), {}, std::move(detail), P::muted(), false, false, std::move(f)});
+    };
+    action("Type new words", "Talk: type a phrase, then pluck through it", [this] {
+        if (currentMode() != Mode::Talk || kitScene()) setMode(Mode::Talk);
+        askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
+    action("Ask the AI", "Talk: the AI's reply becomes the words", [this] {
+        if (currentMode() != Mode::Talk || kitScene()) setMode(Mode::Talk);
+        askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
+    action(juce::String::fromUTF8("New Speak Kit\xe2\x80\xa6"), "Your own sounds on notes", [this] { newKit_(); });
+    action(juce::String::fromUTF8("Open from a file\xe2\x80\xa6"), ".gspeak or .sfz", [this] { importPack(); });
+#if ! JUCE_IOS
+    action("Show kits folder", "In Finder", [this] { store_.folder().createDirectory(); store_.folder().revealToUser(); });
+#endif
+    kitBrowser_->open(std::move(out));
 }
 
 void SimpleView::showPackMenu() {

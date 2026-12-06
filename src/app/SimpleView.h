@@ -34,6 +34,10 @@ public:
 
     enum class Mode { Sing, Talk, Synth, Other };
 
+    // QA demo: open the Sounds list with a search and filter chip (0 All, 1 Sing,
+    // 2 Talk, 3 Synth, 4 Mine); empty search and chip < 0 closes it.
+    void showSoundsForDemo(const juce::String& search, int chip);
+
     // Colours shared by the pieces.
     struct Palette {
         static juce::Colour bg()      { return juce::Colour(0xff0e0f12); }
@@ -56,6 +60,7 @@ public:
     class BypassPill;
     class VolumeButton;
     class VolumeDrop;
+    class KitBrowser;
     class SettingsOverlay;
 
 private:
@@ -66,7 +71,8 @@ private:
     juce::Colour accent() const;
     void setMode(Mode m);
     void updateModeVisibility();
-    void showPackMenu();
+    void showPackMenu();     // older pop-up menu (kept; the browser replaced it)
+    void openKitBrowser_();
     void showMoreMenu();
     void sayTypedText();
     void askAi();
@@ -110,6 +116,7 @@ private:
     std::unique_ptr<BypassPill> bypass_;
     std::unique_ptr<VolumeButton> volumeBtn_;
     std::unique_ptr<VolumeDrop> volumeDrop_;
+    std::unique_ptr<KitBrowser> kitBrowser_;
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;

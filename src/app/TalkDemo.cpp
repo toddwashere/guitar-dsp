@@ -2,6 +2,7 @@
 
 #include "AssetLocator.h"
 #include "PluginProcessor.h"
+#include "SimpleView.h"
 #include "ai/WhisperTranscriber.h"
 #include "audio/EngineAligner.h"
 
@@ -292,7 +293,28 @@ void TalkDemo::timerCallback() {
             juce::Timer::callAfterDelay(400, [this] {
                 snapshot("volume_open");
                 tapComponentTitled(window_, "Volume");
-                finish();
+                // The Sounds list: all, a search, the Synth filter.
+                std::function<SimpleView*(juce::Component&)> findView = [&](juce::Component& c) -> SimpleView* {
+                    if (auto* v = dynamic_cast<SimpleView*>(&c)) return v;
+                    for (auto* k : c.getChildren()) if (auto* f = findView(*k)) return f;
+                    return nullptr;
+                };
+                auto* view = findView(window_);
+                if (view == nullptr) { finish(); return; }
+                view->showSoundsForDemo({}, 0);
+                juce::Timer::callAfterDelay(400, [this, view] {
+                    snapshot("sounds_all");
+                    view->showSoundsForDemo("sci", 0);
+                    juce::Timer::callAfterDelay(400, [this, view] {
+                        snapshot("sounds_search");
+                        view->showSoundsForDemo({}, 3);
+                        juce::Timer::callAfterDelay(400, [this, view] {
+                            snapshot("sounds_synth");
+                            view->showSoundsForDemo({}, -1);
+                            finish();
+                        });
+                    });
+                });
             });
             step_ = Step::Done;
             break;
