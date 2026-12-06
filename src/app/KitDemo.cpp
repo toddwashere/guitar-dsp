@@ -116,7 +116,27 @@ void KitDemo::timerCallback() {
             view->showSoundsForDemo({}, -1);
             step_ = 9; ticks_ = 0;
         } break;
-        case 9: if (ticks_ > 3) { snapshot("v2_main"); step_ = 99; } break;
+        case 9: if (ticks_ > 3) {
+            snapshot("v2_main");
+            for (const auto& e : view->soundsForDemo()) if (e.current) restoreKey_ = e.key;
+            step_ = 10; ticks_ = 0;
+        } break;
+        // The main screen with a kit: drums, an instrument, sound effects.
+        case 10: case 12: case 14: case 16:
+            if (ticks_ > 3) {
+                static const char* names[] = {"Acoustic Studio Kit", "Flute", "Cartoon Foley"};
+                const int k = (step_ - 10) / 2;
+                if (k > 0) snapshot(juce::String("v2_kit_") + juce::String(k - 1));
+                if (k < 3) {
+                    for (const auto& e : view->soundsForDemo()) if (e.name == names[k] && e.pick) { e.pick(); break; }
+                    step_ = step_ + 1; ticks_ = 0;
+                } else {
+                    for (const auto& e : view->soundsForDemo()) if (e.key == restoreKey_ && e.pick) { e.pick(); break; }
+                    step_ = 99;
+                }
+            }
+            break;
+        case 11: case 13: case 15: if (ticks_ > 12) { step_ = step_ + 1; ticks_ = 0; } break;
         default:
             stopTimer();
             p_.setOutputMuted(savedMuted_);

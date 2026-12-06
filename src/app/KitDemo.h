@@ -34,6 +34,7 @@ private:
     bool sawPlaying_ = false;
     bool savedMuted_ = false;
     float savedVolumeDb_ = 0.0f;
+    juce::String restoreKey_;   // the sound that was current, picked again at the end
 };
 
 } // namespace guitar_dsp::app

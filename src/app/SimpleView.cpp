@@ -972,7 +972,7 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addChildComponent(ringButton_);
     kitEditor_ = std::make_unique<KitEditorView>(processor_,
         [this](const Pack& k) {
-            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah; kit_.glide = k.glide; kit_.glideMs = k.glideMs; kit_.legato = k.legato; kit_.followLevel = k.followLevel; kit_.letRing = k.letRing;
+            kit_.sounds = k.sounds; kit_.unmapped = k.unmapped; kit_.tone = k.tone; kit_.wah = k.wah; kit_.glide = k.glide; kit_.glideMs = k.glideMs; kit_.legato = k.legato; kit_.followLevel = k.followLevel; kit_.letRing = k.letRing; kit_.extra = k.extra;
             installKit_();
             repaint();
         },
@@ -1058,6 +1058,12 @@ void SimpleView::timerCallback() {
         KitInbox::doneWith(f);
     }
     if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
+    // Kit changed (or none now): the per-fret labels need a different height.
+    {
+        const bool kitShown = currentMode() == Mode::Talk && kitScene();
+        const int want = kitShown && !wave_.isEmpty() ? std::max(60, kitListLayout_(wave_.withHeight(2000)).height) : 0;
+        if (want != kitListH_) resized();
+    }
     const int sceneId = processor_.activeSceneId();
     if (lastSceneId_ == -2 && sceneId == 13) {   // fresh start on Bypass: open on Sing
         lastSceneId_ = -1;
@@ -1069,7 +1075,7 @@ void SimpleView::timerCallback() {
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (kitScene()) {
             if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
-                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah; kit_.glide = slot->glide; kit_.glideMs = slot->glideMs; kit_.legato = slot->legato; kit_.followLevel = slot->followLevel; kit_.letRing = slot->letRing;
+                kit_.sounds = slot->sounds; kit_.unmapped = slot->unmapped; kit_.tone = slot->tone; kit_.wah = slot->wah; kit_.glide = slot->glide; kit_.glideMs = slot->glideMs; kit_.legato = slot->legato; kit_.followLevel = slot->followLevel; kit_.letRing = slot->letRing; kit_.extra = slot->extra;
             }
             installKit_();
         }
@@ -1218,8 +1224,16 @@ void SimpleView::resized() {
     const Mode m = currentMode();
     // Readout card.
     int cardH = 16 + 10 + 64 + 10;
+    // Kit: the per-fret labels take what they need at this width.
+    const int kitNeed = (m == Mode::Talk && kitScene())
+        ? std::max(60, kitListLayout_(r.reduced(16, 0).withHeight(2000)).height) : 0;
+    kitListH_ = kitNeed;
+    // Room left once the kit controls below have theirs (2 button rows + sliders + gaps);
+    // a longer list scrolls inside the card.
+    const int kitH = kitNeed == 0 ? 0
+        : juce::jlimit(80, std::max(80, kitNeed), r.getHeight() - (16 + 10 + 64 + 10 + 36 + 6 + 28) - (12 + 44 + 12 + 44 + 10 + 40));
     if (m == Mode::Sing)  cardH += 36 + 6 + 56 + 6 + 40;
-    if (m == Mode::Talk)  cardH += 36 + 6 + 74;
+    if (m == Mode::Talk)  cardH += 36 + 6 + (kitScene() ? kitH : 74);
     if (m == Mode::Synth) cardH += 36 + 6 + 56;
     card_ = r.removeFromTop(std::min(cardH + 28, r.getHeight()));
     {
@@ -1232,7 +1246,7 @@ void SimpleView::resized() {
         replayBtn_ = (m == Mode::Synth) ? top.removeFromLeft(120) : juce::Rectangle<int>();
         replayToggle_ = (m == Mode::Synth) ? top.withTrimmedLeft(8) : juce::Rectangle<int>();
         c.removeFromTop(6);
-        wave_ = c.removeFromTop(m == Mode::Talk ? 74 : 56);
+        wave_ = c.removeFromTop(m == Mode::Talk ? (kitScene() ? kitH : 74) : 56);
         vowelRow_ = (m == Mode::Sing) ? c.withTrimmedTop(6).removeFromTop(40) : juce::Rectangle<int>();
     }
     r.removeFromTop(12);
@@ -1241,8 +1255,7 @@ void SimpleView::resized() {
     panel_ = r;
     if (m == Mode::Talk && kitScene()) {
         auto t = panel_;
-        talkTabs_ = t.removeFromTop(64);      // kit summary
-        t.removeFromTop(10);
+        talkTabs_ = {};                       // kit summary: now the fret list's caption says it
         auto buttons = t.removeFromTop(44);
         editKitButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
         buttons.removeFromLeft(8);
@@ -1294,7 +1307,7 @@ void SimpleView::paint(juce::Graphics& g) {
     paintCard(g);
 
     const Mode m = currentMode();
-    if (m == Mode::Talk && kitScene()) {
+    if (m == Mode::Talk && kitScene() && !talkTabs_.isEmpty()) {   // older kit summary (the fret list replaced it)
         roundedPanel(g, talkTabs_, 12.0f, P::surface(), P::border());
         auto t = talkTabs_.reduced(14, 10);
         const int n = static_cast<int>(kit_.sounds.size());
@@ -1475,9 +1488,237 @@ void SimpleView::paintCard(juce::Graphics& g) {
         button(editSlicesBtn_, kitScene() ? "Edit kit" : "Edit slices", P::border2());
     }
     if (m == Mode::Sing)  paintSingWave(g, wave_);
-    if (m == Mode::Talk && kitScene()) {
-        // Kit: one lane per sound, the one that just played lit up.
-        auto w = wave_;
+    if (m == Mode::Talk && kitScene()) paintKitChart_(g, wave_);
+    else if (m == Mode::Talk)  paintTalkWave(g, wave_);
+    if (m == Mode::Synth) {
+        button(replayBtn_, juce::String::fromUTF8("\xe2\x96\xb6  Replay ") + noteName(lastNoteMidi_ >= 0 ? lastNoteMidi_ : 40),
+               P::synth());
+        auto t = replayToggle_;
+        auto box = t.removeFromRight(20).withSizeKeepingCentre(18, 18).toFloat();
+        g.setColour(replayOnChange_ ? P::synth() : P::border2());
+        if (replayOnChange_) g.fillRoundedRectangle(box, 4.0f); else g.drawRoundedRectangle(box, 4.0f, 1.5f);
+        if (replayOnChange_) {
+            juce::Path tick; tick.startNewSubPath(box.getX() + 4, box.getCentreY()); tick.lineTo(box.getX() + 8, box.getBottom() - 5);
+            tick.lineTo(box.getRight() - 4, box.getY() + 5);
+            g.setColour(P::bg()); g.strokePath(tick, juce::PathStrokeType(2.0f));
+        }
+        g.setFont(font(13.0f)); g.setColour(P::text2());
+        g.drawText("Replay on change", t.withTrimmedRight(6), juce::Justification::centredRight);
+        paintSynthScope(g, wave_);
+    }
+}
+
+
+namespace {
+// Short names for the GM Level 1 percussion keys 35-81 (drum kits' cells).
+const char* gmShort(int key) {
+    static const char* n[47] = {
+        "Kick 2", "Kick", "Stick", "Snare", "Clap", "Snare 2", "Floor", "C.Hat", "Floor 2", "Pedal", "Tom L",
+        "O.Hat", "Tom", "Tom M", "Crash", "Tom H", "Ride", "China", "Bell", "Tamb", "Splash", "Cowbell",
+        "Crash 2", "Vibra", "Ride 2", "Bongo", "Bongo L", "Conga", "Conga", "Conga L", "Timb", "Timb L",
+        "Agogo", "Agogo L", "Cabasa", "Maraca", "Whistl", "Whistl", "Guiro", "Guiro", "Claves", "Block",
+        "Block L", "Cuica", "Cuica", "Tri", "Tri" };
+    return key >= 35 && key <= 81 ? n[key - 35] : nullptr;
+}
+// Drum colours by family, so the kit reads at a glance.
+juce::Colour gmColour(int key) {
+    if (key == 35 || key == 36) return juce::Colour(0xffff7a70);                        // kicks
+    if (key >= 37 && key <= 40) return juce::Colour(0xfff5c84c);                        // snares, stick, clap
+    if (key == 42 || key == 44 || key == 46) return juce::Colour(0xff2fd3b5);           // hi-hats
+    if (key == 41 || key == 43 || key == 45 || key == 47 || key == 48 || key == 50)
+        return juce::Colour(0xffff9a3c);                                                  // toms
+    if (key == 49 || key == 51 || key == 52 || key == 53 || key == 55 || key == 57 || key == 59)
+        return juce::Colour(0xff3eafff);                                                  // cymbals
+    return juce::Colour(0xffc792ff);                                                      // percussion
+}
+constexpr int kChartMaxFret = 22;
+const char* kStringNames[6] = {"E", "A", "D", "G", "B", "e"};   // low to high
+} // namespace
+
+// Which sound a string/fret plays and whether its cell shows it. A sound on one
+// note shows once, at its lowest fret (for drum kits that is the
+// guitar-drums-v1 layout: core kit in first position, percussion up the high
+// E string); a sound over a range of notes shows on every fret it covers.
+static int kitSoundForCell(const Pack& kit, int string, int fret) {
+    const int midi = kitui::kOpen[string] + fret;
+    for (int i = 0; i < static_cast<int>(kit.sounds.size()); ++i) {
+        const auto& k = kit.sounds[static_cast<std::size_t>(i)];
+        if (midi < k.lo || midi > k.hi) continue;
+        if (k.lo == k.hi) {   // one note: only its lowest-fret position
+            int best = -1;
+            for (int s = 0; s < 6; ++s)
+                if (midi - kitui::kOpen[s] >= 0 && midi - kitui::kOpen[s] <= kChartMaxFret) best = s;
+            if (best != string) return -1;
+        }
+        return i;   // first match, as KeyedPlayer::pick
+    }
+    return -1;
+}
+
+// Lays out the per-fret labels: one row per string (low E first),
+// each fret that plays something as a chip "fret name", wrapping as needed.
+// Sounds that cover a range of notes (instruments) get one summary line.
+SimpleView::KitList SimpleView::kitListLayout_(juce::Rectangle<int> area) const {
+    KitList L;
+    const auto chipFont = font(12.0f, true), fretFont = font(11.0f);
+    const int rowH = 22, gap = 3, labelW = 18;
+    int y = area.getY() + 22;   // below the caption
+    bool anyChip = false;
+    // An instrument plays the note you play; one zone that happens to cover a
+    // single note is still part of it, not a sound to label.
+    const bool melodic = kit_.kitType() == "melodic";
+    // Low E first, as you see the strings looking down at the guitar: the core
+    // kit (first position on the five lower strings) shows without scrolling,
+    // the long percussion run up the high E string comes last.
+    for (int row = 0; row < 6; ++row) {
+        const int s = row;
+        int x = area.getX() + labelW;
+        bool rowHas = false;
+        const int rowTop = y;
+        for (int f = 0; f <= kChartMaxFret; ++f) {
+            const int i = kitSoundForCell(kit_, s, f);
+            if (i < 0 || melodic || kit_.sounds[static_cast<std::size_t>(i)].lo != kit_.sounds[static_cast<std::size_t>(i)].hi) continue;
+            const auto& k = kit_.sounds[static_cast<std::size_t>(i)];
+            const juce::String name = kit_.kitType() == "drums" && gmShort(k.gm) ? juce::String(gmShort(k.gm)) : juce::String(k.name);
+            const juce::String fret = f == 0 ? juce::String("open") : juce::String(f);
+            const int w = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(fretFont, fret)
+                                                     + juce::GlyphArrangement::getStringWidth(chipFont, name))) + 22;
+            if (x + w > area.getRight() && x > area.getX() + labelW) { x = area.getX() + labelW; y += rowH + gap; }
+            L.chips.push_back({juce::Rectangle<int>(x, y, std::min(w, area.getWidth() - labelW), rowH), s, f, i, name, fret});
+            x += w + gap;
+            rowHas = anyChip = true;
+        }
+        if (rowHas) { L.rows.push_back({s, rowTop}); y += rowH + gap + 2; }
+    }
+    int rangeSounds = 0, lo = 127, hi = 0;
+    for (const auto& k : kit_.sounds)
+        if (k.lo != k.hi || melodic) { ++rangeSounds; lo = std::min(lo, k.lo); hi = std::max(hi, k.hi); }
+    if (rangeSounds > 0) {
+        L.summary = (anyChip ? juce::String("Other notes") : juce::String("Plays the note you play, anywhere on the neck"))
+                  + juce::String::fromUTF8(" \xc2\xb7 ") + kitui::noteName(lo) + juce::String::fromUTF8("\xe2\x80\x93") + kitui::noteName(hi)
+                  + juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(rangeSounds) + (rangeSounds == 1 ? " recording" : " recordings");
+        L.summaryY = y;
+        y += 22;
+    }
+    L.height = y - area.getY() + 2;
+    return L;
+}
+
+void SimpleView::paintKitChart_(juce::Graphics& g, juce::Rectangle<int> area) {
+    if (kit_.sounds.empty()) {
+        g.setFont(font(13.0f)); g.setColour(P::dim());
+        g.drawText("No sounds yet", area, juce::Justification::centred);
+        kitList_ = {};
+        return;
+    }
+    // Scrolls when the card is shorter than the list (caption stays put).
+    const int contentH = kitListLayout_(area.withHeight(2000)).height;
+    kitScrollMax_ = std::max(0, contentH - area.getHeight());
+    kitScroll_ = juce::jlimit(0, kitScrollMax_, kitScroll_);
+    kitList_ = kitListLayout_(area.translated(0, -kitScroll_));
+    auto body = area.withTrimmedTop(21);
+    kitListBody_ = body;   // hit testing: only chips that show
+    const bool drums = kit_.kitType() == "drums";
+    // The sound that just played, by name (the player's list skips sounds without audio).
+    const auto map = processor_.graph().keyedPlayer().map();
+    const int lastIdx = processor_.graph().keyedPlayer().lastSoundIndex();
+    const juce::String lastName = (map && lastIdx >= 0 && lastIdx < static_cast<int>(map->sounds.size()))
+                                      ? juce::String(map->sounds[static_cast<std::size_t>(lastIdx)].name) : juce::String();
+    juce::String focusText;
+    {   // the list scrolls under the caption
+    juce::Graphics::ScopedSaveState clipState(g);
+    g.reduceClipRegion(body);
+    // String names.
+    g.setFont(font(12.0f, true)); g.setColour(P::muted());
+    for (const auto& r : kitList_.rows)
+        g.drawText(kStringNames[r.string], juce::Rectangle<int>(area.getX(), r.y, 18, 22), juce::Justification::centredLeft);
+    // Chips: "fret  name", coloured by sound (drums by family).
+    for (const auto& c : kitList_.chips) {
+        const auto& k = kit_.sounds[static_cast<std::size_t>(c.sound)];
+        const auto col = drums && k.gm >= 0 ? gmColour(k.gm) : kitui::soundColour(c.sound);
+        const bool lit = lastName.isNotEmpty() && juce::String(k.name) == lastName;
+        const bool focus = kitFocusCell_ == c.string * 100 + c.fret;
+        const auto r = c.r.toFloat();
+        g.setColour(col.withAlpha(lit ? 0.9f : 0.16f)); g.fillRoundedRectangle(r, 7.0f);
+        g.setColour(focus ? P::text() : col.withAlpha(lit ? 1.0f : 0.55f)); g.drawRoundedRectangle(r.reduced(0.5f), 7.0f, focus ? 1.5f : 1.0f);
+        auto t = c.r.reduced(8, 0);
+        g.setFont(font(11.0f)); g.setColour(lit ? P::bg() : P::muted());
+        const int fw = static_cast<int>(std::ceil(juce::GlyphArrangement::getStringWidth(font(11.0f), c.fretText)));
+        g.drawText(c.fretText, t.removeFromLeft(fw), juce::Justification::centredLeft);
+        t.removeFromLeft(5);
+        g.setFont(font(12.0f, true)); g.setColour(lit ? P::bg() : P::text());
+        g.drawText(c.name, t, juce::Justification::centredLeft, true);
+        if (focus)
+            focusText = juce::String(c.string == 0 ? "Low E" : c.string == 5 ? "High E" : kStringNames[c.string]) + " string"
+                      + juce::String::fromUTF8(" \xc2\xb7 ") + (c.fret == 0 ? juce::String("open") : "fret " + juce::String(c.fret))
+                      + juce::String::fromUTF8(" \xe2\x86\x92 ") + juce::String(k.name);
+    }
+    if (kitList_.summary.isNotEmpty()) {
+        g.setFont(font(12.5f)); g.setColour(P::text2());
+        g.drawText(kitList_.summary, juce::Rectangle<int>(area.getX(), kitList_.summaryY, area.getWidth(), 20), juce::Justification::centredLeft, true);
+    }
+    if (kitScroll_ < kitScrollMax_) {   // more below: fade + arrow
+        auto fade = body.removeFromBottom(26).toFloat();
+        g.setGradientFill(juce::ColourGradient(P::surface().withAlpha(0.0f), 0.0f, fade.getY(), P::surface(), 0.0f, fade.getBottom(), false));
+        g.fillRect(fade);
+    }
+    }
+    // Caption: what's under the pointer / finger, else the last sound played, else a hint.
+    auto caption = area.withHeight(20);
+    if (kitScroll_ < kitScrollMax_) {   // more below
+        g.setColour(P::muted()); g.setFont(font(11.5f));
+        g.drawText(juce::String::fromUTF8("scroll for more \xe2\x86\x93"), caption.removeFromRight(110), juce::Justification::centredRight);
+    }
+    g.setFont(font(12.5f, focusText.isNotEmpty()));
+    if (focusText.isNotEmpty()) { g.setColour(P::text()); g.drawText(focusText, caption, juce::Justification::centredLeft, true); }
+    else if (lastName.isNotEmpty()) { g.setColour(P::text2()); g.drawText(juce::String::fromUTF8("Last played \xc2\xb7 ") + lastName, caption, juce::Justification::centredLeft, true); }
+    else if (!kitList_.chips.empty()) {
+        g.setColour(P::muted());
+        g.drawText(juce::String("Where each sound is: string, then fret") + juce::String::fromUTF8(" \xc2\xb7 other notes: ")
+                       + juce::String(kitui::unmappedLabel(kit_.unmapped)).toLowerCase(),
+                   caption, juce::Justification::centredLeft, true);
+    }
+}
+
+int SimpleView::kitCellAt_(juce::Point<int> p) const {
+    if (!kitListBody_.contains(p)) return -1;
+    for (const auto& c : kitList_.chips)
+        if (c.r.contains(p)) return c.string * 100 + c.fret;
+    return -1;
+}
+
+void SimpleView::mouseMove(const juce::MouseEvent& e) {
+    const bool chart = currentMode() == Mode::Talk && kitScene() && wave_.contains(e.getPosition());
+    const int cell = chart ? kitCellAt_(e.getPosition()) : -1;
+    if (cell != kitFocusCell_) { kitFocusCell_ = cell; repaint(wave_); }
+}
+
+void SimpleView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWheelDetails& w) {
+    if (currentMode() == Mode::Talk && kitScene() && wave_.contains(e.getPosition()) && kitScrollMax_ > 0) {
+        kitScroll_ = juce::jlimit(0, kitScrollMax_, kitScroll_ - juce::roundToInt(w.deltaY * 240.0f));
+        repaint(wave_);
+        return;
+    }
+    juce::Component::mouseWheelMove(e, w);
+}
+
+void SimpleView::mouseDrag(const juce::MouseEvent& e) {
+    if (currentMode() == Mode::Talk && kitScene() && wave_.contains(e.getMouseDownPosition()) && kitScrollMax_ > 0) {
+        if (kitDragStart_ < 0) kitDragStart_ = kitScroll_;
+        kitScroll_ = juce::jlimit(0, kitScrollMax_, kitDragStart_ - e.getDistanceFromDragStartY());
+        repaint(wave_);
+    }
+}
+
+void SimpleView::mouseUp(const juce::MouseEvent&) { kitDragStart_ = -1; }
+
+void SimpleView::mouseExit(const juce::MouseEvent&) {
+    if (kitFocusCell_ >= 0) { kitFocusCell_ = -1; repaint(wave_); }
+}
+
+// The older kit view: one lane per sound, the one that just played lit up.
+// Kept; the fret chart (paintKitChart_) replaced it on the main screen, 2026-12-06.
+void SimpleView::paintKitLanes_(juce::Graphics& g, juce::Rectangle<int> w) {
         const int n = static_cast<int>(kit_.sounds.size());
         const auto map = processor_.graph().keyedPlayer().map();
         const int lastIdx = processor_.graph().keyedPlayer().lastSoundIndex();
@@ -1510,25 +1751,7 @@ void SimpleView::paintCard(juce::Graphics& g) {
             g.setFont(font(10.0f, lit)); g.setColour(lit ? P::text() : P::muted());
             g.drawText(juce::String(k.name), lane.removeFromBottom(16).reduced(3, 0), juce::Justification::centred, true);
         }
-    } else if (m == Mode::Talk)  paintTalkWave(g, wave_);
-    if (m == Mode::Synth) {
-        button(replayBtn_, juce::String::fromUTF8("\xe2\x96\xb6  Replay ") + noteName(lastNoteMidi_ >= 0 ? lastNoteMidi_ : 40),
-               P::synth());
-        auto t = replayToggle_;
-        auto box = t.removeFromRight(20).withSizeKeepingCentre(18, 18).toFloat();
-        g.setColour(replayOnChange_ ? P::synth() : P::border2());
-        if (replayOnChange_) g.fillRoundedRectangle(box, 4.0f); else g.drawRoundedRectangle(box, 4.0f, 1.5f);
-        if (replayOnChange_) {
-            juce::Path tick; tick.startNewSubPath(box.getX() + 4, box.getCentreY()); tick.lineTo(box.getX() + 8, box.getBottom() - 5);
-            tick.lineTo(box.getRight() - 4, box.getY() + 5);
-            g.setColour(P::bg()); g.strokePath(tick, juce::PathStrokeType(2.0f));
-        }
-        g.setFont(font(13.0f)); g.setColour(P::text2());
-        g.drawText("Replay on change", t.withTrimmedRight(6), juce::Justification::centredRight);
-        paintSynthScope(g, wave_);
-    }
 }
-
 
 void SimpleView::paintSingWave(juce::Graphics& g, juce::Rectangle<int> r) {
     const auto groups = groupVowels(processor_.sungBankForUi());
@@ -1819,6 +2042,11 @@ juce::String SimpleView::outputText() const {
 // ---------------------------------------------------------------------------
 void SimpleView::mouseDown(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
+    if (currentMode() == Mode::Talk && kitScene() && wave_.contains(pt)) {   // kit fret chart: tap names a fret
+        kitFocusCell_ = kitCellAt_(pt);
+        repaint(wave_);
+        return;
+    }
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
     if (modeSwitch_.contains(pt)) {   // favourite tiles (were the Sing/Talk/Synth tabs)
         for (std::size_t i = 0; i < favTileRects_.size(); ++i)
@@ -1975,7 +2203,7 @@ void SimpleView::applyPack(const Pack& pack) {
                 sayTypedText();
             }
         } else if (pack.mode == Pack::Mode::Kit) {
-            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah; kit_.glide = pack.glide; kit_.glideMs = pack.glideMs; kit_.legato = pack.legato; kit_.followLevel = pack.followLevel; kit_.letRing = pack.letRing;
+            kit_.sounds = pack.sounds; kit_.unmapped = pack.unmapped; kit_.tone = pack.tone; kit_.wah = pack.wah; kit_.glide = pack.glide; kit_.glideMs = pack.glideMs; kit_.legato = pack.legato; kit_.followLevel = pack.followLevel; kit_.letRing = pack.letRing; kit_.extra = pack.extra;
             installKit_();
         } else {
             processor_.setSynthSettings(pack.synth);
@@ -2520,12 +2748,12 @@ juce::String SimpleView::kitOutputText_() const {
             if (note >= k.lo && note <= k.hi) return juce::String(k.name);
         }
         if (kit_.unmapped == 0) return "Guitar";
-        if (kit_.unmapped == 3) return juce::String::fromUTF8("â");
+        if (kit_.unmapped == 3) return juce::String::fromUTF8("\xe2\x80\x93");
     }
     const auto map = kp.map();
     const int i = kp.lastSoundIndex();
     if (map && i >= 0 && i < static_cast<int>(map->sounds.size())) return juce::String(map->sounds[static_cast<std::size_t>(i)].name);
-    return juce::String::fromUTF8("â");
+    return juce::String::fromUTF8("\xe2\x80\x93");
 }
 
 void SimpleView::askAi() {

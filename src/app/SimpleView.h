@@ -27,6 +27,11 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
     void mouseDown(const juce::MouseEvent&) override;
+    void mouseMove(const juce::MouseEvent&) override;   // kit fret chart: name under the pointer
+    void mouseExit(const juce::MouseEvent&) override;
+    void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;   // kit list scrolls
+    void mouseDrag(const juce::MouseEvent&) override;
+    void mouseUp(const juce::MouseEvent&) override;
 
     // Drop a .gspeak or .sfz on the window to add it (design doc D23.2).
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
@@ -133,6 +138,25 @@ private:
     void paintCard(juce::Graphics&);
     void paintSingWave(juce::Graphics&, juce::Rectangle<int>);
     void paintTalkWave(juce::Graphics&, juce::Rectangle<int>);
+    // Kit: where each sound is on the guitar. One row per string, each fret that
+    // plays something labelled with its sound ("open Kick", "2 O.Hat").
+    void paintKitChart_(juce::Graphics&, juce::Rectangle<int>);
+    void paintKitLanes_(juce::Graphics&, juce::Rectangle<int>);   // the older view (one lane per sound), kept
+    int  kitCellAt_(juce::Point<int>) const;                      // string * 100 + fret under p, -1 none
+    struct KitList {
+        struct Chip { juce::Rectangle<int> r; int string = 0, fret = 0, sound = 0; juce::String name, fretText; };
+        struct Row { int string = 0, y = 0; };
+        std::vector<Chip> chips;
+        std::vector<Row> rows;
+        juce::String summary;     // range sounds (instruments): one line
+        int summaryY = 0, height = 0;
+    };
+    KitList kitListLayout_(juce::Rectangle<int> area) const;
+    KitList kitList_;             // as last painted (hit testing)
+    int kitScroll_ = 0, kitScrollMax_ = 0, kitDragStart_ = -1;   // kit list scrolling
+    juce::Rectangle<int> kitListBody_;   // the visible (scrolling) part
+    int kitListH_ = 0;            // height resized() gave it (the timer re-lays out when the kit changes)
+    int  kitFocusCell_ = -1;                                      // hovered / tapped cell
     void paintSynthScope(juce::Graphics&, juce::Rectangle<int>);
 
     PluginProcessor& processor_;
