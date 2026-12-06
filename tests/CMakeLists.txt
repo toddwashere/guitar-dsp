@@ -54,6 +54,7 @@ add_executable(guitar_dsp_tests
     unit/audio/test_formant.cpp
     unit/audio/test_formant_modulator.cpp
     unit/audio/test_onset_detector.cpp
+    unit/audio/test_keyed_player_v2.cpp
     unit/audio/test_word_aligner.cpp
     unit/audio/test_engine_aligner.cpp
     unit/audio/test_talk_slicing.cpp

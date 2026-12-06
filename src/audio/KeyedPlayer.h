@@ -35,6 +35,11 @@ public:
         int         root = 40;     // pitch the recording was made at
         bool        followPitch = true;
         float       gain = 1.0f;
+        // Kit format v2 (design doc §24).
+        double      loopStart = -1.0, loopEnd = -1.0;   // sustain loop in clip samples (-1 none)
+        int         gm = -1;           // GM percussion key (drum kits)
+        int         chokeGroup = -1;   // sounds in the same group cut each other (hi-hats)
+        bool hasLoop() const noexcept { return loopStart >= 0.0 && loopEnd > loopStart; }
     };
     struct Map {
         std::vector<Sound> sounds;
@@ -47,6 +52,8 @@ public:
         bool  followLevel = false;  // the sound's volume follows your strings (mute = silence)
         bool  letRing = false;      // notes overlap (let-ring riffs); the newest pluck is found
                                     // by what changed, not by the loudest string
+        bool  sustainHold = false;  // sounds with a loop keep looping while the string rings
+        float releaseMs = 150.0f;   // fade when a looping sound is released (strings muted / quiet)
     };
 
     KeyedPlayer() = default;
@@ -76,6 +83,9 @@ public:
     // Pure helper (unit-testable): which sound plays for `midi`, and the playback
     // rate. Returns -1 when the note plays the guitar or nothing.
     static int pick(const Map& m, int midi, double& rateOut);
+    // Which sound has GM percussion key `gmKey` (35-81), -1 none. For MIDI drum
+    // parts later; the guitar reaches the same sounds through lo/hi.
+    static int findGm(const Map& m, int gmKey);
 
 private:
     struct Voice {
@@ -84,6 +94,8 @@ private:
         float  gain = 0.0f, fade = 1.0f, fadeStep = 0.0f;   // fadeStep < 0: fading out
         int    midi = -1;
         unsigned age = 0;                                   // start order (let ring: steal oldest)
+        bool   loop = false;                                // looping its sustain (hold kits)
+        bool   wrapped = false;                             // has gone round the loop at least once
         bool   active() const { return sound != nullptr; }
     };
     void start_(int midi) noexcept;
@@ -146,7 +158,8 @@ private:
     float noteEnvPeak_ = 0.0f, wahOpen_ = 0.0f, wahOpenStep_ = 0.0f;
     float wahFollow_ = 0.0f, wahSmooth_ = 0.0f;           // smoothed plunger position
     float followAtk_ = 0.0f, followRel_ = 0.0f, wahSm_ = 0.0f;
-    float fadeOutStep_ = 0.0f, fadeInStep_ = 0.0f;
+    float fadeOutStep_ = 0.0f, fadeInStep_ = 0.0f, chokeStep_ = 0.0f;
+    int   quietAll_ = 0;              // samples the strings have been quiet (any kit)
     float glideCoef_ = 0.0f;
     float levelFollow_ = 0.0f, levelAtk_ = 0.0f, levelRel_ = 0.0f;
     struct Svf {   // TPT state-variable low-pass

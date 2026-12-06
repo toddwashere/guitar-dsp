@@ -154,12 +154,32 @@ inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     m.legato = p.legato;
     m.followLevel = p.followLevel;
     m.letRing = p.letRing;
+    m.sustainHold = p.sustainHold();
+    m.releaseMs = p.releaseMs();
+    const auto chokes = p.chokeGroups();
+    // Zones that share a recording share one clip.
+    std::vector<std::pair<const void*, audio::TTSClipPtr>> clips;
     for (const auto& k : p.sounds) {
         if (!k.samples || k.samples->empty()) continue;
         audio::KeyedPlayer::Sound s;
-        s.name = k.name; s.clip = toClip(k);
+        s.name = k.name;
+        auto it = std::find_if(clips.begin(), clips.end(), [&](const auto& c) { return c.first == k.samples.get(); });
+        if (it != clips.end()) s.clip = it->second;
+        else { s.clip = toClip(k); clips.emplace_back(k.samples.get(), s.clip); }
         s.lo = k.lo; s.hi = std::max(k.lo, k.hi); s.root = k.root;
         s.followPitch = k.followPitch; s.gain = k.gain;
+        // The clip keeps the file's sample rate (the player folds the rate
+        // difference into playback), so loop frames carry over unscaled.
+        // Too short (< 50 ms) or outside the clip: no loop.
+        const auto n = static_cast<double>(k.samples->size());
+        if (k.hasLoop() && static_cast<double>(k.loopEnd) <= n
+            && static_cast<double>(k.loopEnd - k.loopStart) >= 0.05 * k.sampleRate) {
+            s.loopStart = static_cast<double>(k.loopStart);
+            s.loopEnd = static_cast<double>(k.loopEnd);
+        }
+        s.gm = k.gm;
+        for (std::size_t g = 0; g < chokes.size() && s.gm >= 0; ++g)
+            if (std::find(chokes[g].begin(), chokes[g].end(), s.gm) != chokes[g].end()) { s.chokeGroup = static_cast<int>(g); break; }
         m.sounds.push_back(std::move(s));
     }
     return m;

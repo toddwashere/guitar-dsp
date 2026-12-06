@@ -28,6 +28,7 @@ void KeyedPlayer::prepare(double sampleRate, int /*blockSize*/) {
     wahSm_     = std::exp(-1.0f / static_cast<float>(sampleRate_ * 0.012));
     fadeOutStep_ = 1.0f / static_cast<float>(sampleRate_ * 0.045);   // overlap old and new sounds
     fadeInStep_  = 1.0f / static_cast<float>(sampleRate_ * 0.004);
+    chokeStep_   = 1.0f / static_cast<float>(sampleRate_ * 0.010);   // choke groups: ~10 ms
     newNote_.prepare(sampleRate_);
     muteHold_ = static_cast<int>(sampleRate_ * 0.06);
     ringLockout_ = static_cast<int>(sampleRate_ * 0.04);
@@ -50,7 +51,7 @@ void KeyedPlayer::reset() {
     currentMidi_ = -1;
     stableNote_ = staleNote_ = prevBlockMidi_ = -1; stableSamples_ = 0;
     fastEnv_ = slowEnv_ = 0.0f; relArmed_ = true; sinceRelOnset_ = 1 << 20;
-    newNote_.reset(); quietSamples_ = 0;
+    newNote_.reset(); quietSamples_ = 0; quietAll_ = 0;
     playingSound_ = -1; noteEnvPeak_ = 0.0f; wahOpen_ = 0.0f; wahFollow_ = wahSmooth_ = 0.0f; levelFollow_ = 0.0f;
     toneF_ = toneF2_ = wahF_ = Svf{};
     guitarGain_ = guitarTarget_ = 1.0f;
@@ -100,6 +101,13 @@ int KeyedPlayer::pick(const Map& m, int midi, double& rate) {
     if (best >= 0 && m.unmapped == Unmapped::NearestPitched)
         rate = std::pow(2.0, (midi - m.sounds[static_cast<std::size_t>(best)].root) / 12.0);
     return best;
+}
+
+int KeyedPlayer::findGm(const Map& m, int gmKey) {
+    if (gmKey < 0) return -1;
+    for (std::size_t i = 0; i < m.sounds.size(); ++i)
+        if (m.sounds[i].gm == gmKey && m.sounds[i].clip && !m.sounds[i].clip->samples.empty()) return static_cast<int>(i);
+    return -1;
 }
 
 void KeyedPlayer::start_(int midi) noexcept {
@@ -152,6 +160,11 @@ void KeyedPlayer::start_(int midi) noexcept {
             if (v.active() && v.fadeStep >= 0.0f) v.fadeStep = -fadeOutStep_;
     }
     if (idx >= 0) {
+        // Choke groups (drum kits): a closed hi-hat cuts the ringing open one.
+        const int choke = active_->sounds[static_cast<std::size_t>(idx)].chokeGroup;
+        if (choke >= 0)
+            for (auto& v : voices_)
+                if (v.active() && v.sound->chokeGroup == choke) v.fadeStep = std::min(v.fadeStep, -chokeStep_);
         // Free voice if any, else the quietest (the oldest fading one).
         Voice* pickV = nullptr;
         for (auto& v : voices_) if (!v.active()) { pickV = &v; break; }
@@ -167,6 +180,9 @@ void KeyedPlayer::start_(int midi) noexcept {
         slot.gain = slot.sound->gain;
         slot.fade = 0.0f;
         slot.fadeStep = fadeInStep_;      // > 0: fading in
+        slot.loop = active_->sustainHold && slot.sound->hasLoop()
+                 && slot.sound->loopEnd <= static_cast<double>(slot.sound->clip->samples.size());
+        slot.wrapped = false;
     }
     const bool unmappedGuitar = idx < 0 && (!active_ || active_->unmapped == Unmapped::Guitar);
     guitarTarget_ = unmappedGuitar ? 1.0f : 0.0f;
@@ -195,6 +211,8 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
     const float wahAmt = std::clamp(active_->wah, 0.0f, 1.0f);
     const bool  glide = active_->glide && !active_->letRing && detectedHz > 30.0f;
     const double gCoef = std::exp(-1.0 / (sampleRate_ * std::clamp(static_cast<double>(active_->glideMs), 1.0, 500.0) / 1000.0));
+    // Looping sounds fade over the kit's release time when let go.
+    const float relStep = 1.0f / static_cast<float>(sampleRate_ * std::clamp(static_cast<double>(active_->releaseMs), 10.0, 3000.0) / 1000.0);
 
     for (std::size_t i = 0; i < n; ++i) {
         const float x = in[i];
@@ -205,6 +223,12 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
 
         const bool ring = active_->letRing;
         ++clock_;
+        // A looping sound plays only while the strings ring: once they have been
+        // quiet for a moment (muted, or the note died away) it fades out. This
+        // also means no voice can loop on forever over silence.
+        quietAll_ = fastEnv_ < 0.0025f ? quietAll_ + 1 : 0;
+        if (quietAll_ >= muteHold_)
+            for (auto& v : voices_) if (v.active() && v.loop && v.fadeStep >= 0.0f) v.fadeStep = -relStep;
         // Pick attacks (high-frequency click) or low-string plucks (low-band jump).
 #ifdef KP_NO_LOW
         const bool attack = attackOnset_(x);
@@ -216,7 +240,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             // Strings muted: let everything fade (notes ring only while you let them).
             quietSamples_ = fastEnv_ < 0.0025f ? quietSamples_ + 1 : 0;
             if (quietSamples_ == muteHold_)
-                for (auto& v : voices_) if (v.active() && v.fadeStep >= 0.0f) v.fadeStep = -muteFadeStep_;
+                for (auto& v : voices_) if (v.active() && v.fadeStep >= 0.0f) v.fadeStep = v.loop ? -relStep : -muteFadeStep_;
             if (attack) newNote_.markOnset();
             while (newNote_.hasResult()) {
                 const auto r = newNote_.popResult();
@@ -273,10 +297,21 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             if (!v.active()) continue;
             const auto& s = v.sound->clip->samples;
             const auto i0 = static_cast<std::size_t>(v.pos);
-            if (i0 + 2 >= s.size()) { v = Voice{}; continue; }
+            float xm1, x0, x1, x2;
+            if (v.loop) {
+                // Sustain loop: read across the seam (indices wrap loopEnd -> loopStart),
+                // so the interpolation sees the loop as one continuous wave.
+                const auto ls = static_cast<std::size_t>(v.sound->loopStart), le = static_cast<std::size_t>(v.sound->loopEnd);
+                const std::size_t len = le - ls;
+                auto at = [&](std::size_t j) { return j >= le ? s[j - len] : s[j]; };
+                x0 = at(i0); x1 = at(i0 + 1); x2 = at(i0 + 2);
+                xm1 = i0 == 0 ? x0 : (v.wrapped && i0 == ls) ? s[le - 1] : s[i0 - 1];
+            } else {
+                if (i0 + 2 >= s.size()) { v = Voice{}; continue; }
+                xm1 = i0 > 0 ? s[i0 - 1] : s[i0]; x0 = s[i0]; x1 = s[i0 + 1]; x2 = s[i0 + 2];
+            }
             // 4-point Hermite: cleaner than linear when a sound is pitched up.
             const float t = static_cast<float>(v.pos - static_cast<double>(i0));
-            const float xm1 = i0 > 0 ? s[i0 - 1] : s[i0], x0 = s[i0], x1 = s[i0 + 1], x2 = s[i0 + 2];
             const float c1 = 0.5f * (x1 - xm1), c2 = xm1 - 2.5f * x0 + 2.0f * x1 - 0.5f * x2,
                         c3 = 0.5f * (x2 - xm1) + 1.5f * (x0 - x1);
             y += (((c3 * t + c2) * t + c1) * t + x0) * v.gain * v.fade;
@@ -288,6 +323,10 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
                 v.rate = gCoef * v.rate + (1.0 - gCoef) * target;
             }
             v.pos += v.rate;
+            if (v.loop && v.pos >= v.sound->loopEnd) {   // keep the fraction: no jump in phase
+                v.pos -= v.sound->loopEnd - v.sound->loopStart;
+                v.wrapped = true;
+            }
             if (v.fadeStep < 0.0f) { v.fade += v.fadeStep; if (v.fade <= 0.0f) v = Voice{}; }
             else if (v.fadeStep > 0.0f) { v.fade += v.fadeStep; if (v.fade >= 1.0f) { v.fade = 1.0f; v.fadeStep = 0.0f; } }
         }
