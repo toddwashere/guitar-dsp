@@ -562,7 +562,7 @@ public:
                                  list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
                 return;
             }
-            const bool noneSaved = chip_ == 5 && search_.isEmpty();
+            const bool noneSaved = chip_ == 6 && search_.isEmpty();
             g.drawFittedText(noneSaved ? juce::String::fromUTF8("Nothing saved yet. Use \xe2\x8b\xaf \xe2\x80\xba Save as your own to keep a sound here.")
                                        : juce::String("No sounds match"),
                              list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
@@ -578,7 +578,7 @@ public:
         search_.setBounds(r.removeFromTop(44));
         r.removeFromTop(10);
         auto chips = r.removeFromTop(32);
-        const int gap = 6, w = (chips.getWidth() - gap * 5) / 6;
+        const int n = static_cast<int>(chipRects_.size()), gap = 5, w = (chips.getWidth() - gap * (n - 1)) / n;
         for (auto& c : chipRects_) { c = chips.removeFromLeft(w); chips.removeFromLeft(gap); }
         r.removeFromTop(8);
         list_.setBounds(r);
@@ -685,18 +685,18 @@ private:
     juce::String shownPreview_;
     bool previewLoading_ = false;
 
-    // Chips: 0 All, 1 favourites (star), 2 Sing, 3 Talk, 4 Synth, 5 Mine.
-    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Sing", "Talk", "Synth", "Mine"}; return n[i]; }
+    // Chips: 0 All, 1 favourites (star), 2 Sing, 3 Talk, 4 Synth, 5 Kits, 6 Mine.
+    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Sing", "Talk", "Synth", "Kits", "Mine"}; return n[i]; }
     static juce::Colour chipColour(int i) {
-        switch (i) { case 1: return P::star(); case 2: return P::sing(); case 3: return P::talk(); case 4: return P::synth(); default: return P::text2(); }
+        switch (i) { case 1: return P::star(); case 2: return P::sing(); case 3: return P::talk(); case 4: return P::synth(); case 5: return P::kit(); default: return P::text2(); }
     }
     bool matches(const Entry& e) const {
         if (!e.pick) return false;                           // the "no match" note
         if (chip_ == 1 && !e.favourite) return false;
-        if (chip_ == 5 && !e.mine) return false;
-        if (chip_ >= 2 && chip_ <= 4 && e.kind != chipName(chip_)) return false;
+        if (chip_ == 6 && !e.mine) return false;
+        if (chip_ >= 2 && chip_ <= 5 && e.kind != chipName(chip_)) return false;
         if (e.kind.isEmpty() && chip_ != 0 && !(chip_ == 1 && e.favourite)) return false;   // actions under All
-        const auto hay = (e.name + " " + e.kind + " " + e.detail + " " + e.search).toLowerCase();
+        const auto hay = (e.name + " " + e.kind + " " + e.badge + " " + e.detail + " " + e.search).toLowerCase();
         for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
             if (word.isNotEmpty() && !hay.contains(word)) return false;
         return true;
@@ -759,11 +759,12 @@ private:
         g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 12.0f, 1.0f);
         r.reduce(12, 0);
         // Badge.
-        auto badge = r.removeFromLeft(58).withSizeKeepingCentre(58, 22);
+        auto badge = r.removeFromLeft(78).withSizeKeepingCentre(78, 22);
         if (e.kind.isNotEmpty()) {
             g.setColour(e.colour.withAlpha(0.18f)); g.fillRoundedRectangle(badge.toFloat(), 11.0f);
-            g.setColour(e.colour); g.setFont(font(11.0f, true));
-            g.drawText(e.kind.toUpperCase(), badge, juce::Justification::centred);
+            g.setColour(e.colour); g.setFont(font(10.5f, true));
+            g.drawFittedText((e.badge.isNotEmpty() ? e.badge : e.kind).toUpperCase(), badge.reduced(4, 0),
+                             juce::Justification::centred, 1, 0.8f);
         } else {
             g.setColour(P::muted()); g.setFont(font(20.0f));
             g.drawText("+", badge, juce::Justification::centred);
@@ -808,7 +809,7 @@ private:
     juce::ListBox list_ {"Sounds"};
     juce::TextButton done_ {"Done"};
     juce::Rectangle<int> title_;
-    std::array<juce::Rectangle<int>, 6> chipRects_;
+    std::array<juce::Rectangle<int>, 7> chipRects_;
     int chip_ = 0;
     std::vector<Entry> all_;
     std::size_t base_ = 0;           // all_ beyond this is the "no match" note
@@ -2126,8 +2127,20 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
     using Entry = SoundEntry;
     std::vector<Entry> out;
     const std::string curId = currentMode() == Mode::Other ? std::string() : currentPack().id;
-    auto kindOf = [](Pack::Mode m) { return m == Pack::Mode::Sing ? "Sing" : m == Pack::Mode::Synth ? "Synth" : "Talk"; };
-    auto colourOf = [](Pack::Mode m) { return m == Pack::Mode::Sing ? P::sing() : m == Pack::Mode::Synth ? P::synth() : P::talk(); };
+    auto kindOf = [](Pack::Mode m) {
+        return m == Pack::Mode::Sing ? "Sing" : m == Pack::Mode::Synth ? "Synth" : m == Pack::Mode::Kit ? "Kits" : "Talk"; };
+    auto colourOf = [](Pack::Mode m) {
+        return m == Pack::Mode::Sing ? P::sing() : m == Pack::Mode::Synth ? P::synth() : m == Pack::Mode::Kit ? P::kit() : P::talk(); };
+    // What a kit is, on its badge: Drums, Instrument, or Sounds (effects, voices).
+    // v2 kits say (kitType); older ones count: mostly pitched sounds = an instrument.
+    auto kitBadge = [](const Pack& p) -> juce::String {
+        const auto t = p.kitType();
+        if (t == "drums") return "Drums";
+        if (t == "melodic") return "Instrument";
+        std::size_t pitched = 0;
+        for (const auto& k : p.sounds) if (k.followPitch) ++pitched;
+        return !p.sounds.empty() && pitched * 2 > p.sounds.size() ? "Instrument" : "Sounds";
+    };
     // Kits list manifests only; they get their audio when picked.
     auto pick = [this](Pack p) {
         if (p.mode == Pack::Mode::Kit && p.file.existsAsFile()) {
@@ -2143,11 +2156,15 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
         Entry e;
         e.name = juce::String(p.name); e.kind = kindOf(p.mode); e.detail = std::move(detail);
         if (p.mode == Pack::Mode::Kit) {
-            // Kit format v2: size and description on the detail line, a ▶︎ for the demo.
+            e.badge = kitBadge(p);
+            // Kit format v2: family, size and description on the detail line, a ▶︎ for the demo.
             const auto desc = juce::String(p.description());
-            if (desc.isNotEmpty() && p.file.existsAsFile())
-                e.detail = (mine ? juce::String::fromUTF8("Yours \xc2\xb7 ") : juce::String())
-                         + juce::File::descriptionOfSizeInBytes(p.file.getSize()) + juce::String::fromUTF8(" \xc2\xb7 ") + desc;
+            const auto dot = juce::String::fromUTF8(" \xc2\xb7 ");
+            if (desc.isNotEmpty() && p.file.existsAsFile()) {
+                const auto cat = juce::String(p.category());
+                e.detail = (mine ? "Yours" + dot : juce::String()) + (cat.isNotEmpty() ? cat + dot : juce::String())
+                         + juce::File::descriptionOfSizeInBytes(p.file.getSize()) + dot + desc;
+            }
             if (p.hasPreview()) e.previewFile = p.file;
             e.search = juce::String(p.category()) + " " + juce::String(p.kitType());
             if (auto* tags = p.extra.getProperty("tags", {}).getArray())
@@ -2231,7 +2248,7 @@ juce::StringArray SimpleView::favouriteKeys_(const std::vector<SoundEntry>& entr
     auto& prefs = processor_.appPreferences();
     if (prefs.hasFavouriteSounds()) return prefs.favouriteSounds();
     juce::StringArray keys {kFavTypeWords};
-    const std::pair<const char*, const char*> wanted[] = {{"Sing", "Mighty Man"}, {"Talk", "Cartoon Foley"}, {"Synth", "Talking Wah"}};
+    const std::pair<const char*, const char*> wanted[] = {{"Sing", "Mighty Man"}, {"Kits", "Cartoon Foley"}, {"Synth", "Talking Wah"}};
     for (const auto& [kind, name] : wanted)
         for (const auto& e : entries)
             if (e.kind == kind && e.name == name && e.key.isNotEmpty()) { keys.add(e.key); break; }
@@ -2295,7 +2312,7 @@ void SimpleView::paintFavourites_(juce::Graphics& g) {
         g.setColour(on ? e.colour : P::border()); g.drawRoundedRectangle(bf, 12.0f, on ? 1.5f : 1.0f);
         auto t = b.reduced(10, 7);
         g.setColour(e.colour); g.setFont(font(10.0f, true));
-        g.drawText((e.kind.isNotEmpty() ? e.kind : e.tileKind).toUpperCase(), t.removeFromTop(14), juce::Justification::centredLeft);
+        g.drawText((e.badge.isNotEmpty() ? e.badge : e.kind.isNotEmpty() ? e.kind : e.tileKind).toUpperCase(), t.removeFromTop(14), juce::Justification::centredLeft);
         g.setColour(on ? P::text() : P::text2()); g.setFont(font(13.5f, true));
         g.drawFittedText(e.tileName.isNotEmpty() ? e.tileName : e.name, t, juce::Justification::centredLeft, 1, 0.85f);
     }

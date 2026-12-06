@@ -72,6 +72,11 @@ void KitDemo::timerCallback() {
         case 2: if (ticks_ > 5) { snapshot("v2_sounds_flute"); view->showSoundsForDemo("drums", 0); step_ = 3; ticks_ = 0; } break;
         case 3: if (ticks_ > 5) {
             snapshot("v2_sounds_drums");
+            view->showSoundsForDemo({}, 5);   // the Kits chip
+            step_ = 31; ticks_ = 0;
+        } break;
+        case 31: if (ticks_ > 5) {
+            snapshot("v2_sounds_kits");
             view->showSoundsForDemo("acoustic studio", 0);
             step_ = 4; ticks_ = 0;
         } break;
@@ -109,8 +114,9 @@ void KitDemo::timerCallback() {
             log("muted, tapped Flute's preview, playing: " + juce::String(p_.kitPreviewPlaying() ? "YES (bug)" : "no"));
             p_.setOutputMuted(false);
             view->showSoundsForDemo({}, -1);
-            step_ = 99;
+            step_ = 9; ticks_ = 0;
         } break;
+        case 9: if (ticks_ > 3) { snapshot("v2_main"); step_ = 99; } break;
         default:
             stopTimer();
             p_.setOutputMuted(savedMuted_);

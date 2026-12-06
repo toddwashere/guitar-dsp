@@ -46,10 +46,11 @@ public:
         juce::String tileKind;             // badge on a tile, when `kind` is empty (actions)
         juce::File   previewFile;          // kit with a listening demo (▶︎ on its row); empty = none
         juce::String search;               // more words search matches (category, tags)
+        juce::String badge;                // badge text when not `kind` (kits: Drums / Instrument / Sounds)
     };
 
-    // QA demo: open the Sounds list with a search and filter chip (0 All, 1 Sing,
-    // 2 Talk, 3 Synth, 4 Mine); empty search and chip < 0 closes it.
+    // QA demo: open the Sounds list with a search and filter chip (0 All, 1 ★,
+    // 2 Sing, 3 Talk, 4 Synth, 5 Kits, 6 Mine); empty search and chip < 0 closes it.
     void showSoundsForDemo(const juce::String& search, int chip);
     void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i
     juce::String favouriteNameForDemo(int i) const;
@@ -69,6 +70,7 @@ public:
         static juce::Colour sing()    { return juce::Colour(0xff2fd3b5); }
         static juce::Colour talk()    { return juce::Colour(0xff3eafff); }
         static juce::Colour synth()   { return juce::Colour(0xffff9a3c); }
+        static juce::Colour kit()     { return juce::Colour(0xffc792ff); }   // Speak Kits (sounds on notes)
         static juce::Colour danger()  { return juce::Colour(0xffff7a70); }
         static juce::Colour star()    { return juce::Colour(0xffffd257); }
     };
