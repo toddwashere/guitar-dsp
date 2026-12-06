@@ -96,6 +96,10 @@ public:
     float getInputPeak()  const noexcept { return inputPeak_.load(std::memory_order_relaxed); }
     float getOutputPeak() const noexcept { return outputPeak_.load(std::memory_order_relaxed); }
     float getGateGain()   const noexcept { return gateGain_.load(std::memory_order_relaxed); }
+    // Loudest sample since the last call (linear), so a UI polling at 10-30 Hz
+    // never misses a short peak between blocks. One reader: the editor's timer.
+    float takeInputPeakMax()  noexcept { return inputPeakMax_.exchange(0.0f, std::memory_order_relaxed); }
+    float takeOutputPeakMax() noexcept { return outputPeakMax_.exchange(0.0f, std::memory_order_relaxed); }
     int   getLastInputChannelCount()  const noexcept { return lastInputChannels_.load(std::memory_order_relaxed); }
     int   getLastOutputChannelCount() const noexcept { return lastOutputChannels_.load(std::memory_order_relaxed); }
 
@@ -603,6 +607,8 @@ private:
     float kitPrevFade_ = 1.0f, kitPrevFadeStep_ = 0.0f, kitPrevInEnv_ = 0.0f;
     std::atomic<float> inputPeak_   {0.0f};
     std::atomic<float> outputPeak_  {0.0f};
+    std::atomic<float> inputPeakMax_  {0.0f};   // raised by the audio thread, cleared by takeInputPeakMax
+    std::atomic<float> outputPeakMax_ {0.0f};
     std::atomic<float> gateGain_    {1.0f};
 
     // View-only toggles for the editor (message thread). Don't persist.

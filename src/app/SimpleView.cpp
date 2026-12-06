@@ -1252,6 +1252,7 @@ void SimpleView::timerCallback() {
     }
     if (sceneId != lastSceneId_) {
         lastSceneId_ = sceneId;
+        resetPeakHold_();   // new patch: start the peak readouts fresh
         settleUntil_ = juce::Time::currentTimeMillis() + 1200;   // mix/voice settle after a mode switch
         if (kitScene()) {
             if (auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)]; slot && kit_.sounds.empty()) {
@@ -1277,6 +1278,15 @@ void SimpleView::timerCallback() {
     }
 
     inLevel_  = 0.8f * inLevel_  + 0.2f * gainToMeter(processor_.getInputPeak());
+    {   // Peak hold: the loudest level since the last reset (patch change or click).
+        const float inDb  = juce::Decibels::gainToDecibels(processor_.takeInputPeakMax(),  -100.0f);
+        const float outDb = juce::Decibels::gainToDecibels(processor_.takeOutputPeakMax(), -100.0f);
+        if (inDb > inPeakHoldDb_ + 0.05f || outDb > outPeakHoldDb_ + 0.05f) {
+            inPeakHoldDb_  = std::max(inPeakHoldDb_, inDb);
+            outPeakHoldDb_ = std::max(outPeakHoldDb_, outDb);
+            repaint(card_);
+        }
+    }
     const float out = gainToMeter(processor_.getOutputPeak());
     outLevel_ = out > outLevel_ ? out : 0.85f * outLevel_ + 0.15f * out;
     if (volumeDrop_->isVisible()) volume_->setLevel(outLevel_, std::max(outLevel_, out));
@@ -1634,10 +1644,35 @@ void SimpleView::paintCard(juce::Graphics& g) {
     g.drawText(phraseDone ? juce::String::fromUTF8("End of phrase \xc2\xb7 guitar only")
                           : juce::String(listening ? "Listening" : "Waiting for guitar"),
                status.withTrimmedLeft(14), juce::Justification::centredLeft);
-    auto meter = status.removeFromRight(110).withSizeKeepingCentre(110, 6).toFloat();
-    g.drawText("In", status.removeFromRight(24), juce::Justification::centredRight);
-    g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(meter, 3.0f);
-    g.setColour(P::meter()); g.fillRoundedRectangle(meter.withWidth(meter.getWidth() * inLevel_), 3.0f);
+    // In and Out meters, each with a peak-hold readout like Logic's: the loudest
+    // level (dBFS) since the patch changed. Amber from -6, red from -1 (about to
+    // clip). Click a readout to reset both.
+    {
+        const int avail = status.getWidth() - 150;   // leave room for the status text
+        const int mw = juce::jlimit(36, 110, avail / 2 - 84);
+        auto meterGroup = [&](const juce::String& label, float level, float holdDb, juce::Rectangle<int>& peakRect) {
+            peakRect = status.removeFromRight(46).withSizeKeepingCentre(46, 20);
+            auto m = status.removeFromRight(mw).withSizeKeepingCentre(mw, 6).toFloat();
+            g.setFont(font(12.0f));
+            g.setColour(P::muted());
+            g.drawText(label, status.removeFromRight(30).withTrimmedRight(6), juce::Justification::centredRight);
+            g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(m, 3.0f);
+            g.setColour(P::meter()); g.fillRoundedRectangle(m.withWidth(m.getWidth() * level), 3.0f);
+            const bool any = holdDb > -99.0f;
+            const auto holdCol = holdDb >= -1.0f ? P::danger() : holdDb > -6.0f ? P::synth() : P::text2();
+            if (any) {   // tick where the peak reached
+                const float x = m.getX() + m.getWidth() * gainToMeter(juce::Decibels::decibelsToGain(holdDb));
+                g.setColour(holdCol);
+                g.fillRect(juce::jlimit(m.getX(), m.getRight() - 2.0f, x - 1.0f), m.getY() - 2.0f, 2.0f, m.getHeight() + 4.0f);
+            }
+            g.setColour(any ? holdCol : P::dim());
+            g.drawText(any ? juce::String(holdDb, 1) : juce::String::fromUTF8("\xe2\x80\x93"),
+                       peakRect, juce::Justification::centredRight);
+            status.removeFromRight(10);
+        };
+        meterGroup("Out", outLevel_, outPeakHoldDb_, outPeakRect_);
+        meterGroup("In", inLevel_, inPeakHoldDb_, inPeakRect_);
+    }
 
     // Big readout: note -> what it produced.
     auto ro = readout_;
@@ -2242,6 +2277,7 @@ juce::String SimpleView::outputText() const {
 // ---------------------------------------------------------------------------
 void SimpleView::mouseDown(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
+    if (inPeakRect_.contains(pt) || outPeakRect_.contains(pt)) { resetPeakHold_(); return; }   // like Logic: click the peak to clear it
     if (currentMode() == Mode::Talk && kitScene() && wave_.contains(pt)) {   // kit fret chart: tap names a fret
         kitFocusCell_ = kitCellAt_(pt);
         repaint(wave_);
@@ -2373,6 +2409,7 @@ juce::String SimpleView::packName() const {
 }
 
 void SimpleView::applyPack(const Pack& pack) {
+    resetPeakHold_();   // new patch (kit, voice, synth): start the peak readouts fresh
     const Mode want = pack.mode == Pack::Mode::Sing ? Mode::Sing
                     : (pack.mode == Pack::Mode::Talk || pack.mode == Pack::Mode::Kit) ? Mode::Talk : Mode::Synth;
     const bool isKit = pack.mode == Pack::Mode::Kit;

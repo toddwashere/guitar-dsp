@@ -197,6 +197,11 @@ private:
 
     // Live values (refreshed by the timer).
     float inLevel_ = 0.0f, outLevel_ = 0.0f;
+    // Peak hold (dBFS, -100 = nothing yet), like Logic's channel-strip peak
+    // readout: the loudest level since the patch changed. Click to reset.
+    float inPeakHoldDb_ = -100.0f, outPeakHoldDb_ = -100.0f;
+    juce::Rectangle<int> inPeakRect_, outPeakRect_;
+    void resetPeakHold_() { inPeakHoldDb_ = outPeakHoldDb_ = -100.0f; repaint(card_); }
     int lastNoteMidi_ = -1;
     int lastSceneId_ = -2;
     juce::int64 settleUntil_ = 0;

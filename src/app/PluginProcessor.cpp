@@ -2238,6 +2238,14 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
 
     inputPeak_.store(inPeak, std::memory_order_relaxed);
     outputPeak_.store(outPeak, std::memory_order_relaxed);
+    {   // Running max for the UI's peak-hold readouts (lock-free, no allocation).
+        auto raise = [](std::atomic<float>& a, float v) {
+            float cur = a.load(std::memory_order_relaxed);
+            while (v > cur && !a.compare_exchange_weak(cur, v, std::memory_order_relaxed)) {}
+        };
+        raise(inputPeakMax_, inPeak);
+        raise(outputPeakMax_, outPeak);
+    }
     gateGain_.store(graph_.input().currentGateGain(), std::memory_order_relaxed);
 
     // Silence-watchdog publish (read by SilenceWatchdog::timerCallback at 4 Hz).
