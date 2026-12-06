@@ -20,7 +20,9 @@ namespace guitar_dsp::app {
 // the app's own "replay last note" (a real recorded pluck mixed into the input)
 // and saves a screenshot of the window after every pluck. Results go to
 // report.json + report.txt in the folder; the app then restores the settings
-// it changed and quits. Never runs unless the variable is set.
+// it changed and quits. Last, it checks Bypass: a pluck with Bypass on (raw
+// guitar out), then one with it off (the voice again).
+// GUITAR_SPEAK_TALK_DEMO_QUICK=1 runs only the first sentence (words). Never runs unless the variable is set.
 class TalkDemo : private juce::Timer {
 public:
     TalkDemo(PluginProcessor& p, juce::Component& window, juce::File outDir,
@@ -29,7 +31,8 @@ public:
 
 private:
     struct Run { std::string text; int setting; };   // 0 words, 1 syllables, 2 one word at a time
-    enum class Step { Start, WaitScene, Say, WaitInstall, Pluck, WaitPluck, EndPluck, WaitEndPluck, Settle, Next, Done };
+    enum class Step { Start, WaitScene, Say, WaitInstall, Pluck, WaitPluck, EndPluck, WaitEndPluck, Settle, Next,
+                      BypassOn, WaitBypassOn, BypassOff, WaitBypassOff, Done };
 
     void timerCallback() override;
     void snapshot(const juce::String& name);
@@ -53,6 +56,7 @@ private:
     juce::String tag_;
     juce::var report_;
     juce::var runReport_;
+    juce::var bypassReport_;
     juce::String text_;
 
     // Restored at the end.

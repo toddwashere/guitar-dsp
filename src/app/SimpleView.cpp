@@ -159,6 +159,37 @@ private:
 };
 
 // ---------------------------------------------------------------------------
+// BypassPill: next to the volume. On = the raw guitar goes straight to the
+// output (volume still applies); lit amber with "Bypassed" so it can't be
+// mistaken for the effect.
+class SimpleView::BypassPill : public juce::Component {
+public:
+    explicit BypassPill(PluginProcessor& p) : p_(p) {
+        setTitle("Bypass");
+        setDescription("Send the raw guitar straight to the output");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    }
+    void refresh() { if (p_.isBypassed() != shown_) repaint(); }
+    void paint(juce::Graphics& g) override {
+        shown_ = p_.isBypassed();
+        const auto r = getLocalBounds().toFloat().reduced(0.5f);
+        const auto amber = P::synth();
+        g.setColour(shown_ ? amber.withAlpha(0.18f) : P::surface());
+        g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
+        g.setColour(shown_ ? amber : P::border2());
+        g.drawRoundedRectangle(r, r.getHeight() * 0.5f, shown_ ? 1.5f : 1.0f);
+        g.setColour(shown_ ? amber : P::text2());
+        g.setFont(font(13.0f, shown_));
+        g.drawText(shown_ ? "Bypassed" : "Bypass", getLocalBounds(), juce::Justification::centred);
+    }
+    void mouseDown(const juce::MouseEvent&) override { p_.setBypassed(!p_.isBypassed()); repaint(); }
+
+private:
+    PluginProcessor& p_;
+    bool shown_ = false;
+};
+
+// ---------------------------------------------------------------------------
 // VolumePill: speaker (tap = mute) + volume bar that is also the live output
 // meter + the set level in dB. Muted: crossed speaker, greyed value.
 class SimpleView::VolumePill : public juce::Component {
@@ -335,6 +366,8 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
 
     volume_ = std::make_unique<VolumePill>(processor_);
     addAndMakeVisible(*volume_);
+    bypass_ = std::make_unique<BypassPill>(processor_);
+    addAndMakeVisible(*bypass_);
 
     sensitivity_ = std::make_unique<LabeledSlider>("Sensitivity", -60.0, 0.0, 1.0,
         [](double v) { return juce::String(static_cast<int>(v)) + " dB"; });
@@ -558,6 +591,7 @@ void SimpleView::timerCallback() {
     const float out = gainToMeter(processor_.getOutputPeak());
     outLevel_ = out > outLevel_ ? out : 0.85f * outLevel_ + 0.15f * out;
     volume_->setLevel(outLevel_, std::max(outLevel_, out));
+    bypass_->refresh();   // host bypass can change it too
 
     const int midi = processor_.detectedNoteMidi();
     if (midi >= 0) lastNoteMidi_ = midi;
@@ -637,7 +671,12 @@ void SimpleView::resized() {
         auto h = header_;
         settingsBtn_ = h.removeFromRight(44);
         h.removeFromRight(8);
-        volume_->setBounds(h.removeFromRight(std::min(190, h.getWidth() - 120)));
+        // Title "Guitar Speak" keeps ~130 px on the left; the volume gives way first.
+        const int bypassW = 84;
+        volume_->setBounds(h.removeFromRight(juce::jlimit(110, 190, h.getWidth() - 130 - bypassW - 8)));
+        h.removeFromRight(8);
+        bypass_->setBounds(h.removeFromRight(bypassW).reduced(0, 4));
+        title_ = h;
     }
     r.removeFromTop(12);
     modeSwitch_ = r.removeFromTop(48);
@@ -795,7 +834,7 @@ void SimpleView::paint(juce::Graphics& g) {
 void SimpleView::paintHeader(juce::Graphics& g) {
     g.setColour(P::text());
     g.setFont(font(18.0f, true));
-    g.drawText("Guitar Speak", header_, juce::Justification::centredLeft);
+    g.drawText("Guitar Speak", title_, juce::Justification::centredLeft);
 
     roundedPanel(g, settingsBtn_, 22.0f, P::surface(), P::border2());
     auto c = settingsBtn_.toFloat().reduced(13.0f);

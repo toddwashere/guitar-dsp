@@ -53,6 +53,7 @@ public:
 
     class LabeledSlider;
     class VolumePill;
+    class BypassPill;
     class SettingsOverlay;
 
 private:
@@ -100,10 +101,11 @@ private:
 
     // Layout rectangles (set in resized()).
     juce::Rectangle<int> content_, header_, modeSwitch_, packBar_, packName_, moreBtn_,
-        settingsBtn_, card_, readout_, wave_, vowelRow_, editSlicesBtn_, replayBtn_,
+        settingsBtn_, title_, card_, readout_, wave_, vowelRow_, editSlicesBtn_, replayBtn_,
         panel_, bottom_, talkTabs_, synthSounds_, replayToggle_;
 
     std::unique_ptr<VolumePill> volume_;
+    std::unique_ptr<BypassPill> bypass_;
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;

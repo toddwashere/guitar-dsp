@@ -158,6 +158,10 @@ void PluginProcessor::createHostParameters_() {
         addParameter(synthParams_[static_cast<std::size_t>(i)] = new juce::AudioParameterFloat(
             juce::ParameterID{ids[i], 1}, names[i],
             juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), defs[i]));
+    // Added last so existing hosts keep their parameter indices. Also the
+    // host's own bypass (getBypassParameter), so both stay in sync.
+    addParameter(bypassParam_ = new juce::AudioParameterBool(
+        juce::ParameterID{"bypass", 1}, "Bypass", false));
 }
 
 void PluginProcessor::previewSamples(audio::TTSClipPtr clip, std::size_t start, std::size_t end) {
@@ -770,6 +774,8 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     graph_.prepare(sampleRate, samplesPerBlock);
     micCapture_.prepare(sampleRate, 1);
     monoScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
+    rawScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
+    bypassMix_ = isBypassed() ? 1.0f : 0.0f;
     recOn_.store(false);
     recSampleRate_ = sampleRate;
     recBuf_.assign(static_cast<std::size_t>(sampleRate * 12.0) + 1, 0.0f);
@@ -2075,6 +2081,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     float inPeak = 0.0f;
     if (bus0Channels == 0) {
         std::fill_n(monoScratch_.begin(), numSamples, 0.0f);
+        std::fill_n(rawScratch_.begin(), numSamples, 0.0f);
     } else if (hasSidechainMic && bus0Channels >= 2) {
         // AU with stereo guitar bus: downmix L+R.
         const float* l = bus0.getReadPointer(0);
@@ -2088,6 +2095,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         recordInput_(monoScratch_.data(), numSamples);
         captureProcess_(monoScratch_.data(), numSamples);
         captureAndReplay_(monoScratch_.data(), numSamples);
+        std::copy_n(monoScratch_.begin(), numSamples, rawScratch_.begin());
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
     } else {
@@ -2101,6 +2109,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
         recordInput_(monoScratch_.data(), numSamples);
         captureProcess_(monoScratch_.data(), numSamples);
         captureAndReplay_(monoScratch_.data(), numSamples);
+        std::copy_n(monoScratch_.begin(), numSamples, rawScratch_.begin());
         graph_.process(monoScratch_.data(), monoScratch_.data(),
                        static_cast<std::size_t>(numSamples));
     }
@@ -2123,6 +2132,22 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                 const int left = previewCurLen_ - previewPos_;
                 const float fade = std::min({1.0f, static_cast<float>(previewPos_) / 96.0f, static_cast<float>(left) / 96.0f});
                 monoScratch_[static_cast<std::size_t>(i)] += 0.8f * fade * previewCur_[previewPos_];
+            }
+        }
+    }
+
+    // Bypass: crossfade (about 20 ms) from the processed sound to the raw
+    // guitar input. The graph keeps running underneath, so turning bypass off
+    // picks up where it is. Volume below still applies.
+    {
+        const float target = isBypassed() ? 1.0f : 0.0f;
+        if (target != bypassMix_ || target > 0.0f) {
+            const float step = 1.0f / static_cast<float>(std::max(1.0, getSampleRate() * 0.02));
+            for (int i = 0; i < numSamples; ++i) {
+                bypassMix_ = target > bypassMix_ ? std::min(target, bypassMix_ + step)
+                                                 : std::max(target, bypassMix_ - step);
+                auto& o = monoScratch_[static_cast<std::size_t>(i)];
+                o += bypassMix_ * (rawScratch_[static_cast<std::size_t>(i)] - o);
             }
         }
     }

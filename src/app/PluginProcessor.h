@@ -543,6 +543,9 @@ public:
     // ---- Simple screen ------------------------------------------------------
     float outputVolumeDb() const noexcept { return volumeParam_ ? volumeParam_->get() : 0.0f; }
     void  setOutputVolumeDb(float dB) { if (volumeParam_) volumeParam_->setValueNotifyingHost(volumeParam_->convertTo0to1(dB)); }
+    bool  isBypassed() const noexcept { return bypassParam_ != nullptr && bypassParam_->get(); }
+    void  setBypassed(bool b) { if (bypassParam_) bypassParam_->setValueNotifyingHost(b ? 1.0f : 0.0f); }
+    juce::AudioProcessorParameter* getBypassParameter() const override { return bypassParam_; }
     float mixWet() const noexcept { return mixParam_ ? mixParam_->get() : 0.6f; }
     void  setMixWet(float w) { if (mixParam_) mixParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, w)); }
     void  setSensitivityDb(float dB) { if (sensitivityParam_) sensitivityParam_->setValueNotifyingHost(sensitivityParam_->convertTo0to1(dB)); }
@@ -698,10 +701,13 @@ private:
     juce::AudioParameterBool*  vowelParams_[kNumVowels] {};
     juce::AudioParameterFloat* sensitivityParam_ = nullptr;
     juce::AudioParameterFloat* volumeParam_      = nullptr;   // dB, output volume (not saved in packs)
+    juce::AudioParameterBool*  bypassParam_      = nullptr;   // raw input straight to the output (not saved)
     juce::AudioParameterFloat* mixParam_         = nullptr;   // 0..1 wet, per pack; reset to the scene's on scene change
     juce::AudioParameterChoice* synthSoundParam_ = nullptr;
     std::array<juce::AudioParameterFloat*, 7> synthParams_ {};  // tone, drive, glide, space, wah, talk, sub
     float lastVolumeGain_ = 1.0f;
+    std::vector<float> rawScratch_;   // input before the graph, for bypass
+    float bypassMix_ = 0.0f;          // 0 processed .. 1 raw input (audio thread)
     std::vector<audio::TTSClipPtr> sungBankForUi_;
 
     // ---- Replay last note (audio thread state) ---------------------------

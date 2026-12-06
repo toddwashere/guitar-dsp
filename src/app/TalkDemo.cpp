@@ -57,8 +57,12 @@ TalkDemo::TalkDemo(PluginProcessor& p, juce::Component& window, juce::File outDi
     savedMuted_ = p_.isOutputMuted();
     savedVolumeDb_ = p_.outputVolumeDb();
     savedScene_ = p_.activeSceneId();
-    for (int setting = 0; setting < 3; ++setting)
-        for (const char* s : kSentences) runs_.push_back({s, setting});
+    const bool quick = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_TALK_DEMO_QUICK", {}).isNotEmpty();
+    for (int setting = 0; setting < (quick ? 1 : 3); ++setting)
+        for (const char* s : kSentences) {
+            runs_.push_back({s, setting});
+            if (quick) break;
+        }
     report_ = juce::var(juce::Array<juce::var>());
     startTimer(100);
 }
@@ -226,8 +230,47 @@ void TalkDemo::timerCallback() {
         case Step::Next:
             if (auto* arr = report_.getArray()) arr->add(runReport_);
             runReport_ = juce::var();
-            if (++run_ >= runs_.size()) { finish(); break; }
+            if (++run_ >= runs_.size()) { go(Step::BypassOn); break; }
             go(Step::Say);
+            break;
+        case Step::BypassOn:
+            // Fresh phrase, Bypass on, one pluck: the raw guitar should come
+            // out (at the same level as the dry guitar after a phrase ends).
+            if (lastNext_ != -3) { p_.rewindSpoken(); lastNext_ = -3; stepStart_ = now; break; }
+            if (elapsed < 800) break;
+            p_.setBypassed(true);
+            midShot_ = false;
+            bypassReport_ = juce::var(new juce::DynamicObject());
+            bypassReport_.getDynamicObject()->setProperty("nextBefore", p_.graph().noteSteppedPlayer().nextSegmentIndex());
+            p_.requestReplay();
+            inMax_ = outMax_ = 0.0f;
+            go(Step::WaitBypassOn);
+            break;
+        case Step::WaitBypassOn:
+            outMax_ = std::max(outMax_, p_.getOutputPeak());
+            if (!midShot_ && elapsed > 250) { snapshot("bypass_on"); midShot_ = true; }
+            if (elapsed < 2500) break;
+            midShot_ = false;
+            if (auto* o = bypassReport_.getDynamicObject()) {
+                o->setProperty("onOutPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
+                o->setProperty("nextAfterOn", p_.graph().noteSteppedPlayer().nextSegmentIndex());
+            }
+            p_.setBypassed(false);
+            go(Step::BypassOff);
+            break;
+        case Step::BypassOff:
+            if (elapsed < 400) break;
+            p_.requestReplay();
+            inMax_ = outMax_ = 0.0f;
+            go(Step::WaitBypassOff);
+            break;
+        case Step::WaitBypassOff:
+            outMax_ = std::max(outMax_, p_.getOutputPeak());
+            if (!midShot_ && elapsed > 250) { snapshot("bypass_off"); midShot_ = true; }
+            if (elapsed < 2500) break;
+            if (auto* o = bypassReport_.getDynamicObject())
+                o->setProperty("offOutPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
+            finish();
             break;
         case Step::Done:
             break;
@@ -237,7 +280,15 @@ void TalkDemo::timerCallback() {
 void TalkDemo::finish() {
     step_ = Step::Done;
     stopTimer();
-    out_.getChildFile("report.json").replaceWithText(juce::JSON::toString(report_, false));
+    p_.setBypassed(false);
+    if (bypassReport_.isObject()) {
+        auto* all = new juce::DynamicObject();
+        all->setProperty("runs", report_);
+        all->setProperty("bypass", bypassReport_);
+        out_.getChildFile("report.json").replaceWithText(juce::JSON::toString(juce::var(all), false));
+    } else {
+        out_.getChildFile("report.json").replaceWithText(juce::JSON::toString(report_, false));
+    }
 
     // Plain-text summary: does each slice equal its word?
     juce::String txt;
@@ -282,6 +333,11 @@ void TalkDemo::finish() {
     txt << "\nwhisper's first word equals the slice label:\n";
     for (const auto& [setting, c] : counts)
         txt << "  " << setting.paddedRight(' ', 10) << c.first << " of " << c.second << " slices\n";
+    if (bypassReport_.isObject())
+        txt << "\nbypass: pluck with Bypass on -> out "
+            << juce::String(static_cast<double>(bypassReport_["onOutPeakDb"]), 1) << " dB (next slice "
+            << bypassReport_["nextBefore"].toString() << " -> " << bypassReport_["nextAfterOn"].toString()
+            << "); Bypass off -> out " << juce::String(static_cast<double>(bypassReport_["offOutPeakDb"]), 1) << " dB\n";
     out_.getChildFile("report.txt").replaceWithText(txt);
 
     auto& prefs = p_.appPreferences();
