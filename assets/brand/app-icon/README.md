@@ -14,7 +14,8 @@ Before it (2026-12-05): **01 Speech Pick** (blue pick, three dots) and its runne
 | `ios-tinted.svg` → `app-icon-ios-tinted.png` | Tinted home screen. Light grey pick with the dots cut out; the system tints it. |
 | `macos.svg` → `app-icon-macos.png` | Mac Standalone app (Dock, Finder, Launchpad). macOS shape baked in: 824 px rounded square, 100 px margin, soft shadow, faint edge so it reads in a dark Dock. |
 | `layer-pick.svg`, `layer-face.svg` | Layers for Icon Composer (background fill `#0E0F12`). |
-| `pick-mark.svg` → `pick-mark.png` | The pick alone, cropped tight: the logo beside "Guitar Speak" in the app's header (drawn from the same shapes in `SimpleView.cpp`). |
+| `pick-mark.svg` → `pick-mark.png` | T01's pick alone, cropped tight (docs, small marks). |
+| `header-tilted-talker.svg` | **T07 Tilted Talker** (the pick tilted −12° with two voice arcs): the logo beside "Guitar Speak" in the app's header, chosen 2026-12-06. Drawn from the same shapes in `SimpleView.cpp` (`drawTiltedTalker`). The app icon stays T01. |
 
 Where it's wired:
 - **iOS app** (`apps/ios/GuitarSpeak`): `GuitarSpeak/Assets.xcassets/AppIcon.appiconset` (default, dark, tinted) + `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.

@@ -193,6 +193,40 @@ void drawTalkingPick(juce::Graphics& g, juce::Rectangle<float> r) {
     g.setColour(juce::Colour(0xffff9a3c)); g.fillPath(tongue, fit);
 }
 
+// The header's logo: brand book T07 Tilted Talker, the Talking Pick tilted
+// -12 degrees with two voice arcs (assets/brand/app-icon/header-tilted-talker.svg).
+// The app icon itself stays T01 (drawTalkingPick above, kept).
+void drawTiltedTalker(juce::Graphics& g, juce::Rectangle<float> r) {
+    const auto box = juce::Rectangle<float>(16.0f, 12.0f, 96.0f, 96.0f);   // in the 120-unit tile
+    const auto fit = juce::RectanglePlacement(juce::RectanglePlacement::centred).getTransformToFit(box, r);
+    const auto pick = juce::AffineTransform::translation(-60.0f, -60.0f).scaled(0.76f)
+                          .rotated(juce::degreesToRadians(-12.0f)).translated(56.0f, 62.0f).followedBy(fit);
+    juce::Path body;
+    body.startNewSubPath(60, 13);
+    body.cubicTo(79, 13, 95, 19, 99, 31);  body.cubicTo(102, 40, 100, 50, 94, 60);
+    body.cubicTo(86, 74, 76, 89, 67, 100); body.cubicTo(63, 105, 57, 105, 53, 100);
+    body.cubicTo(44, 89, 34, 74, 26, 60);  body.cubicTo(20, 50, 18, 40, 21, 31);
+    body.cubicTo(25, 19, 41, 13, 60, 13);  body.closeSubPath();
+    g.setColour(juce::Colour(0xff2fd3b5)); g.fillPath(body, pick);
+    juce::Path eyes, pupils, mouth, tongue;
+    eyes.addEllipse(36.5f, 34.5f, 19, 19);  eyes.addEllipse(64.5f, 34.5f, 19, 19);
+    pupils.addEllipse(44.5f, 40.5f, 9, 9);  pupils.addEllipse(72.5f, 40.5f, 9, 9);
+    mouth.startNewSubPath(44, 63); mouth.quadraticTo(60, 66, 76, 63); mouth.quadraticTo(74, 84, 60, 84);
+    mouth.quadraticTo(46, 84, 44, 63); mouth.closeSubPath();
+    tongue.addEllipse(52, 74, 16, 8);
+    g.setColour(juce::Colour(0xfff2f3f5)); g.fillPath(eyes, pick);
+    g.setColour(juce::Colour(0xff0e0f12)); g.fillPath(pupils, pick); g.fillPath(mouth, pick);
+    g.setColour(juce::Colour(0xffff9a3c)); g.fillPath(tongue, pick);
+    // Voice arcs (tile coordinates).
+    const float sw = 5.0f * fit.getScaleFactor();
+    juce::Path inner, outer;
+    inner.startNewSubPath(90, 48); inner.quadraticTo(97, 58, 90, 68);
+    outer.startNewSubPath(98, 38); outer.quadraticTo(109, 58, 98, 78);
+    const juce::PathStrokeType stroke(sw, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    g.setColour(juce::Colour(0xff3eafff)); g.strokePath(inner, stroke, fit);
+    g.setColour(juce::Colour(0xffff9a3c)); g.strokePath(outer, stroke, fit);
+}
+
 void drawSpeakerIcon(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
     juce::Path body;
     const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
@@ -1521,10 +1555,10 @@ void SimpleView::paint(juce::Graphics& g) {
 }
 
 void SimpleView::paintHeader(juce::Graphics& g) {
-    // The Talking Pick beside the name (brand book T01, the app icon).
+    // The logo beside the name: brand book T07 Tilted Talker (the app icon is T01).
     auto t = title_;
-    drawTalkingPick(g, t.removeFromLeft(30).toFloat().withSizeKeepingCentre(28.0f, 30.0f));
-    t.removeFromLeft(8);
+    drawTiltedTalker(g, t.removeFromLeft(36).toFloat().withSizeKeepingCentre(36.0f, 36.0f));
+    t.removeFromLeft(6);
     g.setColour(P::text());
     g.setFont(font(18.0f, true));
     g.drawText("Guitar Speak", t, juce::Justification::centredLeft);
