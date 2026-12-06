@@ -89,3 +89,8 @@ build-kits/
 
 # TTS marker probe output (tools/tts_marker_probe)
 probe_out/
+
+# Speak Kits v2 (62 kits, ~96 MB): bundled into the app from a local copy, not committed.
+# Unzip "Guitar Speak Kits - Drums.zip" / "- Instruments.zip" here (see tools/kitbuilder/README.md).
+assets/kits/Drums/
+assets/kits/Instruments/
