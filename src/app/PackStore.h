@@ -134,6 +134,10 @@ public:
     // Just the preview.mp3 bytes (for the ▶︎ button). Null when there is none
     // or it breaks the caps (2 MB, 30 s).
     static std::shared_ptr<const juce::MemoryBlock> readPreview(const juce::File& f);
+    // Decodes preview bytes (mp3; the system decoder: Core Audio on Mac and
+    // iPhone) to mono at `sampleRate`, at most 30 s. Background thread: takes
+    // tens of milliseconds. Null when it can't be decoded.
+    static std::shared_ptr<const std::vector<float>> decodePreview(const juce::MemoryBlock& bytes, double sampleRate);
     static constexpr juce::int64 kMaxPreviewBytes = 2LL * 1024 * 1024;
     static constexpr double      kMaxPreviewSeconds = 30.0;
     std::string uniqueName(const std::string& wanted, const std::string& exceptId = {}) const;

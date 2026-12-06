@@ -44,6 +44,8 @@ public:
         bool canFavourite = false, favourite = false;
         juce::String tileName;             // name on a favourite tile, when not `name`
         juce::String tileKind;             // badge on a tile, when `kind` is empty (actions)
+        juce::File   previewFile;          // kit with a listening demo (▶︎ on its row); empty = none
+        juce::String search;               // more words search matches (category, tags)
     };
 
     // QA demo: open the Sounds list with a search and filter chip (0 All, 1 Sing,
@@ -51,6 +53,7 @@ public:
     void showSoundsForDemo(const juce::String& search, int chip);
     void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i
     juce::String favouriteNameForDemo(int i) const;
+    std::vector<SoundEntry> soundsForDemo() { refreshSounds_(); return sounds_; }   // QA demo (KitDemo)
 
     // Colours shared by the pieces.
     struct Palette {
@@ -143,6 +146,7 @@ private:
     std::unique_ptr<VolumeButton> volumeBtn_;
     std::unique_ptr<VolumeDrop> volumeDrop_;
     std::unique_ptr<KitBrowser> kitBrowser_;
+    std::unique_ptr<class KitPreview> kitPreview_;   // ▶︎ in the Sounds list
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;

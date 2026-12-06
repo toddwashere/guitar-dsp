@@ -561,6 +561,14 @@ public:
     // Message thread: play part of a clip straight to the output (the slice
     // editor's "Hear" buttons). A new call replaces the one playing.
     void previewSamples(audio::TTSClipPtr clip, std::size_t start, std::size_t end);
+    // Message thread: a kit's listening demo (mono, at the engine rate) from the
+    // Sounds list. Replaces one playing; mixed after the effects and bypass,
+    // before the output volume. Stops by itself at the end, when the output is
+    // muted, or when the guitar is played (a pick attack on the input).
+    void playKitPreview(std::shared_ptr<const std::vector<float>> samples);
+    void stopKitPreview() noexcept { kitPrevStopSeq_.fetch_add(1, std::memory_order_release); }
+    bool kitPreviewPlaying() const noexcept { return kitPrevPlaying_.load(std::memory_order_acquire); }
+    int  kitPreviewStarts() const noexcept { return kitPrevSeq_.load(std::memory_order_acquire); }
     bool hasCapturedNote() const noexcept { return lastCapture_.load(std::memory_order_acquire) >= 0; }
     // Message thread: the sung-vowel grains of the active voice (one per vowel),
     // and which one is sounding (-1 = none yet).
@@ -577,6 +585,17 @@ private:
     std::vector<float> monoScratch_;
 
     std::atomic<bool>  outputMuted_ {false};
+
+    // Kit preview (Sounds list ▶︎). Buffers stay alive in a small ring; the
+    // audio thread only reads the pointer it was handed.
+    std::array<std::shared_ptr<const std::vector<float>>, 4> kitPrevHold_ {};
+    int kitPrevHoldIdx_ = 0;
+    std::atomic<const float*> kitPrevPtr_ {nullptr};
+    std::atomic<int>  kitPrevLen_ {0}, kitPrevSeq_ {0}, kitPrevStopSeq_ {0};
+    std::atomic<bool> kitPrevPlaying_ {false};
+    const float* kitPrevCur_ = nullptr;                  // audio thread
+    int   kitPrevPos_ = 0, kitPrevCurLen_ = 0, kitPrevSeqSeen_ = 0, kitPrevStopSeen_ = 0, kitPrevAge_ = 0;
+    float kitPrevFade_ = 1.0f, kitPrevFadeStep_ = 0.0f, kitPrevInEnv_ = 0.0f;
     std::atomic<float> inputPeak_   {0.0f};
     std::atomic<float> outputPeak_  {0.0f};
     std::atomic<float> gateGain_    {1.0f};

@@ -5,6 +5,7 @@
 #include "KitUi.h"
 #include "SfzImport.h"
 #include "AssetLocator.h"
+#include "KitPreview.h"
 
 #include <algorithm>
 #include <cmath>
@@ -458,15 +459,38 @@ private:
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_;
 };
 
+// Kits that ship with the app: assets/kits and its folders (Drums,
+// Instruments: the Speak Kits v2 set), sorted by name. Manifests only.
+namespace {
+std::vector<Pack> builtInKits() {
+    std::vector<Pack> out;
+    const auto dir = AssetLocator::kitsDirectory();
+    if (dir.empty() || !juce::File(dir).isDirectory()) return out;
+    juce::Array<juce::File> folders { juce::File(dir) };
+    for (const auto& sub : juce::File(dir).findChildFiles(juce::File::findDirectories, false))
+        folders.add(sub);
+    for (const auto& f : folders) {
+        auto kits = PackStore(f).list(Pack::Mode::Kit);
+        std::move(kits.begin(), kits.end(), std::back_inserter(out));
+    }
+    std::sort(out.begin(), out.end(), [](const Pack& a, const Pack& b) {
+        return juce::String(a.name).compareNatural(juce::String(b.name)) < 0;
+    });
+    return out;
+}
+} // namespace
+
 // ---------------------------------------------------------------------------
 // KitBrowser: every sound in one scrolling list (Sing voices, Talk words and
 // Speak Kits, Synth presets, yours), with search and filter chips. Rows carry
 // a coloured type badge. Picking one switches to it and closes the list.
-class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel {
+class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     using Entry = SoundEntry;
     std::function<void()> onClose;
     std::function<bool(const juce::String&)> onToggleFavourite;   // returns the new state
+    std::function<void(const Entry&)> onPreview;                  // ▶︎ / ■ tapped on a kit row
+    std::function<juce::String()> previewKey;                     // key of the preview loading/playing
 
     KitBrowser() {
         search_.setTextToShowWhenEmpty("Search sounds", P::dim());
@@ -502,13 +526,14 @@ public:
         refilter();
         setVisible(true);
         toFront(true);
+        startTimerHz(10);
         for (int i = 0; i < static_cast<int>(shown_.size()); ++i)
             if (all_[shown_[static_cast<std::size_t>(i)]].current) { list_.scrollToEnsureRowIsOnscreen(i); break; }
 #if ! JUCE_IOS
         search_.grabKeyboardFocus();   // type to search straight away (not on iPhone: the keyboard would cover the list)
 #endif
     }
-    void close() { setVisible(false); if (onClose) onClose(); }
+    void close() { setVisible(false); stopTimer(); if (onClose) onClose(); }
     void setSearchAndChip(const juce::String& text, int chip) { search_.setText(text, false); chip_ = chip; refilter(); }   // QA demo
 
     void paint(juce::Graphics& g) override {
@@ -568,6 +593,98 @@ public:
     }
 
 private:
+    // ▶︎ / ■ on a kit row: a real button (touch, mouse, keyboard, VoiceOver).
+    // 44 pt square, drawn as a round play/stop symbol.
+    class PreviewButton : public juce::Button {
+    public:
+        PreviewButton() : juce::Button("Preview") { setWantsKeyboardFocus(true); }
+        void set(const juce::String& name, bool playing, bool loading) {
+            if (name == name_ && playing == playing_ && loading == loading_) return;
+            name_ = name; playing_ = playing; loading_ = loading;
+            setTitle((playing ? "Stop preview of " : "Play preview of ") + name);
+            setDescription("Listen to a short demo of this kit");
+            repaint();
+        }
+        void paintButton(juce::Graphics& g, bool over, bool down) override {
+            auto r = getLocalBounds().toFloat().withSizeKeepingCentre(30.0f, 30.0f);
+            g.setColour(playing_ ? P::talk().withAlpha(0.22f) : (over || down ? P::border2() : P::border()));
+            g.fillEllipse(r);
+            g.setColour(playing_ ? P::talk() : P::text2());
+            if (loading_) {   // three dots while it decodes
+                for (int i = 0; i < 3; ++i) g.fillEllipse(r.getCentreX() - 8.0f + 6.0f * static_cast<float>(i), r.getCentreY() - 1.5f, 3.0f, 3.0f);
+            } else if (playing_) {
+                g.fillRoundedRectangle(r.withSizeKeepingCentre(10.0f, 10.0f), 1.5f);
+            } else {
+                juce::Path t;
+                const auto c = r.getCentre();
+                t.addTriangle(c.x - 3.5f, c.y - 6.0f, c.x - 3.5f, c.y + 6.0f, c.x + 6.5f, c.y);
+                g.fillPath(t);
+            }
+        }
+    private:
+        juce::String name_;
+        bool playing_ = false, loading_ = false;
+    };
+    // Sits over a row; only the button takes clicks, the rest go to the list.
+    class RowOverlay : public juce::Component {
+    public:
+        explicit RowOverlay(KitBrowser& b) : owner_(b) {
+            setInterceptsMouseClicks(false, true);
+            button_.onClick = [this] { owner_.previewTapped(row_); };
+            addChildComponent(button_);
+        }
+        void update(int row) {
+            row_ = row;
+            const auto* e = owner_.entryAt(row);
+            const bool show = e != nullptr && e->previewFile != juce::File() && e->pick;
+            button_.setVisible(show);
+            if (show) {
+                const auto active = owner_.previewKey ? owner_.previewKey() : juce::String();
+                const bool mine = active.isNotEmpty() && active == e->key;
+                button_.set(e->name, mine && !owner_.previewLoading_, mine && owner_.previewLoading_);
+            }
+            resized();
+        }
+        void resized() override {
+            const auto* e = owner_.entryAt(row_);
+            const int right = getWidth() - 12 - (e != nullptr && e->canFavourite ? 40 : 0);
+            button_.setBounds(right - 44, (getHeight() - 44) / 2, 44, 44);
+        }
+    private:
+        KitBrowser& owner_;
+        PreviewButton button_;
+        int row_ = -1;
+    };
+    const Entry* entryAt(int row) const {
+        return row >= 0 && row < static_cast<int>(shown_.size()) ? &all_[shown_[static_cast<std::size_t>(row)]] : nullptr;
+    }
+    void previewTapped(int row) {
+        if (const auto* e = entryAt(row); e != nullptr && onPreview) onPreview(*e);
+        timerCallback();
+    }
+    juce::Component* refreshComponentForRow(int row, bool, juce::Component* existing) override {
+        auto* o = dynamic_cast<RowOverlay*>(existing);
+        if (o == nullptr) { delete existing; o = new RowOverlay(*this); }
+        o->update(row);
+        return o;
+    }
+    void timerCallback() override {
+        // Keep the ▶︎ / ■ in step with the player (it stops on its own at the end,
+        // when the guitar is played, or when muted).
+        const auto k = previewKey ? previewKey() : juce::String();
+        const bool loading = k.isNotEmpty() && previewLoadingNow ? previewLoadingNow() : false;
+        if (k != shownPreview_ || loading != previewLoading_) {
+            shownPreview_ = k; previewLoading_ = loading;
+            list_.updateContent();
+            list_.repaint();
+        }
+    }
+public:
+    std::function<bool()> previewLoadingNow;
+private:
+    juce::String shownPreview_;
+    bool previewLoading_ = false;
+
     // Chips: 0 All, 1 favourites (star), 2 Sing, 3 Talk, 4 Synth, 5 Mine.
     static juce::String chipName(int i) { static const char* n[] = {"All", "", "Sing", "Talk", "Synth", "Mine"}; return n[i]; }
     static juce::Colour chipColour(int i) {
@@ -579,7 +696,7 @@ private:
         if (chip_ == 5 && !e.mine) return false;
         if (chip_ >= 2 && chip_ <= 4 && e.kind != chipName(chip_)) return false;
         if (e.kind.isEmpty() && chip_ != 0 && !(chip_ == 1 && e.favourite)) return false;   // actions under All
-        const auto hay = (e.name + " " + e.kind + " " + e.detail).toLowerCase();
+        const auto hay = (e.name + " " + e.kind + " " + e.detail + " " + e.search).toLowerCase();
         for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
             if (word.isNotEmpty() && !hay.contains(word)) return false;
         return true;
@@ -658,6 +775,7 @@ private:
             if (e.favourite) { g.setColour(P::star()); g.fillPath(path); }
             else { g.setColour(P::dim()); g.strokePath(path, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved)); }
         }
+        if (e.previewFile != juce::File()) r.removeFromRight(44);   // the ▶︎ button (RowOverlay)
         if (e.current) {
             auto tick = r.removeFromRight(20).toFloat().withSizeKeepingCentre(14.0f, 10.0f);
             juce::Path t; t.startNewSubPath(tick.getX(), tick.getCentreY()); t.lineTo(tick.getX() + 5.0f, tick.getBottom());
@@ -719,7 +837,15 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     kitBrowser_ = std::make_unique<KitBrowser>();
     addChildComponent(*kitBrowser_);
     kitBrowser_->onToggleFavourite = [this](const juce::String& key) { return toggleFavourite_(key); };
-    kitBrowser_->onClose = [this] { refreshSounds_(); };
+    kitPreview_ = std::make_unique<KitPreview>(processor_);
+    // Kit demos: one at a time; closing the list (or picking a sound) stops it.
+    kitBrowser_->onClose = [this] { kitPreview_->stop(); refreshSounds_(); };
+    kitBrowser_->onPreview = [this](const SoundEntry& e) {
+        if (kitPreview_->activeKey() == e.key) kitPreview_->stop();
+        else kitPreview_->play(e.previewFile, e.key);
+    };
+    kitBrowser_->previewKey = [this] { return kitPreview_->activeKey(); };
+    kitBrowser_->previewLoadingNow = [this] { return kitPreview_->isLoading(); };
 
     sensitivity_ = std::make_unique<LabeledSlider>("Sensitivity", -60.0, 0.0, 1.0,
         [](double v) { return juce::String(static_cast<int>(v)) + " dB"; });
@@ -2016,6 +2142,17 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
     auto add = [&](const Pack& p, juce::String detail, bool mine) {
         Entry e;
         e.name = juce::String(p.name); e.kind = kindOf(p.mode); e.detail = std::move(detail);
+        if (p.mode == Pack::Mode::Kit) {
+            // Kit format v2: size and description on the detail line, a ▶︎ for the demo.
+            const auto desc = juce::String(p.description());
+            if (desc.isNotEmpty() && p.file.existsAsFile())
+                e.detail = (mine ? juce::String::fromUTF8("Yours \xc2\xb7 ") : juce::String())
+                         + juce::File::descriptionOfSizeInBytes(p.file.getSize()) + juce::String::fromUTF8(" \xc2\xb7 ") + desc;
+            if (p.hasPreview()) e.previewFile = p.file;
+            e.search = juce::String(p.category()) + " " + juce::String(p.kitType());
+            if (auto* tags = p.extra.getProperty("tags", {}).getArray())
+                for (const auto& t : *tags) e.search << " " << t.toString();
+        }
         e.colour = colourOf(p.mode); e.mine = mine; e.current = !curId.empty() && p.id == curId;
         e.key = juce::String(p.id);
         e.pick = withRecent(e.key, [pick, p] { pick(p); });
@@ -2049,13 +2186,11 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
         p.vowelMask = 0x1f; p.mix = singMix; p.sensitivityDb = -32.0f;
         add(builtIn(p), "Sung voice", false);
     }
-    const auto kitsDir = AssetLocator::kitsDirectory();
-    if (!kitsDir.empty() && juce::File(kitsDir).isDirectory())
-        for (auto p : PackStore(juce::File(kitsDir)).list(Pack::Mode::Kit)) {
-            p.builtIn = true;
-            add(p, p.author.empty() ? juce::String("Sounds on notes")
-                                    : juce::String::fromUTF8("Sounds on notes \xc2\xb7 ") + juce::String(p.author), false);
-        }
+    for (auto p : builtInKits()) {
+        p.builtIn = true;
+        add(p, p.author.empty() ? juce::String("Sounds on notes")
+                                : juce::String::fromUTF8("Sounds on notes \xc2\xb7 ") + juce::String(p.author), false);
+    }
     for (const auto& pr : audio::GuitarSynth::presets()) {
         Pack p; p.mode = Pack::Mode::Synth; p.name = pr.name; p.synth = pr.settings;
         p.mix = synthMix; p.sensitivityDb = -32.0f;
@@ -2212,11 +2347,7 @@ void SimpleView::showPackMenu() {
             builtIn(p);
         }
     } else {
-        const auto kitsDir = AssetLocator::kitsDirectory();
-        std::vector<Pack> starterKits;
-        if (!kitsDir.empty() && juce::File(kitsDir).isDirectory())
-            starterKits = PackStore(juce::File(kitsDir)).list(Pack::Mode::Kit);
-        for (auto p : starterKits) {
+        for (auto p : builtInKits()) {
             p.builtIn = true;
             menu.addItem(juce::String(p.name) + juce::String::fromUTF8(" \xc2\xb7 sounds on notes"), true, p.id == curId,
                          [pick, p] { pick(p); });

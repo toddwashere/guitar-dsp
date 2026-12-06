@@ -494,6 +494,33 @@ std::shared_ptr<const juce::MemoryBlock> PackStore::readPreview(const juce::File
     return mb->getSize() > 0 ? mb : nullptr;
 }
 
+std::shared_ptr<const std::vector<float>> PackStore::decodePreview(const juce::MemoryBlock& bytes, double sampleRate) {
+    if (bytes.getSize() == 0 || static_cast<juce::int64>(bytes.getSize()) > kMaxPreviewBytes || !(sampleRate >= 8000.0)) return nullptr;
+    juce::AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<juce::AudioFormatReader> r(fm.createReaderFor(std::make_unique<juce::MemoryInputStream>(bytes, false)));
+    if (r == nullptr || r->lengthInSamples <= 0 || r->numChannels < 1 || r->numChannels > 8
+        || !(r->sampleRate >= 8000.0 && r->sampleRate <= 384000.0)) return nullptr;
+    const int len = static_cast<int>(std::min<juce::int64>(r->lengthInSamples, static_cast<juce::int64>(r->sampleRate * kMaxPreviewSeconds)));
+    juce::AudioBuffer<float> buf(static_cast<int>(r->numChannels), len);
+    if (!r->read(&buf, 0, len, 0, true, true)) return nullptr;
+    std::vector<float> mono(static_cast<std::size_t>(len), 0.0f);
+    for (int c = 0; c < buf.getNumChannels(); ++c)
+        for (int j = 0; j < len; ++j) mono[static_cast<std::size_t>(j)] += buf.getSample(c, j) / static_cast<float>(buf.getNumChannels());
+    if (std::abs(r->sampleRate - sampleRate) < 0.5) return std::make_shared<const std::vector<float>>(std::move(mono));
+    // Linear resample to the engine rate (a listening demo, not a kit sound).
+    const double step = r->sampleRate / sampleRate;
+    const auto n = static_cast<std::size_t>(static_cast<double>(mono.size() - 1) / step);
+    auto out = std::make_shared<std::vector<float>>(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double pos = static_cast<double>(i) * step;
+        const auto j = static_cast<std::size_t>(pos);
+        const float f = static_cast<float>(pos - static_cast<double>(j));
+        (*out)[i] = mono[j] + f * (mono[std::min(j + 1, mono.size() - 1)] - mono[j]);
+    }
+    return out;
+}
+
 std::vector<Pack> PackStore::listAll() const {
     std::vector<Pack> out;
     for (const auto& f : folder_.findChildFiles(juce::File::findFiles, false, "*.gspeak"))

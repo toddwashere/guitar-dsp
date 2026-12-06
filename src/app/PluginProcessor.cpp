@@ -164,6 +164,16 @@ void PluginProcessor::createHostParameters_() {
         juce::ParameterID{"bypass", 1}, "Bypass", false));
 }
 
+void PluginProcessor::playKitPreview(std::shared_ptr<const std::vector<float>> samples) {
+    if (samples == nullptr || samples->empty()) { stopKitPreview(); return; }
+    kitPrevHoldIdx_ = (kitPrevHoldIdx_ + 1) % static_cast<int>(kitPrevHold_.size());
+    kitPrevHold_[static_cast<std::size_t>(kitPrevHoldIdx_)] = samples;
+    kitPrevPtr_.store(samples->data(), std::memory_order_relaxed);
+    kitPrevLen_.store(static_cast<int>(samples->size()), std::memory_order_relaxed);
+    kitPrevPlaying_.store(true, std::memory_order_release);   // until the audio thread says otherwise
+    kitPrevSeq_.fetch_add(1, std::memory_order_release);
+}
+
 void PluginProcessor::previewSamples(audio::TTSClipPtr clip, std::size_t start, std::size_t end) {
     if (!clip || clip->samples.empty()) return;
     end = std::min(end, clip->samples.size());
@@ -2150,6 +2160,49 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                 o += bypassMix_ * (rawScratch_[static_cast<std::size_t>(i)] - o);
             }
         }
+    }
+
+    // Kit preview from the Sounds list: after the effects and bypass (so it is
+    // heard as recorded, even while bypassed), before the output volume.
+    {
+        const int seq = kitPrevSeq_.load(std::memory_order_acquire);
+        if (seq != kitPrevSeqSeen_) {
+            kitPrevSeqSeen_ = seq;
+            kitPrevCur_ = kitPrevPtr_.load(std::memory_order_relaxed);
+            kitPrevCurLen_ = kitPrevLen_.load(std::memory_order_relaxed);
+            kitPrevPos_ = 0; kitPrevAge_ = 0;
+            kitPrevFade_ = 0.0f;
+            kitPrevFadeStep_ = 1.0f / static_cast<float>(std::max(1.0, getSampleRate() * 0.005));
+            kitPrevInEnv_ = inPeak;
+        }
+        const int stopSeq = kitPrevStopSeq_.load(std::memory_order_acquire);
+        bool stop = stopSeq != kitPrevStopSeen_;
+        kitPrevStopSeen_ = stopSeq;
+        if (kitPrevCur_ != nullptr) {
+            // The guitar is played: a pick attack well above the recent input level
+            // (and above the onset sensitivity) stops the demo.
+            const float thr = juce::Decibels::decibelsToGain(sensitivityDbParam());
+            if (kitPrevAge_ > static_cast<int>(getSampleRate() * 0.1) && inPeak > thr && inPeak > 4.0f * kitPrevInEnv_ + 0.002f)
+                stop = true;
+            kitPrevInEnv_ = std::max(inPeak, 0.9f * kitPrevInEnv_ + 0.1f * inPeak);
+            if (isOutputMuted()) { kitPrevCur_ = nullptr; stop = false; }
+        }
+        if (stop && kitPrevCur_ != nullptr && kitPrevFadeStep_ >= 0.0f)
+            kitPrevFadeStep_ = -1.0f / static_cast<float>(std::max(1.0, getSampleRate() * 0.015));
+        if (kitPrevCur_ != nullptr) {
+            for (int i = 0; i < numSamples; ++i) {
+                if (kitPrevPos_ >= kitPrevCurLen_) { kitPrevCur_ = nullptr; break; }
+                kitPrevFade_ = std::clamp(kitPrevFade_ + kitPrevFadeStep_, 0.0f, 1.0f);
+                if (kitPrevFadeStep_ < 0.0f && kitPrevFade_ <= 0.0f) { kitPrevCur_ = nullptr; break; }
+                const int left = kitPrevCurLen_ - kitPrevPos_;
+                const float tail = std::min(1.0f, static_cast<float>(left) / 96.0f);
+                monoScratch_[static_cast<std::size_t>(i)] += 0.8f * kitPrevFade_ * tail * kitPrevCur_[kitPrevPos_++];
+            }
+            kitPrevAge_ += numSamples;
+        }
+        if (kitPrevCur_ == nullptr && kitPrevPlaying_.load(std::memory_order_relaxed)
+            && kitPrevSeqSeen_ == kitPrevSeq_.load(std::memory_order_acquire))
+            kitPrevPlaying_.store(false, std::memory_order_release);
     }
 
     // Output volume (simple screen / host "volume" parameter): ramp per block.

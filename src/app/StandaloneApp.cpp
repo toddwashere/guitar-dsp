@@ -15,6 +15,7 @@
 #include "KitInbox.h"
 #include "PluginProcessor.h"
 #include "TalkDemo.h"
+#include "KitDemo.h"
 
 namespace guitar_dsp::app {
 
@@ -50,6 +51,7 @@ public:
 
     void shutdown() override {
         talkDemo_ = nullptr;
+        kitDemo_ = nullptr;
         pluginHolder_ = nullptr;
         window_ = nullptr;
         appProperties_.saveIfNeeded();
@@ -70,6 +72,15 @@ public:
 private:
     // Developer check (TalkDemo.h): GUITAR_SPEAK_TALK_DEMO=<folder>.
     void startTalkDemoIfAsked_() {
+        // Speak Kits v2 check (KitDemo.h): GUITAR_SPEAK_KIT_DEMO=<folder>.
+        const auto kitDir = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_KIT_DEMO", {});
+        if (kitDir.isNotEmpty() && window_ != nullptr && window_->getContentComponent() != nullptr)
+            if (auto* proc = dynamic_cast<PluginProcessor*>(window_->pluginHolder->processor.get()))
+                juce::Timer::callAfterDelay(2500, [this, proc, kitDir] {
+                    kitDemo_ = std::make_unique<KitDemo>(*proc, *window_->getContentComponent(), juce::File(kitDir),
+                        [] { juce::Timer::callAfterDelay(500, [] {
+                                 if (auto* app = juce::JUCEApplicationBase::getInstance()) app->systemRequestedQuit(); }); });
+                });
         const auto dir = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_TALK_DEMO", {});
         if (dir.isEmpty() || window_ == nullptr || window_->getContentComponent() == nullptr) return;
         auto* proc = dynamic_cast<PluginProcessor*>(window_->pluginHolder->processor.get());
@@ -105,6 +116,7 @@ private:
     std::unique_ptr<juce::StandaloneFilterWindow> window_;
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder_;
     std::unique_ptr<TalkDemo> talkDemo_;
+    std::unique_ptr<KitDemo> kitDemo_;
 };
 
 } // namespace guitar_dsp::app

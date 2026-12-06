@@ -286,3 +286,25 @@ TEST_CASE("Pack v2: a real kit from the builder saves as a copy without growing"
     REQUIRE(copy.file.getSize() < flute.getSize() * 11 / 10);
     dir.deleteRecursively();
 }
+
+TEST_CASE("Pack v2: a kit's preview.mp3 decodes to the engine rate", "[packstore][v2][kits][preview]") {
+    const auto kit = juce::File(GUITAR_DSP_TEST_FIXTURES).getParentDirectory().getParentDirectory()
+                         .getChildFile("assets/kits/Drums/Acoustic Studio Kit.gspeak");
+    if (!kit.existsAsFile()) SKIP("assets/kits/Drums not unzipped (kits are bundled locally, not in git)");
+    auto meta = PackStore::read(kit, false);
+    REQUIRE(meta);
+    REQUIRE(meta->hasPreview());
+    auto bytes = PackStore::readPreview(kit);
+    REQUIRE(bytes != nullptr);
+    for (double rate : { 48000.0, 44100.0 }) {
+        auto pcm = PackStore::decodePreview(*bytes, rate);
+        REQUIRE(pcm != nullptr);
+        const double secs = static_cast<double>(pcm->size()) / rate;
+        REQUIRE(std::abs(secs - meta->previewSeconds) < 0.3);
+        float peak = 0.0f;
+        for (float v : *pcm) peak = std::max(peak, std::abs(v));
+        REQUIRE(peak > 0.1f);
+        REQUIRE(peak <= 1.01f);
+    }
+    REQUIRE(PackStore::decodePreview(juce::MemoryBlock("not audio", 9), 48000.0) == nullptr);
+}
