@@ -154,6 +154,17 @@ void KeyedPlayer::start_(int midi) noexcept {
             for (auto& v : voices_) if (v.active() && v.fadeStep >= 0.0f && (!oldest || v.age < oldest->age)) oldest = &v;
             if (oldest) oldest->fadeStep = -fadeOutStep_;
         }
+    } else if (active_ && active_->oneShot) {
+        // Drum kits: earlier hits keep ringing. With six already sounding, the
+        // oldest fades so a free voice is always near.
+        int ringing = 0;
+        Voice* oldest = nullptr;
+        for (auto& v : voices_) {
+            if (!v.active() || v.fadeStep < 0.0f) continue;
+            ++ringing;
+            if (!oldest || v.age < oldest->age) oldest = &v;
+        }
+        if (ringing >= 6 && oldest) oldest->fadeStep = -fadeOutStep_;
     } else {
         // Fade out whatever is playing, start the new sound in a free slot.
         for (auto& v : voices_)
@@ -286,7 +297,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             else if (pendingOnsetSamples_ >= maxWaitSamples_)
                 note = stableNote_ >= 0 ? stableNote_ : (detectedMidi >= 0 ? detectedMidi : currentMidi_);
             if (note != -2) { start_(note); pendingOnsetSamples_ = -1; }
-        } else if (!ring && !active_->glide && currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
+        } else if (!ring && !active_->glide && !active_->oneShot && currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
                    && stableSamples_ >= changeNeed_ && fastEnv_ > 0.004f
                    && !startedWithin_(stableNote_, sampleRate_ * 1.5)) {
             changeNote_(stableNote_);

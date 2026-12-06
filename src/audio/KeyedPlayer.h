@@ -54,6 +54,8 @@ public:
                                     // by what changed, not by the loudest string
         bool  sustainHold = false;  // sounds with a loop keep looping while the string rings
         float releaseMs = 150.0f;   // fade when a looping sound is released (strings muted / quiet)
+        bool  oneShot = false;      // drum kits: every hit rings out to its end (a crash under the
+                                    // next kick); only choke groups and the voice limit cut sounds
     };
 
     KeyedPlayer() = default;

@@ -156,6 +156,7 @@ inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     m.letRing = p.letRing;
     m.sustainHold = p.sustainHold();
     m.releaseMs = p.releaseMs();
+    m.oneShot = p.kitType() == "drums";   // drums ring out (D25 follow-up, 2026-12-05)
     const auto chokes = p.chokeGroups();
     // Zones that share a recording share one clip.
     std::vector<std::pair<const void*, audio::TTSClipPtr>> clips;

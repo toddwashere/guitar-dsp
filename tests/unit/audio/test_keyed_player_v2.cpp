@@ -222,3 +222,22 @@ TEST_CASE("KeyedPlayer v2: GM key lookup", "[keyed][v2]") {
     REQUIRE(KeyedPlayer::findGm(m, 49) == -1);
     REQUIRE(KeyedPlayer::findGm(m, -1) == -1);
 }
+
+TEST_CASE("KeyedPlayer v2: drum kits ring out; choke groups still cut", "[keyed][v2][choke][drums]") {
+    auto m = drumMap();
+    m.oneShot = true;
+    auto tail = [](const Hits& h, double fromMs, double toMs) {
+        const double t0 = static_cast<double>(h.secondAt) / kSr;
+        return rms(h.out, t0 + fromMs / 1000.0, t0 + toMs / 1000.0);
+    };
+    // Open hat, then a kick: the hat keeps ringing at full level (not the 45 ms fade).
+    const auto kicked = twoHits(m, 52, 40, 2);
+    REQUIRE(kicked.secondAt > 0);
+    const double before = tail(kicked, -20.0, -5.0);
+    REQUIRE(before > 0.1);
+    REQUIRE(tail(kicked, 100.0, 150.0) > 0.9 * before);
+    // Open hat, then the closed hat: choked within ~10 ms all the same.
+    const auto choked = twoHits(m, 52, 50, 1);
+    REQUIRE(choked.secondAt > 0);
+    REQUIRE(tail(choked, 12.0, 40.0) < 1e-4);
+}
