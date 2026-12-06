@@ -44,6 +44,14 @@ struct Pack {
         double sampleRate = 48000.0;
         std::shared_ptr<const std::vector<float>> samples;   // mono
         std::string source;                  // e.g. original file name
+        // Kit format v2 (design doc §24). -1 = not set.
+        juce::int64 loopStart = -1, loopEnd = -1;   // sustain loop, frames at this sound's sampleRate
+        int   gm = -1;                       // GM Level 1 percussion key (35-81), drum kits
+        int   recordedRoot = -1;             // true pitch of the recording (root has transpose/folding baked in)
+        int   bitsPerSample = 0;             // as read from the file; save keeps it (0 = new sound: 24-bit)
+        juce::var extra;                     // unknown fields from the manifest, written back as they were
+        const void* loadedSamples = nullptr; // samples as read: replaced samples drop the loop on save
+        bool hasLoop() const noexcept { return loopStart >= 0 && loopEnd > loopStart; }
     };
     std::vector<KitSound> sounds;
     float tone = 1.0f;                       // Kit: 1 open .. 0 dark (tames harsh sounds)
@@ -60,6 +68,32 @@ struct Pack {
     std::string licence;                // empty = not stated (your own sounds)
     int         version = 1;
     juce::File  file;               // where it lives (user packs only)
+
+    // Kit format v2 (design doc §24). Every manifest field this app doesn't
+    // edit (formatVersion, kitType, category, description, credits, tags,
+    // transpose, play, gmProgram, gsDrumKit, drumMap, layout, and anything a
+    // later version adds) lives in `extra` and is written back unchanged.
+    // The accessors below read the ones the code uses.
+    juce::var extra;
+    std::string kitType() const;            // "drums", "melodic" or "" (older kits)
+    std::string category() const;
+    std::string description() const;
+    bool  sustainHold() const;              // play.sustain == "hold": loop sustained sounds
+    float releaseMs() const;                // play.releaseMs (default 150)
+    std::vector<std::vector<int>> chokeGroups() const;   // play.chokeGroups: GM keys that cut each other
+    int   soundForGm(int gmKey) const;      // index of the sound with that GM key, -1 none
+
+    // Listening demo (preview.mp3 inside the .gspeak). The manifest says
+    // whether there is one; the bytes are read with the audio (or on demand
+    // with PackStore::readPreview). A kit whose sounds or note mapping were
+    // edited no longer sounds like its preview, so save() drops it then.
+    std::shared_ptr<const juce::MemoryBlock> preview;   // mp3 bytes, null when not loaded / none
+    double previewSeconds = 0.0;
+    juce::int64 previewBytes = 0;           // size in the file (known without reading it)
+    std::string previewFile;                // entry name inside the zip, "" = none
+    juce::int64 previewFor = 0;             // soundsFingerprint() when the preview was read
+    bool hasPreview() const noexcept { return !previewFile.empty() && previewBytes > 0; }
+    juce::int64 soundsFingerprint() const;  // changes when sounds, samples or mapping change
 
     static std::string newId();                               // random gs_ + 16
     static std::string idFromSeed(const std::string& seed);   // stable, for built-ins
@@ -97,6 +131,11 @@ public:
     // withAudio = false reads the manifest only (fast; for menus). Kit sounds
     // then have no samples: read again with audio before playing one.
     static std::optional<Pack> read(const juce::File& f, bool withAudio = true);
+    // Just the preview.mp3 bytes (for the ▶︎ button). Null when there is none
+    // or it breaks the caps (2 MB, 30 s).
+    static std::shared_ptr<const juce::MemoryBlock> readPreview(const juce::File& f);
+    static constexpr juce::int64 kMaxPreviewBytes = 2LL * 1024 * 1024;
+    static constexpr double      kMaxPreviewSeconds = 30.0;
     std::string uniqueName(const std::string& wanted, const std::string& exceptId = {}) const;
 
 private:

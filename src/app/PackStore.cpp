@@ -19,7 +19,12 @@ juce::String noteName(int midi) {
 std::vector<juce::String> kitFileNames(const std::vector<Pack::KitSound>& sounds) {
     std::vector<juce::String> out;
     juce::StringArray used;
+    std::vector<std::pair<const void*, juce::String>> shared;   // one file per recording
     for (const auto& k : sounds) {
+        if (k.samples != nullptr) {
+            auto it = std::find_if(shared.begin(), shared.end(), [&](const auto& e) { return e.first == k.samples.get(); });
+            if (it != shared.end()) { out.push_back(it->second); continue; }
+        }
         juce::String base;
         if (k.followPitch || k.lo == k.hi) base = noteName(k.root);
         if (base.isEmpty()) {
@@ -30,6 +35,7 @@ std::vector<juce::String> kitFileNames(const std::vector<Pack::KitSound>& sounds
         while (used.contains(name, true)) name = base + "-" + juce::String(n++);
         used.add(name);
         out.push_back("sounds/" + name + ".wav");
+        if (k.samples != nullptr) shared.emplace_back(k.samples.get(), out.back());
     }
     return out;
 }
@@ -119,6 +125,12 @@ juce::var Pack::toVar() const {
             so->setProperty("source", juce::String(k.source));
             so->setProperty("file", files[i]);
             so->setProperty("note", noteName(k.root));   // for people reading the manifest
+            if (k.hasLoop()) { so->setProperty("loopStart", k.loopStart); so->setProperty("loopEnd", k.loopEnd); }
+            if (k.gm >= 0) so->setProperty("gm", k.gm);
+            if (k.recordedRoot >= 0) so->setProperty("recordedRoot", k.recordedRoot);
+            if (auto* x = k.extra.getDynamicObject())
+                for (const auto& nv : x->getProperties())
+                    if (!so->hasProperty(nv.name)) so->setProperty(nv.name, nv.value);
             arr.add(juce::var(so));
         }
         o->setProperty("sounds", arr);
@@ -141,7 +153,90 @@ juce::var Pack::toVar() const {
         sy->setProperty("sub", synth.sub);
         o->setProperty("synth", juce::var(sy));
     }
+    if (!previewFile.empty()) {
+        auto* pv = new juce::DynamicObject();
+        pv->setProperty("file", juce::String(previewFile));
+        pv->setProperty("seconds", std::round(previewSeconds * 10.0) / 10.0);
+        pv->setProperty("format", "mp3");
+        o->setProperty("preview", juce::var(pv));
+    }
+    // Fields this app doesn't edit (kit format v2 and later): back as they were.
+    if (auto* x = extra.getDynamicObject())
+        for (const auto& nv : x->getProperties())
+            if (!o->hasProperty(nv.name)) o->setProperty(nv.name, nv.value);
     return juce::var(o);
+}
+
+namespace {
+// Manifest keys Pack reads itself; everything else goes to `extra`.
+bool isKnownPackKey(const juce::Identifier& k) {
+    static const char* known[] = { "id", "name", "mode", "mix", "sensitivityDb", "author", "licence", "version",
+                                   "voiceIndex", "voiceLabel", "vowelMask", "text", "sounds", "unmapped", "tone",
+                                   "wah", "glide", "glideMs", "legato", "followLevel", "letRing", "sourceUrl",
+                                   "synth", "preview" };
+    for (auto* s : known) if (k.toString() == s) return true;
+    return false;
+}
+bool isKnownSoundKey(const juce::Identifier& k) {
+    static const char* known[] = { "name", "lo", "hi", "root", "followPitch", "gain", "source", "file", "note",
+                                   "loopStart", "loopEnd", "gm", "recordedRoot" };
+    for (auto* s : known) if (k.toString() == s) return true;
+    return false;
+}
+juce::var unknownProps(juce::DynamicObject& o, bool (*known)(const juce::Identifier&)) {
+    juce::DynamicObject::Ptr x;
+    for (const auto& nv : o.getProperties())
+        if (!known(nv.name)) {
+            if (x == nullptr) x = new juce::DynamicObject();
+            x->setProperty(nv.name, nv.value);
+        }
+    return x != nullptr ? juce::var(x.get()) : juce::var();
+}
+// Untrusted number -> int in [lo, hi], or def.
+int intIn(const juce::var& v, int lo, int hi, int def) {
+    if (v.isVoid() || v.isString()) return def;
+    const double x = static_cast<double>(v);
+    return std::isfinite(x) && x >= lo && x <= hi ? static_cast<int>(x) : def;
+}
+juce::var playObj(const juce::var& extra) { return extra.getProperty("play", {}); }
+} // namespace
+
+std::string Pack::kitType() const     { return extra.getProperty("kitType", "").toString().toStdString(); }
+std::string Pack::category() const    { return extra.getProperty("category", "").toString().toStdString(); }
+std::string Pack::description() const { return extra.getProperty("description", "").toString().toStdString(); }
+bool Pack::sustainHold() const        { return playObj(extra).getProperty("sustain", "").toString() == "hold"; }
+float Pack::releaseMs() const {
+    const auto v = playObj(extra).getProperty("releaseMs", {});
+    const double x = v.isVoid() || v.isString() ? 150.0 : static_cast<double>(v);
+    return std::isfinite(x) ? static_cast<float>(juce::jlimit(10.0, 3000.0, x)) : 150.0f;
+}
+std::vector<std::vector<int>> Pack::chokeGroups() const {
+    std::vector<std::vector<int>> out;
+    if (auto* groups = playObj(extra).getProperty("chokeGroups", {}).getArray())
+        for (const auto& g : *groups) {
+            if (out.size() >= 16) break;
+            std::vector<int> keys;
+            if (auto* a = g.getArray())
+                for (const auto& k : *a) {
+                    const int key = intIn(k, 0, 127, -1);
+                    if (key >= 0 && keys.size() < 16) keys.push_back(key);
+                }
+            if (keys.size() >= 2) out.push_back(std::move(keys));
+        }
+    return out;
+}
+int Pack::soundForGm(int gmKey) const {
+    if (gmKey < 0) return -1;
+    for (std::size_t i = 0; i < sounds.size(); ++i)
+        if (sounds[i].gm == gmKey) return static_cast<int>(i);
+    return -1;
+}
+juce::int64 Pack::soundsFingerprint() const {
+    juce::String s;
+    for (const auto& k : sounds)
+        s << k.lo << ',' << k.hi << ',' << k.root << ',' << (int) k.followPitch << ',' << juce::String(k.gain, 3) << ','
+          << juce::String::toHexString((juce::pointer_sized_int) k.samples.get()) << ';';
+    return s.hashCode64();
 }
 
 std::optional<Pack> Pack::fromVar(const juce::var& v) {
@@ -190,6 +285,18 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
             k.followPitch = so->hasProperty("followPitch") ? static_cast<bool>(so->getProperty("followPitch")) : true;
             k.gain = static_cast<float>(n("gain", 1.0));
             k.source = so->getProperty("source").toString().toStdString();
+            {   // v2: loop frames (checked against the audio once it is read), GM key, recorded pitch
+                const auto ls = so->getProperty("loopStart"), le = so->getProperty("loopEnd");
+                const double a = ls.isVoid() || ls.isString() ? -1.0 : static_cast<double>(ls);
+                const double b = le.isVoid() || le.isString() ? -1.0 : static_cast<double>(le);
+                if (std::isfinite(a) && std::isfinite(b) && a >= 0.0 && b > a && b < 1.0e9) {
+                    k.loopStart = static_cast<juce::int64>(a);
+                    k.loopEnd = static_cast<juce::int64>(b);
+                }
+            }
+            k.gm = intIn(so->getProperty("gm"), 0, 127, -1);
+            k.recordedRoot = intIn(so->getProperty("recordedRoot"), 0, 127, -1);
+            k.extra = unknownProps(*so, isKnownSoundKey);
             p.sounds.push_back(std::move(k));
         }
     }
@@ -208,6 +315,19 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
         p.synth.wah = f("wah", d.wah);       p.synth.talk = f("talk", d.talk);
         p.synth.sub = f("sub", d.sub);
     }
+    if (auto* pv = o->getProperty("preview").getDynamicObject()) {
+        // A plain file name inside the zip, nothing else (no folders, no "..").
+        const auto file = pv->getProperty("file").toString();
+        const auto secs = pv->getProperty("seconds");
+        const double s = secs.isVoid() || secs.isString() ? 0.0 : static_cast<double>(secs);
+        if (file.isNotEmpty() && file.length() <= 100 && file.containsOnly("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+            && !file.startsWith(".") && file.endsWithIgnoreCase(".mp3") && std::isfinite(s) && s > 0.0
+            && s <= PackStore::kMaxPreviewSeconds) {
+            p.previewFile = file.toStdString();
+            p.previewSeconds = s;
+        }
+    }
+    p.extra = unknownProps(*o, isKnownPackKey);
     if (!isValidId(p.id)) p.id = newId();
     if (p.name.empty()) p.name = "Untitled";
     return p;
@@ -298,14 +418,28 @@ std::optional<Pack> PackStore::read(const juce::File& f, bool withAudio) {
     if (!p) return p;
     p->file = f;
     sanitise(*p);
+    if (!p->previewFile.empty()) {   // the size comes from the zip directory: no reading
+        const auto* pe = zip.getEntry(juce::String(p->previewFile));
+        if (pe == nullptr || pe->uncompressedSize <= 0 || pe->uncompressedSize > kMaxPreviewBytes) p->previewFile.clear();
+        else p->previewBytes = pe->uncompressedSize;
+    }
     juce::int64 totalSamples = 0;
     if (p->mode == Pack::Mode::Kit && withAudio) {
         const auto* arr = json.getProperty("pack", {}).getProperty("sounds", {}).getArray();
         juce::WavAudioFormat wav;
+        struct Decoded { juce::String name; std::shared_ptr<const std::vector<float>> mono; double sr; int bits; int len; };
+        std::vector<Decoded> decoded;   // entries sharing a file share its samples
         for (std::size_t i = 0; i < p->sounds.size(); ++i) {
             juce::String name = "sounds/" + juce::String(static_cast<int>(i)) + ".wav";
             if (arr != nullptr && static_cast<int>(i) < arr->size())
                 name = (*arr)[static_cast<int>(i)].getProperty("file", name).toString();
+            if (auto it = std::find_if(decoded.begin(), decoded.end(), [&](const Decoded& d) { return d.name == name; });
+                it != decoded.end()) {
+                auto& k = p->sounds[i];
+                k.samples = it->mono; k.loadedSamples = it->mono.get(); k.sampleRate = it->sr; k.bitsPerSample = it->bits;
+                if (k.hasLoop() && (k.loopEnd > it->len || k.loopStart >= k.loopEnd)) k.loopStart = k.loopEnd = -1;
+                continue;
+            }
             const auto* e = zip.getEntry(name);
             if (e == nullptr || e->uncompressedSize > kMaxSoundBytes) continue;
             std::unique_ptr<juce::InputStream> s(zip.createStreamForEntry(*e));
@@ -323,11 +457,41 @@ std::optional<Pack> PackStore::read(const juce::File& f, bool withAudio) {
             auto mono = std::make_shared<std::vector<float>>(static_cast<std::size_t>(len), 0.0f);
             for (int c = 0; c < buf.getNumChannels(); ++c)
                 for (int j = 0; j < len; ++j) (*mono)[static_cast<std::size_t>(j)] += buf.getSample(c, j) / static_cast<float>(buf.getNumChannels());
-            p->sounds[i].samples = mono;
-            p->sounds[i].sampleRate = r->sampleRate;
+            auto& k = p->sounds[i];
+            k.samples = mono;
+            k.loadedSamples = mono.get();
+            k.sampleRate = r->sampleRate;
+            k.bitsPerSample = static_cast<int>(r->bitsPerSample);
+            // Loop points must sit inside the sound (D23.2: untrusted numbers).
+            if (k.hasLoop() && (k.loopEnd > len || k.loopStart >= k.loopEnd)) k.loopStart = k.loopEnd = -1;
+            decoded.push_back({name, mono, r->sampleRate, k.bitsPerSample, len});
+        }
+        if (p->hasPreview()) {
+            if (const auto* pe = zip.getEntry(juce::String(p->previewFile))) {
+                std::unique_ptr<juce::InputStream> s(zip.createStreamForEntry(*pe));
+                if (s != nullptr) {
+                    auto mb = std::make_shared<juce::MemoryBlock>();
+                    s->readIntoMemoryBlock(*mb, kMaxPreviewBytes);
+                    if (mb->getSize() > 0) p->preview = mb;
+                }
+            }
+            p->previewFor = p->soundsFingerprint();
         }
     }
     return p;
+}
+
+std::shared_ptr<const juce::MemoryBlock> PackStore::readPreview(const juce::File& f) {
+    auto p = read(f, false);
+    if (!p || !p->hasPreview()) return nullptr;
+    juce::ZipFile zip(f);
+    const auto* pe = zip.getEntry(juce::String(p->previewFile));
+    if (pe == nullptr || pe->uncompressedSize > kMaxPreviewBytes) return nullptr;
+    std::unique_ptr<juce::InputStream> s(zip.createStreamForEntry(*pe));
+    if (s == nullptr) return nullptr;
+    auto mb = std::make_shared<juce::MemoryBlock>();
+    s->readIntoMemoryBlock(*mb, kMaxPreviewBytes);
+    return mb->getSize() > 0 ? mb : nullptr;
 }
 
 std::vector<Pack> PackStore::listAll() const {
@@ -383,6 +547,21 @@ bool PackStore::save(Pack& p) {
         p.name = uniqueName(p.name, p.id);
         p.file = fileFor(p.name);
     }
+    if (p.mode == Pack::Mode::Kit) {
+        // Preview: kept only while the kit still sounds like it. Edited sounds
+        // or note mapping (fingerprint changed since it was read) drop it.
+        if (!p.previewFile.empty() && p.preview == nullptr && p.previewFor == 0 && p.file.existsAsFile())
+            p.preview = readPreview(p.file);   // e.g. a kit read without audio, being renamed
+        if (p.previewFor != 0 && p.previewFor != p.soundsFingerprint()) p.preview = nullptr;
+        if (p.preview == nullptr || p.preview->getSize() == 0) { p.previewFile.clear(); p.previewBytes = 0; p.previewSeconds = 0.0; }
+        else { p.previewBytes = static_cast<juce::int64>(p.preview->getSize()); p.previewFor = p.soundsFingerprint(); }
+        for (auto& k : p.sounds) {
+            // A replaced or trimmed recording no longer matches its loop points.
+            const bool replaced = k.loadedSamples != nullptr && k.samples.get() != k.loadedSamples;
+            const auto len = k.samples ? static_cast<juce::int64>(k.samples->size()) : 0;
+            if (replaced || (k.hasLoop() && len > 0 && k.loopEnd > len)) k.loopStart = k.loopEnd = -1;
+        }
+    }
     auto* root = new juce::DynamicObject();
     root->setProperty("version", 1);
     root->setProperty("kind", "pack");
@@ -399,11 +578,16 @@ bool PackStore::save(Pack& p) {
         for (std::size_t i = 0; i < p.sounds.size(); ++i) {
             const auto& k = p.sounds[i];
             if (!k.samples || k.samples->empty()) continue;
+            if (std::find(files.begin(), files.begin() + static_cast<std::ptrdiff_t>(i), files[i]) != files.begin() + static_cast<std::ptrdiff_t>(i))
+                continue;   // same recording as an earlier zone: already written
             juce::MemoryBlock mb;
             {
+                // Each sound keeps the bit depth it came with (16-bit kit samples
+                // stay 16-bit, no bigger file); new recordings are 24-bit.
+                const int bits = k.bitsPerSample == 16 || k.bitsPerSample == 32 ? k.bitsPerSample : 24;
                 std::unique_ptr<juce::OutputStream> out = std::make_unique<juce::MemoryOutputStream>(mb, false);
                 auto w = wav.createWriterFor(out, juce::AudioFormatWriterOptions{}
-                                                      .withSampleRate(k.sampleRate).withNumChannels(1).withBitsPerSample(24));
+                                                      .withSampleRate(k.sampleRate).withNumChannels(1).withBitsPerSample(bits));
                 if (w == nullptr) continue;
                 const float* chans[1] = { k.samples->data() };
                 w->writeFromFloatArrays(chans, 1, static_cast<int>(k.samples->size()));
@@ -411,6 +595,9 @@ bool PackStore::save(Pack& p) {
             builder.addEntry(std::make_unique<juce::MemoryInputStream>(mb, true), 0,
                              files[i], juce::Time::getCurrentTime());
         }
+        if (p.preview != nullptr && !p.previewFile.empty())   // mp3 is already compressed: stored
+            builder.addEntry(std::make_unique<juce::MemoryInputStream>(*p.preview, false), 0,
+                             juce::String(p.previewFile), juce::Time::getCurrentTime());
     }
     juce::TemporaryFile tmp(p.file);
     {
