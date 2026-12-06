@@ -1,0 +1,6 @@
+# Python 3.10+. Also needs ffmpeg on PATH (previews and demos are encoded to mp3).
+numpy
+scipy
+soundfile
+numba
+matplotlib   # sheet.py only (spectrogram contact sheets)
