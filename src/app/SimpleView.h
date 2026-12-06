@@ -34,9 +34,23 @@ public:
 
     enum class Mode { Sing, Talk, Synth, Other };
 
+    // One row of the Sounds list / one favourite tile.
+    struct SoundEntry {
+        juce::String name, kind, detail;   // kind: "Sing" / "Talk" / "Synth" ("" = an action row)
+        juce::Colour colour;
+        bool mine = false, current = false;
+        std::function<void()> pick;
+        juce::String key;                  // stable: pack id or "action/..." (favourites, recents)
+        bool canFavourite = false, favourite = false;
+        juce::String tileName;             // name on a favourite tile, when not `name`
+        juce::String tileKind;             // badge on a tile, when `kind` is empty (actions)
+    };
+
     // QA demo: open the Sounds list with a search and filter chip (0 All, 1 Sing,
     // 2 Talk, 3 Synth, 4 Mine); empty search and chip < 0 closes it.
     void showSoundsForDemo(const juce::String& search, int chip);
+    void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i
+    juce::String favouriteNameForDemo(int i) const;
 
     // Colours shared by the pieces.
     struct Palette {
@@ -53,6 +67,7 @@ public:
         static juce::Colour talk()    { return juce::Colour(0xff3eafff); }
         static juce::Colour synth()   { return juce::Colour(0xffff9a3c); }
         static juce::Colour danger()  { return juce::Colour(0xffff7a70); }
+        static juce::Colour star()    { return juce::Colour(0xffffd257); }
     };
 
     class LabeledSlider;
@@ -73,6 +88,17 @@ private:
     void updateModeVisibility();
     void showPackMenu();     // older pop-up menu (kept; the browser replaced it)
     void openKitBrowser_();
+    // Favourite tiles (where the Sing/Talk/Synth tabs were) and the Sounds list.
+    static constexpr const char* kFavTypeWords = "action/type_words";
+    std::vector<SoundEntry> soundEntries_();
+    void refreshSounds_();
+    juce::StringArray favouriteKeys_(const std::vector<SoundEntry>& entries) const;
+    bool toggleFavourite_(const juce::String& key);
+    juce::String currentSoundKey_();
+    void paintFavourites_(juce::Graphics& g);
+    std::vector<SoundEntry> sounds_, favTiles_;
+    std::array<juce::Rectangle<int>, 4> favTileRects_;
+    bool soundsLoaded_ = false;
     void showMoreMenu();
     void sayTypedText();
     void askAi();

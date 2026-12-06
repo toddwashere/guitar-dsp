@@ -313,8 +313,12 @@ void TalkDemo::timerCallback() {
                             view->showSoundsForDemo({}, 3);
                             juce::Timer::callAfterDelay(400, [this, view] {
                                 snapshot("sounds_synth");
-                                view->showSoundsForDemo({}, -1);
-                                finish();
+                                view->showSoundsForDemo({}, 1);
+                                juce::Timer::callAfterDelay(400, [this, view] {
+                                    snapshot("sounds_favourites");
+                                    view->showSoundsForDemo({}, -1);
+                                    tapFavourites(view, 1);
+                                });
                             });
                         });
                     });
@@ -325,6 +329,23 @@ void TalkDemo::timerCallback() {
         case Step::Done:
             break;
     }
+}
+
+// Taps favourite tile i (1, 2, 3, then 0), waits for the switch, screenshots
+// and notes which scene is active; then finishes.
+void TalkDemo::tapFavourites(SimpleView* view, int i) {
+    view->tapFavouriteForDemo(i);
+    juce::Timer::callAfterDelay(1500, [this, view, i] {
+        const auto name = view->favouriteNameForDemo(i);
+        snapshot("fav_" + juce::String(i));
+        favLog_ << "tile " << i << " " << name << " -> scene " << p_.activeSceneId() << "\n";
+        if (i == 0) {
+            out_.getChildFile("favourites.txt").replaceWithText(favLog_);
+            finish();
+        } else {
+            tapFavourites(view, i == 3 ? 0 : i + 1);
+        }
+    });
 }
 
 void TalkDemo::finish() {

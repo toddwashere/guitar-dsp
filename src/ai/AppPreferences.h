@@ -42,6 +42,16 @@ public:
     bool        talkOneWordAtATime() const;
     void        setTalkOneWordAtATime(bool);
 
+    // Simple screen favourites (the tiles at the top) and recently used
+    // sounds, by stable sound key (pack id, or "action/..."). Favourites are
+    // "unset" until first saved, so a fresh install shows the defaults, and
+    // removing them all stays removed.
+    bool              hasFavouriteSounds() const;
+    juce::StringArray favouriteSounds() const;
+    void              setFavouriteSounds(const juce::StringArray&);
+    juce::StringArray recentSounds() const;        // newest first, at most 5
+    void              noteRecentSound(const juce::String& key);
+
     static juce::File defaultPath();    // ~/Library/.../settings.xml
 
 private:

@@ -162,6 +162,13 @@ private:
 // Speaker outline (+ waves, or a cross when muted). Used by the round volume
 // button and the volume slider in its drop-down.
 namespace {
+// Five-point star filling r (favourites).
+juce::Path starPath(juce::Rectangle<float> r) {
+    juce::Path p;
+    p.addStar(r.getCentre().translated(0.0f, r.getHeight() * 0.04f), 5, r.getWidth() * 0.22f, r.getWidth() * 0.5f);
+    return p;
+}
+
 void drawSpeakerIcon(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
     juce::Path body;
     const float x = r.getX(), y = r.getY(), w = r.getWidth(), h = r.getHeight();
@@ -457,13 +464,9 @@ private:
 // a coloured type badge. Picking one switches to it and closes the list.
 class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel {
 public:
-    struct Entry {
-        juce::String name, kind, detail;   // kind: "Sing" / "Talk" / "Synth" ("" = an action row)
-        juce::Colour colour;
-        bool mine = false, current = false;
-        std::function<void()> pick;
-    };
+    using Entry = SoundEntry;
     std::function<void()> onClose;
+    std::function<bool(const juce::String&)> onToggleFavourite;   // returns the new state
 
     KitBrowser() {
         search_.setTextToShowWhenEmpty("Search sounds", P::dim());
@@ -490,7 +493,8 @@ public:
         setWantsKeyboardFocus(true);
     }
 
-    void open(std::vector<Entry> entries) {
+    void open(std::vector<Entry> entries, juce::StringArray recent = {}) {
+        recent_ = std::move(recent);
         all_ = std::move(entries);
         base_ = all_.size();
         search_.clear();
@@ -519,11 +523,21 @@ public:
             g.setColour(on ? col : P::surface()); g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
             g.setColour(on ? col : P::border2()); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
             g.setColour(on ? P::bg() : P::text2()); g.setFont(font(14.0f, on));
-            g.drawText(chipName(static_cast<int>(i)), chipRects_[i], juce::Justification::centred);
+            if (i == 1) {
+                g.setColour(on ? P::bg() : P::star());
+                g.fillPath(starPath(chipRects_[i].toFloat().withSizeKeepingCentre(16.0f, 16.0f)));
+            } else {
+                g.drawText(chipName(static_cast<int>(i)), chipRects_[i], juce::Justification::centred);
+            }
         }
         if (shown_.empty()) {
             g.setColour(P::muted()); g.setFont(font(15.0f));
-            const bool noneSaved = chip_ == 4 && search_.isEmpty();
+            if (chip_ == 1 && search_.isEmpty()) {
+                g.drawFittedText("No favourites yet. Tap the star on any sound.",
+                                 list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
+                return;
+            }
+            const bool noneSaved = chip_ == 5 && search_.isEmpty();
             g.drawFittedText(noneSaved ? juce::String::fromUTF8("Nothing saved yet. Use \xe2\x8b\xaf \xe2\x80\xba Save as your own to keep a sound here.")
                                        : juce::String("No sounds match"),
                              list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
@@ -539,7 +553,7 @@ public:
         search_.setBounds(r.removeFromTop(44));
         r.removeFromTop(10);
         auto chips = r.removeFromTop(32);
-        const int gap = 6, w = (chips.getWidth() - gap * 4) / 5;
+        const int gap = 6, w = (chips.getWidth() - gap * 5) / 6;
         for (auto& c : chipRects_) { c = chips.removeFromLeft(w); chips.removeFromLeft(gap); }
         r.removeFromTop(8);
         list_.setBounds(r);
@@ -554,15 +568,17 @@ public:
     }
 
 private:
-    static juce::String chipName(int i) { static const char* n[] = {"All", "Sing", "Talk", "Synth", "Mine"}; return n[i]; }
+    // Chips: 0 All, 1 favourites (star), 2 Sing, 3 Talk, 4 Synth, 5 Mine.
+    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Sing", "Talk", "Synth", "Mine"}; return n[i]; }
     static juce::Colour chipColour(int i) {
-        switch (i) { case 1: return P::sing(); case 2: return P::talk(); case 3: return P::synth(); default: return P::text2(); }
+        switch (i) { case 1: return P::star(); case 2: return P::sing(); case 3: return P::talk(); case 4: return P::synth(); default: return P::text2(); }
     }
     bool matches(const Entry& e) const {
-        if (chip_ == 4 && !e.mine) return false;
-        if (chip_ >= 1 && chip_ <= 3 && e.kind != chipName(chip_)) return false;
         if (!e.pick) return false;                           // the "no match" note
-        if (e.kind.isEmpty() && chip_ != 0) return false;   // actions only under All
+        if (chip_ == 1 && !e.favourite) return false;
+        if (chip_ == 5 && !e.mine) return false;
+        if (chip_ >= 2 && chip_ <= 4 && e.kind != chipName(chip_)) return false;
+        if (e.kind.isEmpty() && chip_ != 0 && !(chip_ == 1 && e.favourite)) return false;   // actions under All
         const auto hay = (e.name + " " + e.kind + " " + e.detail).toLowerCase();
         for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
             if (word.isNotEmpty() && !hay.contains(word)) return false;
@@ -578,8 +594,14 @@ private:
         for (std::size_t i = 0; i < all_.size(); ++i)
             if (matches(all_[i])) (all_[i].kind.isEmpty() ? actions : sounds).push_back(i);
         const bool searching = search_.getText().trim().isNotEmpty();
+        shownRecent_.clear();
         if (!searching) {
-            shown_ = actions; shown_.insert(shown_.end(), sounds.begin(), sounds.end());
+            shown_ = actions;
+            if (chip_ == 0)   // recently used sounds next (they also stay in their place below)
+                for (const auto& k : recent_)
+                    for (std::size_t i : sounds)
+                        if (all_[i].key == k) { shownRecent_.push_back(shown_.size()); shown_.push_back(i); break; }
+            shown_.insert(shown_.end(), sounds.begin(), sounds.end());
         } else if (!sounds.empty()) {
             shown_ = sounds; shown_.insert(shown_.end(), actions.begin(), actions.end());
         } else {
@@ -630,6 +652,12 @@ private:
             g.drawText("+", badge, juce::Justification::centred);
         }
         r.removeFromLeft(12);
+        if (e.canFavourite) {
+            auto st = r.removeFromRight(40).toFloat().withSizeKeepingCentre(20.0f, 20.0f);
+            const auto path = starPath(st);
+            if (e.favourite) { g.setColour(P::star()); g.fillPath(path); }
+            else { g.setColour(P::dim()); g.strokePath(path, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved)); }
+        }
         if (e.current) {
             auto tick = r.removeFromRight(20).toFloat().withSizeKeepingCentre(14.0f, 10.0f);
             juce::Path t; t.startNewSubPath(tick.getX(), tick.getCentreY()); t.lineTo(tick.getX() + 5.0f, tick.getBottom());
@@ -640,20 +668,35 @@ private:
         if (e.detail.isEmpty()) { g.drawText(e.name, r, juce::Justification::centredLeft, true); return; }
         g.drawText(e.name, r.withTrimmedBottom(r.getHeight() / 2 - 2).withTrimmedTop(6), juce::Justification::bottomLeft, true);
         g.setColour(P::muted()); g.setFont(font(12.0f));
-        g.drawText(e.detail, r.withTrimmedTop(r.getHeight() / 2 + 2).withTrimmedBottom(6), juce::Justification::topLeft, true);
+        const bool recentRow = std::find(shownRecent_.begin(), shownRecent_.end(), static_cast<std::size_t>(row)) != shownRecent_.end();
+        g.drawText(recentRow ? juce::String::fromUTF8("Recently used \xc2\xb7 ") + e.detail : e.detail,
+                   r.withTrimmedTop(r.getHeight() / 2 + 2).withTrimmedBottom(6), juce::Justification::topLeft, true);
     }
-    void listBoxItemClicked(int row, const juce::MouseEvent&) override { choose(row); }
+    void listBoxItemClicked(int row, const juce::MouseEvent& e) override {
+        if (row >= 0 && row < static_cast<int>(shown_.size())) {
+            auto& en = all_[shown_[static_cast<std::size_t>(row)]];
+            if (en.canFavourite && e.x > list_.getVisibleRowWidth() - 52 && onToggleFavourite) {
+                const bool now = onToggleFavourite(en.key);
+                for (auto& other : all_) if (other.key == en.key) other.favourite = now;
+                if (chip_ == 1) refilter(); else list_.repaint();
+                return;
+            }
+        }
+        choose(row);
+    }
     void returnKeyPressed(int row) override { choose(row); }
 
     juce::TextEditor search_;
     juce::ListBox list_ {"Sounds"};
     juce::TextButton done_ {"Done"};
     juce::Rectangle<int> title_;
-    std::array<juce::Rectangle<int>, 5> chipRects_;
+    std::array<juce::Rectangle<int>, 6> chipRects_;
     int chip_ = 0;
     std::vector<Entry> all_;
     std::size_t base_ = 0;           // all_ beyond this is the "no match" note
     std::vector<std::size_t> shown_;
+    std::vector<std::size_t> shownRecent_;   // rows (in shown_) that are the "recently used" copies
+    juce::StringArray recent_;
 };
 
 // ===========================================================================
@@ -675,6 +718,8 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addAndMakeVisible(*bypass_);
     kitBrowser_ = std::make_unique<KitBrowser>();
     addChildComponent(*kitBrowser_);
+    kitBrowser_->onToggleFavourite = [this](const juce::String& key) { return toggleFavourite_(key); };
+    kitBrowser_->onClose = [this] { refreshSounds_(); };
 
     sensitivity_ = std::make_unique<LabeledSlider>("Sensitivity", -60.0, 0.0, 1.0,
         [](double v) { return juce::String(static_cast<int>(v)) + " dB"; });
@@ -862,6 +907,7 @@ void SimpleView::timerCallback() {
         importFile(f, true);
         KitInbox::doneWith(f);
     }
+    if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
     const int sceneId = processor_.activeSceneId();
     if (lastSceneId_ == -2 && sceneId == 13) {   // fresh start on Bypass: open on Sing
         lastSceneId_ = -1;
@@ -993,7 +1039,7 @@ void SimpleView::resized() {
         volumeDrop_->place({right - w, header_.getBottom() + 8, w, 64});
     }
     r.removeFromTop(12);
-    modeSwitch_ = r.removeFromTop(48);
+    modeSwitch_ = r.removeFromTop(52);   // favourite tiles (were the Sing/Talk/Synth tabs)
     r.removeFromTop(12);
     packBar_ = r.removeFromTop(40);
     {
@@ -1093,7 +1139,7 @@ void SimpleView::resized() {
 void SimpleView::paint(juce::Graphics& g) {
     g.fillAll(P::bg());
     paintHeader(g);
-    paintModeSwitch(g);
+    paintFavourites_(g);   // replaces the Sing/Talk/Synth tabs (paintModeSwitch kept, unused)
     paintPackBar(g);
     paintCard(g);
 
@@ -1620,10 +1666,13 @@ juce::String SimpleView::outputText() const {
 void SimpleView::mouseDown(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
-    if (modeSwitch_.contains(pt)) {
-        const int i = (pt.x - modeSwitch_.getX()) * 3 / std::max(1, modeSwitch_.getWidth());
-        const Mode want = i == 0 ? Mode::Sing : i == 1 ? Mode::Talk : Mode::Synth;
-        if (want != currentMode()) setMode(want);
+    if (modeSwitch_.contains(pt)) {   // favourite tiles (were the Sing/Talk/Synth tabs)
+        for (std::size_t i = 0; i < favTileRects_.size(); ++i)
+            if (favTileRects_[i].contains(pt)) {
+                if (i < favTiles_.size()) { auto pick = favTiles_[i].pick; if (pick) pick(); repaint(modeSwitch_); }
+                else openKitBrowser_();
+                return;
+            }
         return;
     }
     if (packName_.contains(pt)) { openKitBrowser_(); return; }   // showPackMenu() is the older pop-up menu
@@ -1929,14 +1978,26 @@ void SimpleView::shareCurrentPack() {
 #endif
 }
 
+void SimpleView::tapFavouriteForDemo(int i) {
+    if (i >= 0 && i < static_cast<int>(favTiles_.size()) && favTiles_[static_cast<std::size_t>(i)].pick)
+        favTiles_[static_cast<std::size_t>(i)].pick();
+    repaint();
+}
+
+juce::String SimpleView::favouriteNameForDemo(int i) const {
+    if (i < 0 || i >= static_cast<int>(favTiles_.size())) return {};
+    const auto& e = favTiles_[static_cast<std::size_t>(i)];
+    return e.tileName.isNotEmpty() ? e.tileName : e.name;
+}
+
 void SimpleView::showSoundsForDemo(const juce::String& search, int chip) {
     if (search.isEmpty() && chip < 0) { if (kitBrowser_->isVisible()) kitBrowser_->close(); return; }
     if (!kitBrowser_->isVisible()) openKitBrowser_();
     kitBrowser_->setSearchAndChip(search, std::max(0, chip));
 }
 
-void SimpleView::openKitBrowser_() {
-    using Entry = KitBrowser::Entry;
+std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
+    using Entry = SoundEntry;
     std::vector<Entry> out;
     const std::string curId = currentMode() == Mode::Other ? std::string() : currentPack().id;
     auto kindOf = [](Pack::Mode m) { return m == Pack::Mode::Sing ? "Sing" : m == Pack::Mode::Synth ? "Synth" : "Talk"; };
@@ -1949,9 +2010,17 @@ void SimpleView::openKitBrowser_() {
         }
         applyPack(p);
     };
+    auto withRecent = [this](const juce::String& key, std::function<void()> f) -> std::function<void()> {
+        return [this, key, f] { processor_.appPreferences().noteRecentSound(key); f(); };
+    };
     auto add = [&](const Pack& p, juce::String detail, bool mine) {
-        out.push_back({juce::String(p.name), kindOf(p.mode), std::move(detail), colourOf(p.mode), mine,
-                       !curId.empty() && p.id == curId, [pick, p] { pick(p); }});
+        Entry e;
+        e.name = juce::String(p.name); e.kind = kindOf(p.mode); e.detail = std::move(detail);
+        e.colour = colourOf(p.mode); e.mine = mine; e.current = !curId.empty() && p.id == curId;
+        e.key = juce::String(p.id);
+        e.pick = withRecent(e.key, [pick, p] { pick(p); });
+        e.canFavourite = e.key.isNotEmpty();
+        out.push_back(std::move(e));
     };
 
     // Yours first.
@@ -1994,21 +2063,107 @@ void SimpleView::openKitBrowser_() {
     }
 
     // Actions (shown under All).
-    auto action = [&](juce::String name, juce::String detail, std::function<void()> f) {
-        out.push_back({std::move(name), {}, std::move(detail), P::muted(), false, false, std::move(f)});
+    auto action = [&](juce::String name, juce::String detail, std::function<void()> f, juce::String key = {},
+                      juce::String tileName = {}) {
+        Entry e;
+        e.name = std::move(name); e.detail = std::move(detail); e.colour = P::muted(); e.pick = std::move(f);
+        if (key.isNotEmpty()) {   // Type it / Ask the AI can be favourites (Talk tiles)
+            e.key = key; e.canFavourite = true; e.tileName = tileName; e.tileKind = "Talk"; e.colour = P::talk();
+            e.pick = withRecent(key, e.pick);
+        }
+        out.push_back(std::move(e));
     };
     action("Type new words", "Talk: type a phrase, then pluck through it", [this] {
         if (currentMode() != Mode::Talk || kitScene()) setMode(Mode::Talk);
-        askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); });
+        askTab_ = false; updateModeVisibility(); sayText_.grabKeyboardFocus(); }, kFavTypeWords, "Type it");
     action("Ask the AI", "Talk: the AI's reply becomes the words", [this] {
         if (currentMode() != Mode::Talk || kitScene()) setMode(Mode::Talk);
-        askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); });
+        askTab_ = true; updateModeVisibility(); askText_.grabKeyboardFocus(); }, "action/ask_ai", "Ask the AI");
     action(juce::String::fromUTF8("New Speak Kit\xe2\x80\xa6"), "Your own sounds on notes", [this] { newKit_(); });
     action(juce::String::fromUTF8("Open from a file\xe2\x80\xa6"), ".gspeak or .sfz", [this] { importPack(); });
 #if ! JUCE_IOS
     action("Show kits folder", "In Finder", [this] { store_.folder().createDirectory(); store_.folder().revealToUser(); });
 #endif
-    kitBrowser_->open(std::move(out));
+    const auto favs = favouriteKeys_(out);
+    for (auto& e : out) e.favourite = e.key.isNotEmpty() && favs.contains(e.key);
+    return out;
+}
+
+// Favourites: what the user starred, in the order starred. A fresh install
+// (nothing saved yet) gets one of each kind: Type it, Mighty Man, Cartoon
+// Foley, Talking Wah (whichever of those exist).
+juce::StringArray SimpleView::favouriteKeys_(const std::vector<SoundEntry>& entries) const {
+    auto& prefs = processor_.appPreferences();
+    if (prefs.hasFavouriteSounds()) return prefs.favouriteSounds();
+    juce::StringArray keys {kFavTypeWords};
+    const std::pair<const char*, const char*> wanted[] = {{"Sing", "Mighty Man"}, {"Talk", "Cartoon Foley"}, {"Synth", "Talking Wah"}};
+    for (const auto& [kind, name] : wanted)
+        for (const auto& e : entries)
+            if (e.kind == kind && e.name == name && e.key.isNotEmpty()) { keys.add(e.key); break; }
+    return keys;
+}
+
+bool SimpleView::toggleFavourite_(const juce::String& key) {
+    if (sounds_.empty()) sounds_ = soundEntries_();
+    auto keys = favouriteKeys_(sounds_);
+    const bool now = !keys.contains(key);
+    if (now) keys.add(key); else keys.removeString(key);
+    processor_.appPreferences().setFavouriteSounds(keys);
+    refreshSounds_();
+    return now;
+}
+
+// Rebuilds the sound list (reads the kit folders) and the favourite tiles.
+void SimpleView::refreshSounds_() {
+    sounds_ = soundEntries_();
+    favTiles_.clear();
+    for (const auto& k : favouriteKeys_(sounds_))
+        for (const auto& e : sounds_)
+            if (e.key == k) { favTiles_.push_back(e); break; }
+    repaint(modeSwitch_);
+}
+
+void SimpleView::openKitBrowser_() {
+    refreshSounds_();
+    kitBrowser_->open(sounds_, processor_.appPreferences().recentSounds());
+}
+
+juce::String SimpleView::currentSoundKey_() {
+    if (currentMode() == Mode::Other) return {};
+    if (currentMode() == Mode::Talk && !kitScene()) {
+        const auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Talk)];
+        if (!slot || slot->builtIn) return askTab_ ? juce::String("action/ask_ai") : juce::String(kFavTypeWords);
+    }
+    return juce::String(currentPack().id);
+}
+
+void SimpleView::paintFavourites_(juce::Graphics& g) {
+    const auto cur = currentSoundKey_();
+    auto row = modeSwitch_;
+    const int gap = 8, w = (row.getWidth() - gap * 3) / 4;
+    for (int i = 0; i < 4; ++i) {
+        auto b = row.removeFromLeft(w); row.removeFromLeft(gap);
+        favTileRects_[static_cast<std::size_t>(i)] = b;
+        const auto bf = b.toFloat().reduced(0.5f);
+        if (i >= static_cast<int>(favTiles_.size())) {   // empty slot: add one
+            juce::Path outline; outline.addRoundedRectangle(bf, 12.0f);
+            juce::Path dashed; const float dash[] = {4.0f, 4.0f};
+            juce::PathStrokeType(1.0f).createDashedStroke(dashed, outline, dash, 2);
+            g.setColour(P::border2()); g.fillPath(dashed);
+            g.setColour(P::dim()); g.setFont(font(13.0f));
+            g.drawText("+ Favourite", b, juce::Justification::centred);
+            continue;
+        }
+        const auto& e = favTiles_[static_cast<std::size_t>(i)];
+        const bool on = e.key == cur;
+        g.setColour(on ? e.colour.withAlpha(0.20f) : P::surface()); g.fillRoundedRectangle(bf, 12.0f);
+        g.setColour(on ? e.colour : P::border()); g.drawRoundedRectangle(bf, 12.0f, on ? 1.5f : 1.0f);
+        auto t = b.reduced(10, 7);
+        g.setColour(e.colour); g.setFont(font(10.0f, true));
+        g.drawText((e.kind.isNotEmpty() ? e.kind : e.tileKind).toUpperCase(), t.removeFromTop(14), juce::Justification::centredLeft);
+        g.setColour(on ? P::text() : P::text2()); g.setFont(font(13.5f, true));
+        g.drawFittedText(e.tileName.isNotEmpty() ? e.tileName : e.name, t, juce::Justification::centredLeft, 1, 0.85f);
+    }
 }
 
 void SimpleView::showPackMenu() {
@@ -2097,6 +2252,14 @@ void SimpleView::showMoreMenu() {
     menu.addItem(juce::String::fromUTF8("Save a copy\xe2\x80\xa6"), [this] { savePack(true); });
     menu.addItem(juce::String::fromUTF8("Rename\xe2\x80\xa6"), !cur.builtIn, false, [this] { renamePack(); });
     menu.addItem("Undo changes", dirty, false, [this] { applyPack(currentPack()); });
+    {
+        const auto key = currentSoundKey_();
+        if (sounds_.empty()) refreshSounds_();
+        const bool listed = std::any_of(sounds_.begin(), sounds_.end(), [&](const SoundEntry& e) { return e.key == key && e.canFavourite; });
+        if (listed)
+            menu.addItem(favouriteKeys_(sounds_).contains(key) ? "Remove from favourites" : "Add to favourites",
+                         [this, key] { toggleFavourite_(key); });
+    }
 #if JUCE_IOS || JUCE_ANDROID
     const juce::String shareLabel = juce::String::fromUTF8("Share\xe2\x80\xa6");
 #else

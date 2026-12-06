@@ -78,6 +78,25 @@ void AppPreferences::setTalkSyllables(bool b) { xml_.setAttribute("talk_syllable
 bool AppPreferences::talkOneWordAtATime() const { return xml_.getBoolAttribute("talk_one_word_at_a_time", false); }
 void AppPreferences::setTalkOneWordAtATime(bool b) { xml_.setAttribute("talk_one_word_at_a_time", b); save(); }
 
+bool AppPreferences::hasFavouriteSounds() const { return xml_.hasAttribute("favourite_sounds"); }
+juce::StringArray AppPreferences::favouriteSounds() const {
+    return juce::StringArray::fromTokens(xml_.getStringAttribute("favourite_sounds"), "\n", {});
+}
+void AppPreferences::setFavouriteSounds(const juce::StringArray& keys) {
+    xml_.setAttribute("favourite_sounds", keys.joinIntoString("\n")); save();
+}
+juce::StringArray AppPreferences::recentSounds() const {
+    return juce::StringArray::fromTokens(xml_.getStringAttribute("recent_sounds"), "\n", {});
+}
+void AppPreferences::noteRecentSound(const juce::String& key) {
+    if (key.isEmpty()) return;
+    auto r = recentSounds();
+    r.removeString(key);
+    r.insert(0, key);
+    while (r.size() > 5) r.remove(r.size() - 1);
+    xml_.setAttribute("recent_sounds", r.joinIntoString("\n")); save();
+}
+
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
              .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");

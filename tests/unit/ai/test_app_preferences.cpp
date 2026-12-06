@@ -100,3 +100,39 @@ TEST_CASE("AppPreferences: defaultPath returns expected location",
     REQUIRE(path.getFullPathName().contains("Guitar Speak"));
     REQUIRE(path.getFullPathName().endsWith("settings.xml"));
 }
+
+TEST_CASE("AppPreferences: favourite sounds persist; unset until first saved",
+          "[ai][prefs]") {
+    auto tmp = tempPrefsPath("prefs_favourites.xml");
+    tmp.deleteFile();
+    {
+        AppPreferences p{tmp};
+        REQUIRE_FALSE(p.hasFavouriteSounds());          // fresh install: caller uses its defaults
+        REQUIRE(p.favouriteSounds().isEmpty());
+        p.setFavouriteSounds({"action/type_words", "gs_abc"});
+        REQUIRE(p.hasFavouriteSounds());
+    }
+    {
+        AppPreferences p{tmp};
+        REQUIRE(p.favouriteSounds() == juce::StringArray{"action/type_words", "gs_abc"});
+        p.setFavouriteSounds({});                       // all removed stays removed
+        REQUIRE(p.hasFavouriteSounds());
+        REQUIRE(p.favouriteSounds().isEmpty());
+    }
+    tmp.deleteFile();
+}
+
+TEST_CASE("AppPreferences: recent sounds, newest first, no repeats, at most 5",
+          "[ai][prefs]") {
+    auto tmp = tempPrefsPath("prefs_recent.xml");
+    tmp.deleteFile();
+    {
+        AppPreferences p{tmp};
+        for (auto k : {"a", "b", "c", "d", "e", "f", "c"}) p.noteRecentSound(k);
+        REQUIRE(p.recentSounds() == juce::StringArray{"c", "f", "e", "d", "b"});
+    }
+    AppPreferences p2{tmp};
+    REQUIRE(p2.recentSounds().size() == 5);
+    REQUIRE(p2.recentSounds()[0] == "c");
+    tmp.deleteFile();
+}

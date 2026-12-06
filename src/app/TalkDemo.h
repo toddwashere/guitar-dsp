@@ -8,6 +8,7 @@
 namespace guitar_dsp { class PluginProcessor; }
 
 namespace guitar_dsp::app {
+class SimpleView;
 
 // Developer check for Talk slicing, run inside the real Mac standalone app.
 // Start it with:   GUITAR_SPEAK_TALK_DEMO=/some/folder open -W "Guitar Speak.app"
@@ -39,6 +40,8 @@ private:
     void applySetting(int setting);
     void reportSlices();
     void finish();
+    void tapFavourites(SimpleView* view, int i);
+    juce::String favLog_;
 
     PluginProcessor& p_;
     juce::Component& window_;
