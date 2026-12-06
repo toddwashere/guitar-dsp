@@ -683,3 +683,14 @@ The kit builder (`tools/kitbuilder`, README there has the full format and kit li
 - **Known, accepted:** French Horn has one 8-semitone stretch (a gap in the source recordings); the validator flags two noisy pizzicato notes; Sitar runs a little quieter than other kits; Orchestra Percussion is slightly over budget.
 - **Drums ring out (decided 2026-12-05).** Drum kits (`kitType: "drums"`) play every hit to its end, so a crash rings under the next kick; only choke groups and a six-voice limit (oldest fades) cut sounds, and drums fire only on a pick attack (not on pitch drift). Detection stays on the single-note path (not let-ring).
 - **Sounds list labels (2026-12-05).** Kits are their own family (purple, **Kits** filter chip; the Talk chip no longer lists them). The badge says what a kit is: **Drums**, **Instrument**, or **Sounds** (effects and voices). v2 kits say it with `kitType`; older kits count: mostly pitched sounds = an instrument. The kit's family (`category`: Woodwinds, Drums / Acoustic…) leads the detail line, then size and description.
+
+
+---
+
+## 26. Ask the AI: on-device first, cloud and local as fallbacks (decisions 2026-12-06)
+
+- **D26.1 Apple Intelligence first on Apple devices.** Apple's on-device model (Foundation Models framework, macOS 26 / iOS 26+, Apple silicon / Apple Intelligence iPhones): free, private, offline, no key. A small (~3B) model, right for short spoken replies. Swift-only API, so a small bridge (`src/ai/AppleLlmBridge.swift`, three C functions) is built with swiftc into a static library and weak-linked; the app still runs on older systems and reports why it's unavailable. Measured on the Mac: 3.3 s for the first answer, under 1.5 s after.
+- **D26.2 One chain, configured in Settings > Ask the AI:** ask first (Apple / Claude / Ollama), then the others switched on, in the order Apple, Claude, Ollama (`FallbackLlmClient`; the reply says who answered, the error says why each one couldn't). Defaults: Apple first, all on.
+- **D26.3 Claude is the cross-platform answer.** It's the option on every platform (Windows and Android until their on-device models are added). Default model `claude-opus-5-5` (Sonnet 5.5 / Haiku 5.5 selectable), effort `low`, text read after the thinking block, server-side fallback on Opus/Sonnet.
+- **D26.4 Ollama stays as a local option** (development, offline Macs without Apple Intelligence). An empty model choice picks an installed one; a name that isn't installed falls back to the same family.
+- **Later:** Android (Gemini Nano via ML Kit GenAI / AICore) and Windows (Phi Silica / Windows AI APIs on Copilot+ PCs) slot in as more `ILlmClient`s in the same chain. The App Group (§25) matters for the AUv3 only for downloaded kits, not for the AI (the model is a system service).
