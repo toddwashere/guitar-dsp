@@ -1,0 +1,9 @@
+{
+  "card": "gui-002",
+  "lane": "express",
+  "planSha": "44a9ee69538f",
+  "requiredGates": [
+    "push"
+  ],
+  "gates": []
+}
