@@ -6,5 +6,65 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:45:07.679Z"
+    },
+    {
+      "gate": "flaky-test",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-07T22:52:42.604Z",
+      "escalations": [
+        "flaky tests quarantined in gds-028"
+      ],
+      "note": "flaky fail-then-pass during self-check\ncommand failure 05a8867372f9c768",
+      "cause": {
+        "source": "gate",
+        "category": "flaky",
+        "signature": "flaky-test: flaky tests quarantined in gds-028"
+      }
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:52.607Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:52.624Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:52.643Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:52.658Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "test-selection: requested=affected effective=full changed=2 selected=unknown fallback=no affected-test command is configured head=e9e4c7af9876acf2f7668e4be2392ea84cf67975",
+      "at": "2026-12-07T22:52:52.672Z"
+    }
+  ]
 }
