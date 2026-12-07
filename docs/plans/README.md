@@ -17,6 +17,8 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | 3. Restructure | F06, F07, F08, F11 (F15 deferred, D45) | Approved |
 | 4. iPhone experience | G24 (+ G03, SimpleView split), G25 (G02 deferred until the iRig arrives) | Approved |
 | 5. Detection and theory | F09, F10, T01–T03, Q08, Q09 | Approved |
+| 6. Core sound | G08–G10 rig engine, effects, editor, NAM; G05 kit player v2; G07 looper; G12 talk box | Approved 2026-12-07 |
+| 7. Detection quality | Q10 single notes, Q11 chords, R05/R06 Guitar Live Notes (R07 held) | Approved 2026-12-07 |
 
 ## Plans
 
@@ -27,8 +29,8 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | F03 | [Local CI script and plan lint](F03-ci.md) | Approved | F01 | `F03-local-ci` | gds-004 |
 | F04 | Kit player in the repo | Done (KeyedPlayer, PackStore already committed) | | |  |
 | F05 | [Keep big binaries lean (Git LFS)](F05-lean-binaries.md) | Approved | F01 | `F05-lean-binaries` | gds-005 |
-| B01, B04 | [Brand update: docs and wordmark](B01-B04-brand-update.md) | Approved | | `B01-brand-update` | gds-006 |
-| B02 | [Name and trademark check](B02-name-check.md) | Approved | | `B02-name-check` | gds-007 |
+| B01, B04 | [Brand update: docs and wordmark](B01-B04-brand-update.md) | Done | | `B01-brand-update` | gds-006 |
+| B02 | [Name and trademark check](B02-name-check.md) | Done | | `B02-name-check` | gds-007 |
 | B03 | [Rename to Guitar Speech in the apps](B03-rename-in-code.md) | Approved | F01 | `B03-rename-in-code` | gds-008 |
 | B05 | Landing page | Later (D43) | | |  |
 | F06 | [Folder restructure (pure move)](F06-folder-restructure.md) | Approved | F01, F03, B03 | `F06-folder-restructure` | gds-009 |
@@ -45,6 +47,16 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | Q08, Q09 | [Detection benchmark and accuracy targets](Q08-Q09-detection-benchmark.md) | Approved | F01 | `Q08a-benchmark-harness` | gds-016 |
 | F09 | [Port the fast lane to C++](F09-listen-fast-lane-cpp.md) | Approved | F06, F08, Q08a preferred | `F09-listen-fast-lane` | gds-017 |
 | F10 | [Port fretboard, chord shapes and takes to C++](F10-takes-fretboard-cpp.md) | Approved | F09 | `F10-takes-fretboard` | gds-018 |
+| G08–G10 | [Rig engine, effect blocks, rig editor and NAM](G08-G10-rig-engine.md) | Approved | F07b, F11; G09 also G24c | `G08a-rig-format-and-blocks`, then `G08b`, `G10a`, `G10b`, `G09`, `G08c` | |
+| G05 | [Kit player v2: finish and harden](G05-kit-player-v2.md) | Approved | F07e, F09, Q08a | `G05-kit-player-v2` | |
+| G07 | [Capture and loop: a real looper](G07-capture-loop.md) | Approved | F07f; F10 for saving | `G07a-looper-core`, then `G07b`… | |
+| G12 | [Digital talk box](G12-talk-box.md) | Approved | G08a; G12b also G25 | `G12a-vowel-talk-box`, then `G12b-mic-talk-box` | |
+| Q10 | [Single-note detection to target](Q10-note-detection.md) | Approved | F09, Q08a | `Q10a-note-baseline`, then one per fix | |
+| Q11 | [Theory-informed chord detection](Q11-chord-detection.md) | Approved | F09, Q08a, T01b | `Q11a-chord-baseline`, then `Q11b`… | |
+| R05, R06 | [Guitar Live Notes: operating point and saved-take transcription](R05-R07-live-notes-model.md) | Approved (R06b after G07d and F10) | gln-002, Q08a | in `~/GIT/guitar-live-notes`: `R05-operating-point`, `R06a-offline-transcription`; here: `R06b-take-transcription` | |
+| R07 | Live model-assisted pitch (in the R05–R07 plan) | Held until Q10's final report | Q10 | | |
+| G01, G04 | iOS app shell; Mac app and AU on the new structure | Covered by F06, F07, G24, G25 (D58) | | | |
+| K01 | Content licence policy (D34) | Waiting for Todd | | | |
 
 **CI is local only** (`scripts/ci/local.sh`, D39). Nothing runs on GitHub Actions. `RUNNER-PROMPT.md` is the older single-agent runner; Fabrica replaces it (D52).
 
