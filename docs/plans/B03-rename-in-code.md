@@ -19,7 +19,7 @@ Everywhere a user sees the product name (Mac app, AU in Logic, iPhone app, the a
 
 - D26 name; `.gspeak` and "Speak Kit" stay.
 - D40: AU codes stay `TdBF` / `GtSp`; don't change them.
-- D41 + D44: bundle IDs `com.toddbfisher.guitarspeech` (Mac app and AU), `com.toddbfisher.guitarspeech.ios` (the JUCE iPhone build: standalone app; its AUv3 extension gets a child ID such as `.ios.auv3`), `com.toddbfisher.guitarspeech.lab` (the SwiftUI app in `apps/ios/GuitarSpeak`, display name "GS Lab", internal only).
+- D66 (replaces D41's IDs) + D44: bundle IDs `com.toddbfisher.guitarspeech` (the app on iPhone and Mac, one App Store record with universal purchase), `com.toddbfisher.guitarspeech.auv3` (the AUv3 extension, same ID on iPhone and Mac), `com.toddbfisher.guitarspeech.component` (Mac AU v2, development and direct-download builds only), `com.toddbfisher.guitarspeech.lab` (GS Lab, never shipped); Fret Bard: `com.toddbfisher.fretbard` (D66). The SwiftUI app in `apps/ios/GuitarSpeak` gets the `.lab` ID and display name "GS Lab", internal only.
 - D42: rename what users see and folder paths on disk now; source folders, targets, class and file names (e.g. `apps/ios/GuitarSpeak`, `GuitarSpeakApp.swift`, `guitar_dsp_*` targets) stay until F06. No migration code: the data folder is renamed and moved once (Todd is fine losing old data).
 
 ## Scope

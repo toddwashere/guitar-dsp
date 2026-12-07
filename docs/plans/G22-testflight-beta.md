@@ -11,7 +11,7 @@ Getting a build of `main` onto testers' iPhones and Macs is one local command, s
 ## Context
 
 - iPhone build: JUCE standalone app with the AUv3 inside (D44); Mac: standalone app and AU, plus the AUv3 from G21.
-- Bundle IDs (D41): `com.toddbfisher.guitarspeech`, `com.toddbfisher.guitarspeech.ios` (+ `.auv3` child), `com.toddbfisher.guitarspeech.lab` (never shipped).
+- Bundle IDs (D66): `com.toddbfisher.guitarspeech` (the app on iPhone and Mac, one App Store record with universal purchase), `com.toddbfisher.guitarspeech.auv3` (the AUv3 extension, same ID on iPhone and Mac), `com.toddbfisher.guitarspeech.component` (Mac AU v2, development and direct-download builds only), `com.toddbfisher.guitarspeech.lab` (GS Lab, never shipped); Fret Bard: `com.toddbfisher.fretbard` (D66). The App Store record "Guitar Speech Talking Synth" (D65) covers iPhone and Mac.
 - Todd has an **individual** Apple Developer account and sets up App Store Connect, certificates, identifiers and the App Group himself (Manual checks).
 - CI is local only (D39): uploads run on Todd's Mac, never on GitHub.
 
@@ -56,7 +56,7 @@ Modify: CMake/Xcode settings for version and build number, `.gitignore` (local r
 
 ## Manual checks (for Todd)
 
-1. One-time setup: App Store Connect app records for the iPhone app and the Mac app; App IDs for the app, the AUv3 extensions and GS Lab; an App Group (e.g. `group.com.toddbfisher.guitarspeech`); an App Store Connect API key saved locally as `docs/release/beta.md` says.
+1. One-time setup: the App Store Connect record (done: one record for iPhone and Mac); App IDs for the app, the AUv3 extensions and GS Lab; an App Group (e.g. `group.com.toddbfisher.guitarspeech`); an App Store Connect API key saved locally as `docs/release/beta.md` says.
 2. Run `scripts/release/testflight.sh ios --internal`, install from TestFlight, play.
 3. Add a few friends as internal testers.
 
