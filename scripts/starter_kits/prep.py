@@ -106,6 +106,6 @@ for k in KITS:
         f=os.path.join(d,'%02d.wav'%i); sf.write(f,s['y'],SR,subtype='FLOAT')
         out.append(dict(file=os.path.relpath(f,OUT),name=s['name'],lo=s['lo'],hi=s['hi'],root=s['root'],follow=k['follow'],source=s['src'],gain=k.get('gain',1.0)))
         print(k['name'], s['name'], s['lo'],s['hi'],s['root'], '%.2fs'%(len(s['y'])/SR))
-    spec.append(dict(name=k['name'],author=k['author'],licence='CC0',sourceUrl=k['url'],unmapped=k['unmapped'],
+    spec.append(dict(name=k['name'],author=k['author'],licence='guitar-speech-content-1',sourceLicence='CC0',sourceUrl=k['url'],unmapped=k['unmapped'],
                      tone=k.get('tone',1.0),wah=k.get('wah',0.0),sounds=out))
 json.dump(spec,open(os.path.join(OUT,'spec.json'),'w'),indent=1)

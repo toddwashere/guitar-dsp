@@ -69,7 +69,7 @@ def room(y,amt=0.12,tail=0.8):
     out=np.zeros(len(w)); out[:len(y)]=y; return out+amt*w
 def shift(x,semis): r=2**(semis/12); return np.interp(np.arange(0,len(x)-1,r),np.arange(len(x)),x)
 KITS={}
-def kit(name,author,url,unmapped=0,**kw): KITS[name]=dict(name=name,author=author,licence='CC0',sourceUrl=url,unmapped=unmapped,tone=kw.get('tone',1.0),wah=0.0,_sounds=[],**{k:v for k,v in kw.items() if k!='tone'})
+def kit(name,author,url,unmapped=0,**kw): KITS[name]=dict(name=name,author=author,licence='guitar-speech-content-1',sourceLicence='CC0',sourceUrl=url,unmapped=unmapped,tone=kw.get('tone',1.0),wah=0.0,_sounds=[],**{k:v for k,v in kw.items() if k!='tone'})
 def fx(kitname,name,y,src='synthesised',maxs=None,fade=0.05,gain=0.8):
     k=KITS[kitname]; n=40+len([s for s in k['_sounds'] if not s['follow']])
     k['_sounds'].append(dict(name=name,y=norm(y,maxs=maxs,fade=fade),lo=n,hi=n,root=n,follow=False,source=src,gain=gain))

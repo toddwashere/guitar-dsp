@@ -416,6 +416,9 @@ def write_kit(kit: Kit, out_dir: str) -> dict:
         e["note"] = midi_to_name(int(app_root))
         e.pop("shift", None)
     play = kit.play or {}
+    # `licence` is the right granted for the shipped kit. Keep the incoming
+    # source right separately so attribution/provenance is not rewritten.
+    source_licence = kit.licence
     inner = {
         "id": stable_id(kit.slug),
         "name": kit.name,
@@ -423,7 +426,8 @@ def write_kit(kit: Kit, out_dir: str) -> dict:
         "mix": 1.0,
         "sensitivityDb": -32.0,
         "author": kit.author,
-        "licence": "CC0" if kit.licence == "CC0-1.0" else kit.licence,
+        "licence": "guitar-speech-content-1",
+        "sourceLicence": "CC0" if source_licence == "CC0-1.0" else source_licence,
         "version": kit.version,
         "sounds": entries,
         "unmapped": kit.unmapped,

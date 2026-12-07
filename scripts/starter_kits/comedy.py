@@ -116,12 +116,12 @@ for i,(name,y,src) in enumerate(SND):
     f='%s/%02d.wav'%(d,i); sf.write(f,y,SR,subtype='FLOAT'); n=40+i   # low E string, open to 12th fret
     sounds.append(dict(file=os.path.relpath(f,OUT),name=name,lo=n,hi=n,root=n,follow=False,source=src,gain=0.8))
     print('Comedy Tour', name, n, '%.2fs'%(len(y)/SR))
-spec.append(dict(name='Comedy Tour',author='Guitar Speak; VCSL and VSCO 2 CE (Versilian)',licence='CC0',
+spec.append(dict(name='Comedy Tour',author='Guitar Speak; VCSL and VSCO 2 CE (Versilian)',licence='guitar-speech-content-1', sourceLicence='CC0',
                  sourceUrl='https://github.com/sgossner/VCSL',unmapped=0,tone=1.0,wah=0.0,sounds=sounds))
 # Slide Whistle: one long whistle, labelled two octaves down so the guitar plays it up high.
 d=OUT+'/Slide_Whistle'; os.makedirs(d,exist_ok=True)
 y=norm(whistle(1046.5,1046.5,5.0,curve='flat'),peak=0.7,fade=0.1); sf.write(d+'/00.wav',y,SR,subtype='FLOAT')
-spec.append(dict(name='Slide Whistle',author='Guitar Speak (synthesised)',licence='CC0',sourceUrl='',unmapped=1,tone=1.0,wah=0.0,glide=True,
+spec.append(dict(name='Slide Whistle',author='Guitar Speak (synthesised)',licence='guitar-speech-content-1', sourceLicence='CC0',sourceUrl='',unmapped=1,tone=1.0,wah=0.0,glide=True,
                  sounds=[dict(file='Slide_Whistle/00.wav',name='Whistle',lo=40,hi=88,root=60,follow=True,source='synthesised C6, played 2 octaves above the guitar',gain=0.8)]))
 # Theremin: near-sine with a touch of 2nd/3rd harmonic, wide slow vibrato,
 # soft swell, small room. Sounds one octave above the guitar.
@@ -137,7 +137,7 @@ def theremin(f0=523.25,dur=8.0):
 d=OUT+'/Theremin'; os.makedirs(d,exist_ok=True)
 sf.write(d+'/00.wav',norm(theremin(),peak=0.7,fade=0.3),SR,subtype='FLOAT')
 spec=[k for k in spec if k['name']!='Theremin']
-spec.append(dict(name='Theremin',author='Guitar Speak (synthesised)',licence='CC0',sourceUrl='',unmapped=1,tone=0.85,wah=0.0,
+spec.append(dict(name='Theremin',author='Guitar Speak (synthesised)',licence='guitar-speech-content-1', sourceLicence='CC0',sourceUrl='',unmapped=1,tone=0.85,wah=0.0,
                  glide=True,glideMs=70,legato=True,followLevel=True,
                  sounds=[dict(file='Theremin/00.wav',name='Theremin',lo=40,hi=88,root=60,follow=True,
                               source='synthesised C5, played one octave above the guitar',gain=0.85)]))

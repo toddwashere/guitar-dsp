@@ -137,6 +137,7 @@ private:
     // (files that arrived from outside: Finder, AirDrop, drag-and-drop).
     void importFile(const juce::File& f, bool announce);
     void shareCurrentPack();   // share sheet on iPhone/Android, save a copy on desktop
+    void showContentLicence();
     void askName(const juce::String& title, const juce::String& initial,
                  std::function<void(juce::String)> onOk);
     juce::String outputText() const;     // what the last note produced: "Ah", "lo", "Saw"

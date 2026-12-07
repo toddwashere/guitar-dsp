@@ -98,6 +98,25 @@ void requireSameV2(const Pack& a, const Pack& b) {
 }
 } // namespace
 
+TEST_CASE("Gspeak manifest licence field round-trips and remains optional", "[packstore][manifest][licence]") {
+    Pack original;
+    original.mode = Pack::Mode::Kit;
+    original.name = "Licence test";
+    original.licence = "guitar-speech-content-1";
+    original.extra = parse(R"({"sourceLicence":"CC BY 4.0"})");
+    auto roundTrip = Pack::fromVar(original.toVar());
+    REQUIRE(roundTrip);
+    REQUIRE(roundTrip->licence == original.licence);
+    REQUIRE(roundTrip->extra.getProperty("sourceLicence", "").toString() == "CC BY 4.0");
+
+    Pack without;
+    without.mode = Pack::Mode::Kit;
+    without.name = "Older kit";
+    auto optional = Pack::fromVar(without.toVar());
+    REQUIRE(optional);
+    REQUIRE(optional->licence.empty());
+}
+
 TEST_CASE("Pack v2: every field and the preview survive save -> read -> save a copy", "[packstore][v2]") {
     auto dir = freshTempDir();
     PackStore store(dir);
