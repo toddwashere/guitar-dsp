@@ -1,4 +1,4 @@
-# Guitar Speak app icon
+# Guitar Speech app icon
 
 Chosen 2026-12-06: **T01 Refined Classic** (the Talking Pick: teal pick, cartoon eyes, open smile with an
 orange tongue, upright) on the Stage Black gradient. From the brand book's "Talking Pick icon candidates":
@@ -15,7 +15,11 @@ Before it (2026-12-05): **01 Speech Pick** (blue pick, three dots) and its runne
 | `macos.svg` → `app-icon-macos.png` | Mac Standalone app (Dock, Finder, Launchpad). macOS shape baked in: 824 px rounded square, 100 px margin, soft shadow, faint edge so it reads in a dark Dock. |
 | `layer-pick.svg`, `layer-face.svg` | Layers for Icon Composer (background fill `#0E0F12`). |
 | `pick-mark.svg` → `pick-mark.png` | T01's pick alone, cropped tight (docs, small marks). |
-| `header-tilted-talker.svg` | **T07 Tilted Talker** (the pick tilted −12° with two voice arcs): the logo beside "Guitar Speak" in the app's header, chosen 2026-12-06. Drawn from the same shapes in `SimpleView.cpp` (`drawTiltedTalker`). The app icon stays T01. |
+| `header-tilted-talker.svg` | **T07 Tilted Talker** (the pick tilted −12° with two voice arcs): the logo beside the current "Guitar Speech" name in the app's header, chosen 2026-12-06. Drawn from the same shapes in `SimpleView.cpp` (`drawTiltedTalker`). The app icon stays T01. The runtime title is still text-drawn; B03 owns that code rename. |
+
+The product name is now **Guitar Speech**. The Talking Pick artwork is unchanged; this directory contains icon
+artwork, not the wordmark. See [`../README.md`](../README.md) and [`../../../docs/brand-name.md`](../../../docs/brand-name.md)
+for current brand guidance.
 
 Where it's wired:
 - **iOS app** (`apps/ios/GuitarSpeak`): `GuitarSpeak/Assets.xcassets/AppIcon.appiconset` (default, dark, tinted) + `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
