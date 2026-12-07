@@ -105,3 +105,20 @@ Skip UI snapshot tests, tests of trivial code and coverage targets. Anything tha
 ## 10. Writing style (docs, UI text, PRs)
 
 Short, plain sentences. Specific numbers and file names. UI copy follows the brand voice: talk like a guitarist, sound first, tech second.
+
+## Commands
+
+| Command | Run |
+|---|---|
+| Install | `scripts/dev/init_submodules.sh` |
+| Typecheck | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
+| Lint | `python3 -m unittest scripts.tests.test_agents_commands scripts.tests.test_init_submodules` |
+| Test | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON && cmake --build build-asan --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300` |
+| Build | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
+| Dev | `true` |
+
+- This table is the gate Fabrica runs locally. Test is the merge gate: the Release build and the sanitizer Debug build (ASan + UBSan, in `build-asan/`), each with CTest.
+- It runs on this Mac only, never on GitHub.
+- When plan F03 lands, the Test row becomes `scripts/ci/local.sh`.
+- Typecheck and Build are the Release compile (C++ has no separate type check). Dev is `true` because there is no browser app.
+- Install clones submodules from local objects when the primary checkout has them, and falls back to the network.
