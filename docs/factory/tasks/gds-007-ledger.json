@@ -131,10 +131,32 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "29b27bb31efbdaca2e3b4b9ecb4a87aa80c39579",
-      "at": "2026-12-07T20:15:26.793Z"
+      "at": "2026-12-07T20:15:26.793Z",
+      "note": "29b27bb31efbdaca2e3b4b9ecb4a87aa80c39579"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T20:15:27.420Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 2,
+        "nit": 0
+      },
+      "note": "reviewer=claude sha=43e2cf899eec1200349fa04bcf436119bce65a9c builder=codex mode=ordinary protected=[] findingsVersion=4 remote=none",
+      "at": "2026-12-07T20:15:53.182Z"
     }
   ],
   "premergeFindings": [],
-  "premergeVersion": 4
+  "premergeVersion": 5
 }
