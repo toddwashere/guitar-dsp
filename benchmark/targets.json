@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "source": "Q09 targets from docs/plans/Q08-Q09-detection-benchmark.md (Todd, 2026-12-06); adjustable later",
+  "targets": [
+    {"id": "tuner.cents_error_median", "feature": "tuner", "metric": "cents_error_median", "comparison": "<=", "value": 3, "unit": "cents"},
+    {"id": "tuner.cents_error_p95", "feature": "tuner", "metric": "cents_error_p95", "comparison": "<=", "value": 5, "unit": "cents"},
+    {"id": "single_note.pitch_octave_accuracy", "feature": "single_note", "metric": "pitch_octave_accuracy", "comparison": ">=", "value": 0.98, "unit": "ratio"},
+    {"id": "chord.time_accuracy", "feature": "chord", "metric": "time_accuracy", "comparison": ">=", "value": 0.90, "unit": "ratio"},
+    {"id": "chord.change_latency_s", "feature": "chord", "metric": "change_latency_s", "comparison": "<=", "value": 0.3, "unit": "s"},
+    {"id": "chord.flicker_per_minute", "feature": "chord", "metric": "flicker_per_minute", "comparison": "<=", "value": 1, "unit": "per minute"},
+    {"id": "draft_tab.note_onset_50ms_accuracy", "feature": "draft_tab", "metric": "note_onset_50ms_accuracy", "comparison": ">=", "value": 0.85, "unit": "ratio"}
+  ]
+}
