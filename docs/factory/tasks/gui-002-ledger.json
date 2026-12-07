@@ -58,8 +58,71 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "e66ecbac50a0ff0bbb1710e10904dde590698b58",
-      "at": "2026-12-07T22:48:00.204Z"
+      "at": "2026-12-07T22:48:00.204Z",
+      "note": "e66ecbac50a0ff0bbb1710e10904dde590698b58"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:48:04.338Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "findings": {
+        "blocker": 0,
+        "major": 3,
+        "minor": 2,
+        "nit": 0
+      },
+      "note": "reviewer=claude sha=e74d6e7b0fb98818615362ee40dbbb337b6efa4f builder=codex mode=ordinary protected=[] findingsVersion=0",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "premerge-review: pre-merge review: AC4 requires the report to state D42's no-migration decision. The report never says i"
+      },
+      "at": "2026-12-07T22:49:02.838Z"
     }
-  ]
+  ],
+  "premergeFindings": [
+    {
+      "id": "r0-1",
+      "round": 0,
+      "severity": "major",
+      "category": "acceptance-criteria",
+      "file": "docs/research/gui-002-b03-rename-inventory.md",
+      "line": 48,
+      "claim": "AC4 requires the report to state D42's no-migration decision. The report never says it. The README.md:58 row says to 'add the one-time data-folder migration called for by B03', and the persistence map only says 'one-time move is acceptable'.",
+      "failure_scenario": "gds-008 reads 'add the one-time data-folder migration' and writes code that migrates the old Application Support/Logs folders, which D42 explicitly forbids. B03 asks only for a documented manual `mv` step in the README, and Todd accepts losing old data.",
+      "status": "open"
+    },
+    {
+      "id": "r0-2",
+      "round": 0,
+      "severity": "major",
+      "category": "correctness",
+      "file": "docs/research/gui-002-b03-rename-inventory.md",
+      "line": 133,
+      "claim": "The report says to change the iOS `GUITAR_DSP_BUNDLE_ID` (CMakeLists.txt:10) to `com.toddbfisher.guitarspeech.auv3`, but D66 says something different. That variable is the bundle ID of the JUCE standalone iPhone app, and D66 assigns that app `com.toddbfisher.guitarspeech`. `.auv3` belongs only to the AUv3 extension. The configuration table also leaves out the approved Mac AU v2 ID `com.toddbfisher.guitarspeech.component`.",
+      "failure_scenario": "gds-008 follows the target-value table and sets the iOS BUNDLE_ID to `com.toddbfisher.guitarspeech.auv3`. The iPhone app then ships as `...guitarspeech.auv3`, and the extension ID JUCE derives from it nests under that. Both contradict D66, and the app no longer matches the one universal-purchase App Store record `com.toddbfisher.guitarspeech`.",
+      "status": "open"
+    },
+    {
+      "id": "r0-3",
+      "round": 0,
+      "severity": "major",
+      "category": "acceptance-criteria",
+      "file": "docs/research/gui-002-b03-rename-inventory.md",
+      "line": 143,
+      "claim": "AC5 asks for two things the report does not have. There is no explicit F06 handoff list of internal names: they are scattered across table rows, often with conditional wording. There is also no statement confirming that this card changed no product code, configuration, docs, installed apps, user data, bundled content or source plan.",
+      "failure_scenario": "B03's acceptance criterion requires the PR to 'list every internal name left for F06'. gds-008 has no consolidated list to copy, so it has to re-derive one from hedged rows such as 'update only if…'. That risks renaming targets or classes that D42 reserves for F06, or leaving gaps in the list.",
+      "status": "open"
+    }
+  ],
+  "premergeVersion": 1
 }
