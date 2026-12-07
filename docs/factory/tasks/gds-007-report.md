@@ -3,7 +3,7 @@ Card: gds-007 · Branch: `factory/gds-007-b02-name-and-trademark-check` · Lane:
 
 ## What changed and why
 
-Added the dated name-check research report for Guitar Speech and Fret Bard. It records the app-store, web, USPTO, social-handle, and domain checks, links each reported source, and calls out where dynamic sources could not be verified so the findings are not overstated.
+Added the dated name-check research report for Guitar Speech and Fret Bard at the guard-compliant card-scoped path. It records the app-store, web, USPTO, social-handle, and domain checks, links each reported source, and calls out where dynamic sources could not be verified so the findings are not overstated.
 
 ## What to check
 
@@ -16,7 +16,8 @@ Added the dated name-check research report for Guitar Speech and Fret Bard. It r
 
 | Gate | Verdict | Round | Notes |
 |---|---|---|---|
-| push | pending | — | Research card; no code or test gates required by the approved plan. |
+| push | pass | 0 | Prepared locally at `c8790b1`; research card has no code or test gates. |
+| preview | skipped | 0 | Preview is configured off. |
 
 ## Fixed
 
@@ -58,4 +59,34 @@ Read `docs/research/gds-007-name-check.md`. The acceptance criteria are the repo
 
 ## Verification evidence
 
-The research workflow intentionally has no self-check, review, or verify gate. The required delivery gate is `push`.
+Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · coverage 0/10 (informational, not a gate)
+
+### Checks
+
+| Gate | Kind | Verdict | Round | Note |
+|---|---|---|---|---|
+| risk (optional) | soft | pass | 0 | low: no risk signals |
+| push | hard | pass | 0 | c8790b172968b8d7cb836cfbbd4f21fea130b7db |
+| preview (optional) | soft | skipped | 0 | preview is off |
+
+### Acceptance criteria
+
+| # | Criterion | Verdict | Proof | Screenshots |
+|---|---|---|---|---|
+| 1 | `docs/research/name-check-2026-12.md` covers, separately for Guitar Speech and Fret Bard, exact-match App Store iOS/Mac and Google Play app… | not-run | — |  |
+| 2 | Every reported finding in `docs/research/name-check-2026-12.md` has a dated, direct source link; inaccessible or unverifiable sources are e… | not-run | — |  |
+| 3 | `docs/research/name-check-2026-12.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendation`, `Sources` and `Op… | not-run | — |  |
+
+### Coverage
+
+Changed-line coverage: not measured
+
+### Review
+
+- Open findings: blocker 0, major 0, minor 0, nit 0
+- Fixed during review: blocker 0, major 0, minor 0, nit 0
+
+### Gaps
+
+- verify.json: missing
+- review-state.json: missing
