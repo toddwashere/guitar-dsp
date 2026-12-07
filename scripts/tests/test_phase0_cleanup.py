@@ -105,7 +105,8 @@ class Phase0CleanupTest(unittest.TestCase):
     def test_gitignore_covers_local_build_and_scratch_folders(self):
         paths = ["build/", "build-asan/", "build-bake/", "build-ios/", "build-kits/",
                  "build-mac/", "build-tests/", "cmake-build-debug/", "temp/",
-                 "probe_out/", "VocalSetRaw/", ".clone/", "prebake/example.bake"]
+                 "probe_out/", "VocalSetRaw/", ".clone/worktrees/old/file.cpp",
+                 "prebake/example.bake"]
         not_ignored = [p for p in paths
                        if git("check-ignore", "-q", "--no-index", p).returncode != 0]
         self.assertEqual(not_ignored, [])

@@ -35,9 +35,14 @@ tests/fixtures/rave_stub_model.onnx
 # Ballmer chant (assets/tts/01_developers/audio.wav, made by scripts/build_developers_clip.py)
 # is tracked on purpose since 5503103: scene 1 does not load without it. Do not ignore it.
 
-# Harness-managed worktrees (created by EnterWorktree) and old local clones
+# Harness-managed worktrees (created by EnterWorktree) and old local clones.
+# Everything under .clone/ is ignored except one file that was committed there
+# by accident (a copy of tests/unit/ai/test_http_transport_smoke.cpp); it stays
+# tracked so no test file is deleted.
 .claude/
-.clone/
+.clone/**
+!.clone/**/
+!.clone/worktrees/conversational-ai/tests/unit/ai/test_http_transport_smoke.cpp
 
 # Local scratch space (not committed)
 temp/

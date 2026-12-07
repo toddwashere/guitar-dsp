@@ -15,10 +15,10 @@ not created by the change. Conclusion: nothing left running or behind.
 
 The guard tests only read the working tree and the git index; two runs at once
 (e.g. two worktrees, or Lint during a build) cannot interfere. `git mv` and the
-`.gitignore` change are plain commits. The `git rm --cached` of the stray
-`.clone/.../test_http_transport_smoke.cpp` copy deletes that file from the main
-checkout when local `main` fast-forwards; it is byte-identical to
-`tests/unit/ai/test_http_transport_smoke.cpp` and stays in history. Conclusion: no shared state.
+`.gitignore` change are plain commits. The one tracked file under `.clone/` (a stray
+copy of `tests/unit/ai/test_http_transport_smoke.cpp`) stays tracked through a
+re-include rule, so fast-forwarding local `main` deletes nothing from the main
+checkout. Conclusion: no shared state.
 
 ## Hangs and timeouts
 
