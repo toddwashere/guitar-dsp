@@ -6,5 +6,33 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T18:46:44.458Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-07T18:52:57.993Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "note": "test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build-asan --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300\ntests: 404.486s / 14400s budget (7200s × 2 for 3 workers; command failed (exit 8); attempts: 316.123s exit 8 cpu 85%→81% busy, load 63.5→127.2 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 85% busy, load 63.5, memory normal, slot share of 2), 88.363s exit 8 cpu 81%→86% busy, load 127.2→67.0 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 81% busy, load 127.2, memory normal, slot share of 2))\nslowest tests: unavailable (runner emitted no parseable per-test durations)\nregression signatures:\nsha256:1ad883c046069930\nsha256:8e8a60744fa9cb7d\nattempt 1:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\n\nattempt 2:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\ntest-selection: requested=affected effective=full changed=7 selected=unknown fallback=no affected-test command is configured head=beda14581c6cd9469b80deded9121fe39fc6d530",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -"
+      },
+      "at": "2026-12-07T18:59:45.176Z"
+    }
+  ]
 }
