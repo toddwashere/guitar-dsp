@@ -43,8 +43,16 @@
       "kind": "soft",
       "verdict": "skipped",
       "round": 0,
-      "note": "preview is off",
-      "at": "2026-12-07T18:45:48.625Z"
+      "at": "2026-12-07T18:45:48.625Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "note": "low: no risk signals",
+      "at": "2026-12-07T18:46:30.486Z"
     }
   ]
 }
