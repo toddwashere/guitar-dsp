@@ -6,5 +6,69 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:44:53.605Z"
+    },
+    {
+      "gate": "flaky-test",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-07T22:52:42.234Z",
+      "escalations": [
+        "flaky tests quarantined in gds-028"
+      ],
+      "note": "flaky fail-then-pass during self-check\ncommand failure 05a8867372f9c768",
+      "cause": {
+        "source": "gate",
+        "category": "flaky",
+        "signature": "flaky-test: flaky tests quarantined in gds-028"
+      }
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:56.675Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:52:56.694Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-07T22:52:56.740Z",
+      "note": "benchmark/labels/FORMAT.md:27: missing-path guitarset/mic\nbenchmark/labels/FORMAT.md:27: missing-path guitar-techs/di\nbenchmark/labels/FORMAT.md:27: missing-path lab/phone",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "references: benchmark/labels/FORMAT.md:27: missing-path guitarset/mic benchmark/labels/FORMAT.md:27: missing-path guitar"
+      }
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "note": "references\nbenchmark/labels/FORMAT.md:27: missing-path guitarset/mic\nbenchmark/labels/FORMAT.md:27: missing-path guitar-techs/di\nbenchmark/labels/FORMAT.md:27: missing-path lab/phone\ntest-selection: requested=affected effective=full changed=26 selected=unknown fallback=no affected-test command is configured head=9500698c70937857506970bcafdff9bf362982c9",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: references benchmark/labels/FORMAT.md:27: missing-path guitarset/mic benchmark/labels/FORMAT.md:27: missing-"
+      },
+      "at": "2026-12-07T22:52:56.773Z"
+    }
+  ]
 }
