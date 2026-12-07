@@ -5,5 +5,14 @@
   "requiredGates": [
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "fd8ad9d61995a8378a7451b7f2dcab50f02c0ca5",
+      "at": "2026-12-07T18:52:23.591Z"
+    }
+  ]
 }
