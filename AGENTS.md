@@ -35,6 +35,8 @@ ctest --test-dir build --output-on-failure --timeout 300
 
 Sanitizer build: add `-DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON`.
 
+Fresh worktrees lack the gitignored Whisper model (`Resources/whisper/*.bin`), which the Mac app build needs. Leave `GUITAR_DSP_AUTO_FETCH_ASSETS` at its default (ON) in Mac build and gate commands, including `.fabrica.json`, unless an earlier step provides the model.
+
 **CI runs locally, never on GitHub.** Run `scripts/ci/local.sh` (created by plan F03; until then, run the commands above in Release and in the sanitizer Debug build). It is the merge gate. GitHub Actions costs money on this private repo, so:
 - never push a workflow that runs on `push`, `pull_request` or a schedule; workflows may only use `workflow_dispatch`;
 - never start a GitHub Actions run;

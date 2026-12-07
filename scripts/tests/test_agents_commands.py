@@ -86,6 +86,17 @@ class AgentsCommandsTest(unittest.TestCase):
         for label, cmd in self.commands.items():
             self.assertNotIn("/Users/", cmd, label)
 
+    def test_no_command_turns_asset_fetch_off(self):
+        for label, cmd in self.commands.items():
+            self.assertNotIn("GUITAR_DSP_AUTO_FETCH_ASSETS=OFF", cmd, label)
+
+    def test_build_section_states_whisper_asset_requirement(self):
+        section = self.text.split("## 3. Build and test (Mac)\n", 1)[1]
+        section = section.split("\n## ", 1)[0]
+        for needed in ["Resources/whisper/*.bin", "GUITAR_DSP_AUTO_FETCH_ASSETS",
+                       "(ON)", ".fabrica.json"]:
+            self.assertIn(needed, section)
+
     def test_no_command_uses_pnpm(self):
         for label, cmd in self.commands.items():
             self.assertIsNone(re.search(r"\bp?npm\b", cmd), label)
