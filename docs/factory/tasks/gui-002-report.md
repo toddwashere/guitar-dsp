@@ -11,7 +11,7 @@ Created the B03 preflight inventory for `gds-008`. It records all 133 matches fr
 - [ ] Confirm D40–D42/D44 and stable serialized-ID/content exceptions are preserved.
 - [ ] Confirm the one-time data-folder move and old AU cleanup/rescan notes are clear.
 
-Research artifact: `docs/research/gui-002-b03-rename-inventory.md` (commit `81a3706`).
+Research artifact: `docs/research/gui-002-b03-rename-inventory.md` (latest research commit on this branch).
 
 ## Verdicts
 
@@ -24,7 +24,9 @@ Research artifact: `docs/research/gui-002-b03-rename-inventory.md` (commit `81a3
 
 ## Fixed
 
-none
+- Added the explicit D42 no-migration decision, one-time folder move, and accepted old-data loss.
+- Corrected the JUCE iPhone app ID versus AUv3 extension ID and added the approved Mac AUv2 component ID.
+- Added an explicit F06 handoff list and a statement of the research card's no-change boundary.
 
 ## Found, not fixed
 

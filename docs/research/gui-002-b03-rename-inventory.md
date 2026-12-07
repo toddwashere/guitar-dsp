@@ -19,7 +19,7 @@ It returned 133 matching lines in 43 files. The references fall into four practi
 3. Internal identifiers: CMake/Xcode target names, Swift types and source folders, UTI/schema names, AU codes, environment variables, and scheme metadata.
 4. Bundled or historical content: kit credits, personas, brand guidance, and comments. These must be kept within the repository rule not to change bundled content unless the plan explicitly covers content.
 
-The implementation card `gds-008` should change group 1 and the user-data/install portions of group 2, while preserving the explicit D40/D42/D44 exceptions below. It should make the product-name constant the source for every Mac user-data/log/cache path; the current code repeats the literal in `AppPreferences`, `PluginLogger`, `PrerenderCache`, `PackStore`, and `PluginProcessor`.
+The implementation card `gds-008` should change group 1 and the user-data/install portions of group 2, while preserving the explicit D40/D42/D44 exceptions below. It should make the product-name constant the source for every Mac user-data/log/cache path; the current code repeats the literal in `AppPreferences`, `PluginLogger`, `PrerenderCache`, `PackStore`, and `PluginProcessor`. D42 explicitly requires no migration code: Todd accepts a one-time folder move and loss of old data, documented below.
 
 ## Findings
 
@@ -29,7 +29,7 @@ The implementation card `gds-008` should change group 1 and the user-data/instal
 |---|---|
 | D40 | Keep `PLUGIN_MANUFACTURER_CODE TdBF` and `PLUGIN_CODE GtSp`; neither code appears in this grep because they are already unrelated to the old spelling. Do not rename them while changing display metadata. |
 | D42 | Keep source directories, CMake targets, Swift types, Xcode targets, schemes, source file names, and class names such as `GuitarSpeakStandaloneApp` and `GuitarSpeakApp` until F06. `GuitarSpeak` path/target hits below are therefore internal unless they are display text. |
-| D44/D66 | Replace shipped bundle IDs with the approved `guitarspeech` IDs in the B03 implementation. The old `guitarspeak` IDs are product configuration, not internal class names. The current inventory has three old IDs: CMake Mac, CMake iOS/AUv3, and the SwiftUI app. |
+| D44/D66 | Replace shipped bundle IDs with the approved `guitarspeech` IDs in the B03 implementation. The old `guitarspeak` IDs are product configuration, not internal class names. The current inventory has three old IDs: CMake Mac, CMake iOS/AUv3, and the SwiftUI app. The JUCE iPhone app is `com.toddbfisher.guitarspeech`; the AUv3 extension is `com.toddbfisher.guitarspeech.auv3`; the Mac AUv2 component is `com.toddbfisher.guitarspeech.component`; the SwiftUI lab is `com.toddbfisher.guitarspeech.lab`. |
 | D26 | Keep `.gspeak` and the product term “Speak Kit”. A display label that says “Guitar Speak Kit” is still product copy and should become “Guitar Speech Kit”; the format extension, UTI compatibility identifier, and “Speak Kit” term are not renamed. |
 
 ### Complete classification table
@@ -60,8 +60,8 @@ Each row covers every matching line in the command output. Line numbers are from
 | `src/app/StandaloneApp.cpp:54,56,183` | Internal class/type names | Keep `GuitarSpeakStandaloneApp`; D42 explicitly defers class and target renames. |
 | `src/app/CMakeLists.txt:3` | Product configuration | Change product name to Guitar Speech. This controls the standalone app, plugin display name, and the install component name. |
 | `src/app/CMakeLists.txt:7` | Internal comment | Update descriptive text if needed; keep `GuitarSpeak` source-folder reference under D42. |
-| `src/app/CMakeLists.txt:10` | Bundle ID | Change iOS/AUv3 ID to `com.toddbfisher.guitarspeech.auv3` per D44/D66. |
-| `src/app/CMakeLists.txt:21` | Bundle ID | Change Mac app/plugin base ID to `com.toddbfisher.guitarspeech`; derive the approved component ID in the install/build configuration as required. |
+| `src/app/CMakeLists.txt:10` | Bundle ID | The current single `GUITAR_DSP_BUNDLE_ID` feeds the JUCE iOS formats. Set the JUCE standalone iPhone app identity to `com.toddbfisher.guitarspeech` and ensure the AUv3 extension receives `com.toddbfisher.guitarspeech.auv3` through format-specific configuration; do not assign `.auv3` to the standalone app. |
+| `src/app/CMakeLists.txt:21` | Bundle ID | Change the Mac app identity to `com.toddbfisher.guitarspeech`; the direct-download/development Mac AUv2 component must use the separate approved `com.toddbfisher.guitarspeech.component` ID. |
 | `src/app/CMakeLists.txt:27` | User-facing document association comment | Update product wording while preserving `.gspeak` and “Speak Kit”. |
 | `src/app/CMakeLists.txt:64,66` | User-facing permission text | Change both permission strings to Guitar Speech. |
 | `src/app/GSpeakDocumentType.plist:5` | User-facing/document-association comment | Update wording while retaining the `.gspeak`/Speak Kit exception. |
@@ -124,11 +124,13 @@ It returned 148 lines; the following 15 lines were not in the exact 133-line res
 |---|---|---|
 | Mac standalone/AU product name | `src/app/CMakeLists.txt:3`, `GUITAR_DSP_PRODUCT_NAME = Guitar Speak` | `Guitar Speech` |
 | Mac base bundle ID | `src/app/CMakeLists.txt:21`, `com.toddbfisher.guitarspeak` | `com.toddbfisher.guitarspeech` |
-| iOS JUCE AUv3/standalone bundle ID | `src/app/CMakeLists.txt:10`, `com.toddbfisher.guitarspeak.plugin` | `com.toddbfisher.guitarspeech.auv3` |
+| iOS JUCE standalone bundle ID | `src/app/CMakeLists.txt:10`, `com.toddbfisher.guitarspeak.plugin` | `com.toddbfisher.guitarspeech` |
+| iOS AUv3 extension bundle ID | Current CMake format set has no separate old literal in this grep | `com.toddbfisher.guitarspeech.auv3`; implementation must ensure the extension, not the standalone app, receives this child ID. |
+| Mac AUv2 component bundle ID | No current old literal surfaced separately; it is an approved new identity | `com.toddbfisher.guitarspeech.component` for development/direct-download builds only. |
 | SwiftUI lab bundle ID | `project.pbxproj:205,237`, `com.toddbfisher.guitarspeak.ios` | `com.toddbfisher.guitarspeech.lab` |
 | SwiftUI lab display name | `project.pbxproj:191,223`, `Guitar Speak` | `GS Lab` |
 | AU identity codes | CMake `TdBF` / `GtSp` (not matched by old-name grep) | Unchanged: D40. |
-| Mac Application Support | `AppPreferences`, `PackStore`, `PluginProcessor` literals under `Guitar Speak` | One product-name-derived `Guitar Speech` folder constant; one-time move is acceptable. |
+| Mac Application Support | `AppPreferences`, `PackStore`, `PluginProcessor` literals under `Guitar Speak` | One product-name-derived `Guitar Speech` folder constant. No migration code: Todd accepts `mv ~/Library/Application\\ Support/Guitar\\ Speak ~/Library/Application\\ Support/Guitar\\ Speech` and loss of old data. |
 | Mac logs | `PluginLogger` subdirectory/name root `Guitar Speak` | `Guitar Speech`, using the same product-name source. |
 | Mac prerender cache | `PrerenderCache` Application Support child `Guitar Speak` | `Guitar Speech`, using the same product-name source. |
 | Mac recordings | `CaptureBar` child `Guitar Speak/Recordings` | `Guitar Speech/Recordings`, using the same product-name source. |
@@ -145,6 +147,12 @@ Use this inventory as the scope boundary for `gds-008`:
 5. Add the planned grep/name check with an explicit allow-list for historical docs, this plan, comments explaining the rename, compatibility identifiers, and bundled kit/persona content that the repository rules exclude from this app-only change.
 
 The inventory itself does not justify changing bundled kit credits or renaming source folders/targets. Those should be separate, intentional changes if Todd later decides they belong in B03 rather than F06/content work.
+
+### Explicit F06 handoff
+
+F06 owns the internal rename of `apps/ios/GuitarSpeak`, `GuitarSpeakApp`, `GuitarSpeakStandaloneApp`, CMake/Xcode project and target names, product filenames, schemes, `GuitarSpeakPrefs`, `GUITAR_SPEAK_*` developer controls, and related source-folder/file/class identifiers. The B03 implementation must not rename those internals while changing display text and approved bundle IDs. Stable serialized `savedBy` values and kit hash seeds remain compatibility identifiers; bundled kit credits, persona fixtures, taglines, and historical brand text remain content-scope decisions.
+
+This card changed no product code, application configuration, existing documentation, installed apps, user data, bundled content, or source plan. It created only this research report (plus factory task bookkeeping) for the later implementation card.
 
 ## Sources
 
