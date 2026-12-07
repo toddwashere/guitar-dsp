@@ -24,7 +24,7 @@ Times are seconds from the start of the clip's audio.
 |---|---|---|
 | `schemaVersion` | integer, exactly `1` | Format version. |
 | `clip` | non-empty string | Clip id, unique within its source. |
-| `source` | non-empty string | Where the clip comes from, for example `guitarset/mic`, `guitar-techs/di`, `lab/phone`, `synthetic`. |
+| `source` | non-empty string | Where the clip comes from, for example "guitarset/mic", "guitar-techs/di", "lab/phone", "synthetic" (a label, not a path). |
 | `notes` | list of note events | May be empty. |
 | `chords` | list of chord segments | May be empty. |
 
