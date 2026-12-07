@@ -7,12 +7,12 @@ backticked span. A dropped row or a `|` inside a command makes Fabrica fall
 back to `pnpm`, which fails on this C++ repo."""
 
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 AGENTS = REPO / "AGENTS.md"
-GITIGNORE = REPO / ".gitignore"
 
 ROWS = ["install", "typecheck", "lint", "test", "build", "dev"]
 
@@ -102,8 +102,11 @@ class AgentsCommandsTest(unittest.TestCase):
             self.assertIsNone(re.search(r"\bp?npm\b", cmd), label)
 
     def test_sanitizer_build_dir_is_gitignored(self):
-        lines = [l.strip() for l in GITIGNORE.read_text().splitlines()]
-        self.assertIn("build-asan/", lines)
+        # Ask git itself, so a broader rule such as build*/ also counts.
+        result = subprocess.run(
+            ["git", "check-ignore", "-q", "--no-index", "build-asan/"],
+            cwd=REPO, timeout=30)
+        self.assertEqual(result.returncode, 0, "build-asan/ is not gitignored")
 
     def test_commands_section_is_last_and_points_at_f03(self):
         headings = [l for l in self.text.splitlines() if l.startswith("## ")]
