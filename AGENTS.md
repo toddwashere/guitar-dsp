@@ -38,22 +38,24 @@ Sanitizer build: add `-DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP
 **CI runs locally, never on GitHub.** Run `scripts/ci/local.sh` (created by plan F03; until then, run the commands above in Release and in the sanitizer Debug build). It is the merge gate. GitHub Actions costs money on this private repo, so:
 - never push a workflow that runs on `push`, `pull_request` or a schedule; workflows may only use `workflow_dispatch`;
 - never start a GitHub Actions run;
-- paste the local CI summary into the PR instead.
+- record the local CI summary in the card report instead.
 iPhone: see `apps/ios/README.md`. iPhone builds need Xcode 27 and a real device; they are checked by hand with a checklist, not in CI.
 
 ## 4. How work flows
 
-1. **Pick a plan** from `docs/plans/README.md` whose status is "Ready" and whose dependencies are done. Work only on that plan.
-2. **Branch:** `<ID>-<short-name>` from the latest `main` (e.g. `F01-phase0-cleanup`). Never commit to `main` directly.
+Work is run by **Fabrica** on Todd's Mac, with **local delivery**: every card builds in a Fabrica worktree branched from local `main`, and delivery fast-forwards local `main`. Nothing is pushed, no pull request is opened, no `gh` call or GitHub Actions run happens (D39, D52). **Local `main` is always the newest good state:** land small pieces on it as often as possible.
+
+1. **Pick a plan** from `docs/plans/README.md` whose status is "Approved" and whose dependencies are done. Work only on that plan (its Fabrica card says which).
+2. **Branch** from the latest local `main` (Fabrica names it `factory/<card>-...`). Never commit to `main` directly; delivery lands it.
 3. **Follow the plan's tasks in order,** ticking the checkboxes in the plan file as you go (commit the ticks with the work).
 4. **Tests first** for logic: write the failing test, then the code.
-5. **Open one PR per plan.** Title `<ID>: <plan title>`. Description: link to the plan, what changed, the acceptance criteria as a checklist with each one ticked or explained, and anything left for a human to check by hand.
-6. **Run local CI** (`scripts/ci/local.sh`) on your branch, rebased on the latest `main`. If it fails, fix it and run it again. Paste its summary into the PR. Don't ask for review while it fails.
-7. **Review:** a second agent (preferably a different model) reviews the PR against the plan's acceptance criteria and these rules. It either approves or leaves concrete change requests; the author fixes them and the reviewer checks again.
-8. **Merge fast.** As soon as local CI passes on the branch rebased on the latest `main` and the reviewer has approved, the agent squash-merges the PR into `main` (`gh pr merge --squash --delete-branch`) and deletes the branch. Todd reviews plans up front, not every PR; he checks the apps by hand later. Keep PRs small so they merge within hours.
-9. **Update the plan status** in `docs/plans/README.md` in the same PR (Ready -> Done).
-10. **If `main` breaks** after a merge, the fastest fix is `git revert` of that squash commit in a new PR, then fix forward.
-11. **Never merge** with failing local CI, without the second agent's approval, or a PR that changes `DECISIONS.md`, deletes tests, or touches another plan's scope: those wait for Todd.
+5. **Small steps.** If a plan has lettered steps (F07a, F07b, ...), deliver each one to `main` on its own as soon as it passes; don't hold finished work on a branch.
+6. **Run the local gate** (the Test command in `## Commands`; `scripts/ci/local.sh` once F03 lands) on your branch rebased on the latest local `main`. If it fails, fix it and run it again. Record its summary in the card report.
+7. **Review:** a second agent (preferably a different model) reviews the change against the plan's acceptance criteria and these rules. It either approves or leaves concrete change requests; the author fixes them and the reviewer checks again.
+8. **Deliver fast.** As soon as the gate passes on the branch rebased on the latest local `main` and the reviewer has approved, fast-forward local `main` to it (Fabrica's delivery). Todd reviews plans up front, not every change; he checks the apps by hand later.
+9. **Update the plan status** in `docs/plans/README.md` in the same change (Approved -> Done).
+10. **If `main` breaks** after a delivery, the fastest fix is `git revert` of that commit, delivered the same way, then fix forward.
+11. **Never deliver** with a failing gate, without the second agent's approval, or a change that edits `DECISIONS.md`, deletes tests, or touches another plan's scope: those wait for Todd.
 
 If a plan is wrong, unclear, or would need a product decision: stop, write the question under "Open questions" in the plan, and say so in the PR. Don't guess on product decisions.
 
