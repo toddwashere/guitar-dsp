@@ -39,13 +39,63 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 1,
+      "at": "2026-12-07T19:59:12.077Z",
       "note": "test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build-asan --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300\ntests: 193.041s / 14400s budget (7200s × 2 for 3 workers; command failed (exit 1); attempts: 53.39s exit 1 cpu 36%→75% busy, load 5.5→11.1 / 16 pool 3 workers × 819 MB heap (cpu 36% busy, load 5.5, memory normal, slot share of 2), 139.651s exit 1 cpu 75%→69% busy, load 11.1→158.0 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 75% busy, load 11.1, memory normal, slot share of 2))\nslowest tests: unavailable (runner emitted no parseable per-test durations)\nregression signatures:\nsha256:0b925dcbdc9a57ce\nsha256:aeb0186c5bddc0d8\nattempt 1:\n  OLD to allow FetchContent_Populate(world) to be called directly for now,\n  but the ability to call it with declared details will be removed completely\n  in a future version.\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\nattempt 2:\n  OLD to allow FetchContent_Populate(world) to be called directly for now,\n  but the ability to call it with declared details will be removed completely\n  in a future version.\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\ntest-selection: requested=full effective=full changed=6 selected=unknown fallback=none head=7159791fb02d1e701d91ebde577317698bafa7fe",
       "cause": {
         "source": "gate",
         "category": "factory bug",
         "signature": "self-check: test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -"
-      },
-      "at": "2026-12-07T19:59:12.077Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:03:47.626Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:23:56.559Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:54:03.490Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:54:03.509Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:54:03.531Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T20:54:03.547Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "note": "test-selection: requested=full effective=full changed=6 selected=unknown fallback=none head=ff61a2a6d965ef0a31a0bd6de35edfa9c93d8434\nwaited 15s for a test slot",
+      "at": "2026-12-07T20:54:03.561Z"
     }
   ]
 }
