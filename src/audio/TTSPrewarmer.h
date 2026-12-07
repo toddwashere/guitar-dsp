@@ -8,6 +8,7 @@
 #include <string>
 #include <thread>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "TTSClip.h"
 
@@ -62,6 +63,7 @@ private:
     std::condition_variable cv_;
 
     std::deque<std::string>                       queue_;       // FIFO of keys to synth
+    std::unordered_set<std::string>               inFlight_;    // keys currently synthesizing
     std::unordered_map<std::string, TTSClipPtr>   cache_;       // key -> result (may be nullptr)
     bool                                          shutdown_ = false;
 

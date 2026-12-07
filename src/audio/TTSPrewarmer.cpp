@@ -21,6 +21,7 @@ void TTSPrewarmer::enqueue(const std::string& key) {
     {
         std::lock_guard<std::mutex> lock(mu_);
         if (cache_.find(key) != cache_.end()) return;  // already done
+        if (inFlight_.find(key) != inFlight_.end()) return;  // currently synthesizing
         for (const auto& q : queue_) if (q == key) return;  // already queued
         queue_.push_back(key);
     }
@@ -59,12 +60,14 @@ void TTSPrewarmer::workerMain() {
             if (shutdown_) return;
             next = std::move(queue_.front());
             queue_.pop_front();
+            inFlight_.insert(next);
         }
         // Synthesize off the lock — may be slow.
         TTSClipPtr result = source_.synthesize(next);
 
         {
             std::lock_guard<std::mutex> lock(mu_);
+            inFlight_.erase(next);
             cache_[next] = std::move(result);  // nullptr on failure is fine
         }
         cv_.notify_all();
