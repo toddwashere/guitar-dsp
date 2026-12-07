@@ -1,0 +1,10 @@
+{
+  "card": "gds-025",
+  "lane": "full",
+  "planSha": "45ef05f528b4",
+  "requiredGates": [
+    "self-check",
+    "push"
+  ],
+  "gates": []
+}
