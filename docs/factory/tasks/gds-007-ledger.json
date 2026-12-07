@@ -117,14 +117,22 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 3,
+      "at": "2026-12-07T20:10:01.775Z",
       "findings": {
         "blocker": 0,
         "major": 0,
         "minor": 0,
         "nit": 0
       },
-      "note": "reviewer=claude sha=9a929b7cc053f980ce6966dafbf8f8cf9f8a2eec builder=codex mode=ordinary protected=[] findingsVersion=3 remote=none",
-      "at": "2026-12-07T20:10:01.775Z"
+      "note": "reviewer=claude sha=9a929b7cc053f980ce6966dafbf8f8cf9f8a2eec builder=codex mode=ordinary protected=[] findingsVersion=3 remote=none"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "29b27bb31efbdaca2e3b4b9ecb4a87aa80c39579",
+      "at": "2026-12-07T20:15:26.793Z"
     }
   ],
   "premergeFindings": [],
