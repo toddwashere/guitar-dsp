@@ -51,8 +51,24 @@
       "kind": "soft",
       "verdict": "pass",
       "round": 0,
-      "note": "low: no risk signals",
-      "at": "2026-12-07T18:46:30.486Z"
+      "at": "2026-12-07T18:46:30.486Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T18:46:52.584Z",
+      "note": "9997d0409ad16fbc74f3328569097c35392b2864"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "note": "preview is off",
+      "at": "2026-12-07T18:46:53.615Z"
     }
   ]
 }
