@@ -133,6 +133,7 @@ add_executable(guitar_dsp_tests
     ${CMAKE_SOURCE_DIR}/src/app/AiSettingsPanel.cpp
     ${CMAKE_SOURCE_DIR}/src/app/SongStore.cpp
     ${CMAKE_SOURCE_DIR}/src/app/PackStore.cpp
+    unit/app/test_talk_composer_layout.cpp
     integration/test_passthrough_golden.cpp
     integration/test_realtime_safety.cpp
     integration/test_scene_switch.cpp

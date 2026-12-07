@@ -75,6 +75,16 @@ private:
 
     // Simple one-screen UI (default) vs the original full screen.
     std::unique_ptr<app::SimpleView>   simple_;
+#if JUCE_IOS
+    struct PhoneViewport : juce::Viewport {
+        std::function<void(juce::Rectangle<int>)> onVisibleAreaChanged;
+        void visibleAreaChanged(const juce::Rectangle<int>& area) override {
+            if (onVisibleAreaChanged) onVisibleAreaChanged(area);
+        }
+    } phoneViewport_;
+    void layoutPhoneView();
+    bool phoneKeyboardVisible_ = false;
+#endif
     juce::TextButton                   simpleScreenBtn_ {"Simple screen"};
     bool                               simpleMode_ = false;
     std::vector<std::pair<juce::Component::SafePointer<juce::Component>, bool>> classicVisibility_;

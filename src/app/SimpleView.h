@@ -63,6 +63,11 @@ public:
     void askForDemo(const juce::String& question);                                   // QA demo (AiDemo)
     void showSettingsForDemo(bool show);
 
+#if JUCE_IOS
+    int preferredPhoneHeight(int width) const;
+    void setPhoneVisibleArea(juce::Rectangle<int> area, bool keyboardVisible);
+#endif
+
     // Colours shared by the pieces.
     struct Palette {
         static juce::Colour bg()      { return juce::Colour(0xff0e0f12); }
@@ -98,6 +103,8 @@ private:
     juce::Colour accent() const;
     void setMode(Mode m);
     void updateModeVisibility();
+    void layoutComposer(juce::Rectangle<int> area, bool typing);
+    void dismissComposerKeyboard();
     void showPackMenu();     // older pop-up menu (kept; the browser replaced it)
     void openKitBrowser_();
     // Favourite tiles (where the Sing/Talk/Synth tabs were) and the Sounds list.
@@ -194,6 +201,13 @@ private:
     bool phraseDoneShown_ = false;        // Start over highlighted       // show "couldn't make the voice" until then
     juce::String sayError_;
     juce::String lastQuestion_, lastReply_;
+#if JUCE_IOS
+    struct ComposerBackdrop : juce::Component {
+        void paint(juce::Graphics& g) override { g.fillAll(Palette::bg()); }
+    } composerBackdrop_;
+    juce::Rectangle<int> phoneVisibleArea_;
+    bool composingOnPhone_ = false;
+#endif
 
     // Live values (refreshed by the timer).
     float inLevel_ = 0.0f, outLevel_ = 0.0f;

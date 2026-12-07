@@ -26,8 +26,8 @@ PluginEditor::PluginEditor(PluginProcessor& p)
     setSize(720, 620);
     setResizable(true, true);
 #if JUCE_IOS
-    // iPhone in landscape is about 874 x 402 points: let the editor fill it.
-    setResizeLimits(320, 320, 1800, 1200);
+    // iOS hosts may provide a short editor area in landscape.
+    setResizeLimits(280, 180, 1800, 1200);
 #else
     setResizeLimits(520, 420, 1800, 1200);
 #endif
@@ -131,7 +131,16 @@ PluginEditor::PluginEditor(PluginProcessor& p)
     addAndMakeVisible(simpleScreenBtn_);
     simpleScreenBtn_.onClick = [this] { showSimple_(); };
     simple_ = std::make_unique<app::SimpleView>(processor_, [this] { showClassic_(); });
+#if JUCE_IOS
+    phoneViewport_.setScrollBarsShown(false, false, true, false);
+    phoneViewport_.setViewedComponent(simple_.get(), false);
+    phoneViewport_.onVisibleAreaChanged = [this](juce::Rectangle<int> area) {
+        simple_->setPhoneVisibleArea(area, phoneKeyboardVisible_);
+    };
+    addChildComponent(phoneViewport_);
+#else
     addChildComponent(*simple_);
+#endif
     if (processor_.appPreferences().simpleUi()) showSimple_();
 }
 
@@ -139,9 +148,13 @@ void PluginEditor::showSimple_() {
     if (simpleMode_) return;
     simpleMode_ = true;
     classicVisibility_.clear();
+    auto* simpleScreen = static_cast<juce::Component*>(simple_.get());
+#if JUCE_IOS
+    simpleScreen = &phoneViewport_;
+#endif
     for (auto* c : getChildren())
-        if (c != simple_.get()) { classicVisibility_.emplace_back(juce::Component::SafePointer<juce::Component>(c), c->isVisible()); c->setVisible(false); }
-    simple_->setVisible(true);
+        if (c != simpleScreen) { classicVisibility_.emplace_back(juce::Component::SafePointer<juce::Component>(c), c->isVisible()); c->setVisible(false); }
+    simpleScreen->setVisible(true);
     processor_.appPreferences().setSimpleUi(true);
 #if ! JUCE_IOS
     setResizeLimits(360, 640, 1800, 1400);
@@ -153,7 +166,11 @@ void PluginEditor::showSimple_() {
 void PluginEditor::showClassic_() {
     if (!simpleMode_) return;
     simpleMode_ = false;
+#if JUCE_IOS
+    phoneViewport_.setVisible(false);
+#else
     simple_->setVisible(false);
+#endif
     for (auto& [c, vis] : classicVisibility_) if (c != nullptr) c->setVisible(vis);   // JUCE may have replaced the resize corner
     simpleScreenBtn_.setVisible(true);
     processor_.appPreferences().setSimpleUi(false);
@@ -165,11 +182,18 @@ void PluginEditor::showClassic_() {
 }
 
 PluginEditor::~PluginEditor() {
+#if JUCE_IOS
+    phoneViewport_.onVisibleAreaChanged = {};
+    phoneViewport_.setViewedComponent(nullptr);
+#endif
     processor_.setStatusBar(nullptr);
     processor_.setSayPanel(nullptr);
 }
 
 void PluginEditor::timerCallback() {
+#if JUCE_IOS
+    if (simpleMode_) layoutPhoneView();
+#endif
     const auto persona = processor_.currentPersonaId();
     const bool inQa = persona == ai::PersonaId::SessionQa;
     // Track the most recent non-Q&A persona so the toggle-off path restores
@@ -263,7 +287,11 @@ void PluginEditor::paint(juce::Graphics& g) {
 
 void PluginEditor::resized() {
     if (simple_ != nullptr && simpleMode_) {
+#if JUCE_IOS
+        layoutPhoneView();
+#else
         simple_->setBounds(getLocalBounds());
+#endif
         return;
     }
     simpleScreenBtn_.setBounds(getWidth() - 128, 4, 120, 24);
@@ -378,6 +406,26 @@ void PluginEditor::resized() {
     if (aiSettingsPanel_ && aiSettingsPanel_->isVisible())
         aiSettingsPanel_->setBounds(getLocalBounds().reduced(40));
 }
+
+#if JUCE_IOS
+void PluginEditor::layoutPhoneView() {
+    auto bounds = getLocalBounds();
+    const auto onScreen = localAreaToGlobal(bounds);
+    const auto& displays = juce::Desktop::getInstance().getDisplays();
+    phoneKeyboardVisible_ = false;
+    if (const auto* display = displays.getDisplayForRect(onScreen)) {
+        const auto usable = display->userBounds.getLargestIntegerWithin();
+        auto safe = display->safeAreaInsets.subtractedFrom(usable);
+        const auto keyboard = display->keyboardInsets.subtractedFrom(usable);
+        phoneKeyboardVisible_ = keyboard != usable && !keyboard.contains(onScreen) && keyboard.intersects(onScreen);
+        safe = safe.getIntersection(keyboard).getIntersection(onScreen);
+        bounds = safe.translated(-onScreen.getX(), -onScreen.getY());
+    }
+    phoneViewport_.setBounds(bounds);
+    simple_->setSize(bounds.getWidth(), std::max(bounds.getHeight(), simple_->preferredPhoneHeight(bounds.getWidth())));
+    simple_->setPhoneVisibleArea(phoneViewport_.getViewArea(), phoneKeyboardVisible_);
+}
+#endif
 
 bool PluginEditor::keyPressed(const juce::KeyPress& key, juce::Component*) {
     const auto kc = key.getKeyCode();

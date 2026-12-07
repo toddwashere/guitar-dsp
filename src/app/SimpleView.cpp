@@ -6,6 +6,7 @@
 #include "SfzImport.h"
 #include "AssetLocator.h"
 #include "KitPreview.h"
+#include "TalkComposerLayout.h"
 
 #include <algorithm>
 #include <cmath>
@@ -127,6 +128,7 @@ public:
                   std::function<juce::String(double)> fmt)
         : label_(std::move(label)), fmt_(std::move(fmt)) {
         slider_.setSliderStyle(juce::Slider::LinearHorizontal);
+        slider_.setViewportIgnoreDragFlag(true);
         slider_.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
         slider_.setRange(lo, hi, step);
         slider_.onValueChange = [this] { repaint(); if (onChange) onChange(slider_.getValue()); };
@@ -261,6 +263,7 @@ public:
         setTitle("Bypass");
         setDescription("Send the raw guitar straight to the output");
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setMouseClickGrabsKeyboardFocus(false);
     }
     void refresh() { if (p_.isBypassed() != shown_) repaint(); }
     void paint(juce::Graphics& g) override {
@@ -303,6 +306,7 @@ public:
     explicit VolumeButton(PluginProcessor& p) : p_(p) {
         setTitle("Volume");
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setMouseClickGrabsKeyboardFocus(false);
     }
     std::function<void()> onTap;
     void setLevel(float meter01, float peakGain) {
@@ -352,6 +356,7 @@ public:
     explicit VolumeDrop(juce::Component& slider) : slider_(slider) {
         addAndMakeVisible(slider_);
         setInterceptsMouseClicks(true, true);
+        setMouseClickGrabsKeyboardFocus(false);
     }
     void place(juce::Rectangle<int> panel) { panel_ = panel; slider_.setBounds(panel.reduced(10)); repaint(); }
     void paint(juce::Graphics& g) override {
@@ -373,7 +378,10 @@ private:
 // meter + the set level in dB. Muted: crossed speaker, greyed value.
 class SimpleView::VolumePill : public juce::Component {
 public:
-    explicit VolumePill(PluginProcessor& p) : p_(p) {}
+    explicit VolumePill(PluginProcessor& p) : p_(p) {
+        setMouseClickGrabsKeyboardFocus(false);
+        setViewportIgnoreDragFlag(true);
+    }
     void setLevel(float meter01, float peak01) {
         if (std::abs(meter01 - level_) > 0.004f || std::abs(peak01 - peak_) > 0.004f) {
             level_ = meter01; peak_ = peak01; repaint();
@@ -451,6 +459,7 @@ class SimpleView::SettingsOverlay : public juce::Component {
 public:
     SettingsOverlay(PluginProcessor& p, std::function<void()> openClassic, std::function<void()> close)
         : p_(p), openClassic_(std::move(openClassic)), close_(std::move(close)) {
+        setWantsKeyboardFocus(true);
         addToggle(limiter_, "Ear-safe limiter", p_.limiterEnabled(),
                   [this](bool on) { p_.setLimiterEnabled(on); });
         addToggle(midi_, "Use a MIDI foot controller (after restart)", p_.appPreferences().midiEnabled(),
@@ -706,7 +715,11 @@ public:
         search_.setColour(juce::CaretComponent::caretColourId, P::text());
         search_.onTextChange = [this] { refilter(); };
         search_.onEscapeKey = [this] { close(); };
+#if JUCE_IOS
+        search_.onReturnKey = [this] { search_.giveAwayKeyboardFocus(); };
+#else
         search_.onReturnKey = [this] { if (!shown_.empty()) choose(0); };
+#endif
         addAndMakeVisible(search_);
 
         list_.setModel(this);
@@ -746,6 +759,7 @@ public:
         // Filter chips.
         for (std::size_t i = 0; i < chipRects_.size(); ++i) {
             const auto r = chipRects_[i].toFloat();
+            if (r.isEmpty()) continue;
             const bool on = static_cast<int>(i) == chip_;
             const auto col = chipColour(static_cast<int>(i));
             g.setColour(on ? col : P::surface()); g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
@@ -773,16 +787,24 @@ public:
     }
     void resized() override {
         auto all = getLocalBounds();
-        auto r = all.withSizeKeepingCentre(std::min(all.getWidth() - 32, 560), all.getHeight() - 16);
-        auto top = r.removeFromTop(48);
-        done_.setBounds(top.removeFromRight(70).withSizeKeepingCentre(70, 34));
+        auto r = all.withSizeKeepingCentre(juce::jlimit(0, 560, all.getWidth() - 32), std::max(0, all.getHeight() - 16));
+        const bool compact = r.getHeight() < 210;
+        auto top = r.removeFromTop(compact ? 36 : 48);
+        done_.setBounds(top.removeFromRight(70));
         title_ = top;
         r.removeFromTop(6);
         search_.setBounds(r.removeFromTop(44));
-        r.removeFromTop(10);
-        auto chips = r.removeFromTop(32);
-        const int n = static_cast<int>(chipRects_.size()), gap = 5, w = (chips.getWidth() - gap * (n - 1)) / n;
-        for (auto& c : chipRects_) { c = chips.removeFromLeft(w); chips.removeFromLeft(gap); }
+        chipRects_.fill({});
+        if (!compact) {
+            r.removeFromTop(10);
+            const int columns = r.getWidth() < 410 ? 4 : static_cast<int>(chipRects_.size());
+            const int gap = 5;
+            const int width = (r.getWidth() - gap * (columns - 1)) / columns;
+            auto chips = r.removeFromTop(columns == 4 ? 77 : 36);
+            for (int i = 0; i < static_cast<int>(chipRects_.size()); ++i)
+                chipRects_[static_cast<std::size_t>(i)] = {chips.getX() + (i % columns) * (width + gap),
+                    chips.getY() + (i / columns) * (36 + gap), width, 36};
+        }
         r.removeFromTop(8);
         list_.setBounds(r);
     }
@@ -1025,6 +1047,9 @@ private:
 SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     : processor_(p), onOpenClassic_(std::move(onOpenClassic)) {
     setOpaque(true);
+    // JUCE sends clicks on painted controls through the parent's default focus
+    // traversal. Typing controls request focus themselves when selected.
+    setMouseClickGrabsKeyboardFocus(false);
     lnf_ = std::make_unique<SliderLook>();
 
     volume_ = std::make_unique<VolumePill>(processor_);
@@ -1091,10 +1116,20 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     };
     styleEditor(sayText_, "Type what the guitar should say");
     styleEditor(askText_, "Ask anything");
+#if JUCE_IOS
+    addChildComponent(composerBackdrop_);
+    for (auto* editor : {&sayText_, &askText_}) {
+        editor->setViewportIgnoreDragFlag(true);
+        editor->onEscapeKey = [this] { dismissComposerKeyboard(); };
+    }
+#endif
     sayText_.setText(processor_.activeSceneTtsText(), false);
     for (auto* b : {&sayButton_, &startOverButton_, &sendButton_}) {
         b->setColour(juce::TextButton::buttonColourId, P::surface());
         b->setColour(juce::TextButton::textColourOffId, P::text());
+#if JUCE_IOS
+        b->setMouseClickGrabsKeyboardFocus(false);
+#endif
     }
     sayButton_.setColour(juce::TextButton::buttonColourId, P::talk());
     sayButton_.setColour(juce::TextButton::textColourOffId, P::bg());
@@ -1102,7 +1137,12 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     sendButton_.setColour(juce::TextButton::textColourOffId, P::bg());
     sayButton_.onClick = [this] { sayTypedText(); };
     sendButton_.onClick = [this] { askAi(); };
-    startOverButton_.onClick = [this] { processor_.rewindSpoken(); };
+    startOverButton_.onClick = [this] {
+#if JUCE_IOS
+        if (composingOnPhone_) { dismissComposerKeyboard(); return; }
+#endif
+        processor_.rewindSpoken();
+    };
     for (juce::Component* c : {(juce::Component*) &sayText_, (juce::Component*) &askText_,
                                (juce::Component*) &sayButton_, (juce::Component*) &startOverButton_,
                                (juce::Component*) &sendButton_})
@@ -1158,6 +1198,10 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
         },
         [this] { updateModeVisibility(); });
     addChildComponent(*kitEditor_);
+#if JUCE_IOS
+    for (auto* overlay : std::array<juce::Component*, 4>{settings_.get(), kitBrowser_.get(), editSlices_.get(), kitEditor_.get()})
+        overlay->setViewportIgnoreDragFlag(true);
+#endif
 
     updateModeVisibility();
     capture_ = std::make_unique<CaptureBar>(processor_);
@@ -1357,15 +1401,64 @@ void SimpleView::timerCallback() {
 }
 
 // ---------------------------------------------------------------------------
-void SimpleView::resized() {
-    auto all = getLocalBounds();
-    if (settings_ != nullptr) settings_->setBounds(all);
-    if (kitBrowser_ != nullptr) kitBrowser_->setBounds(all);
-    if (editSlices_ != nullptr) editSlices_->setBounds(all);
-    if (kitEditor_ != nullptr) kitEditor_->setBounds(all);
+#if JUCE_IOS
+int SimpleView::preferredPhoneHeight(int width) const {
+    const int chrome = 24 + 44 + 12 + (width < 440 ? 112 : 52) + 12 + 40 + 12;
+    const int footer = 70 + 12 + CaptureBar::kPreferredHeight + 12;
+    switch (currentMode()) {
+        case Mode::Sing: return chrome + 288 + footer;
+        case Mode::Talk: return chrome + (kitScene() ? 408 : 468) + footer;
+        case Mode::Synth: return chrome + 420 + footer;
+        case Mode::Other: return chrome + 160 + footer;
+    }
+    return chrome + footer;
+}
 
-    const int cw = std::min(all.getWidth() - 32, 560);
-    content_ = all.withSizeKeepingCentre(cw, all.getHeight() - 24);
+void SimpleView::setPhoneVisibleArea(juce::Rectangle<int> area, bool keyboardVisible) {
+    const auto& editor = askTab_ ? askText_ : sayText_;
+    const bool composing = keyboardVisible && editor.isShowing() && editor.hasKeyboardFocus(true);
+    if (phoneVisibleArea_ == area && composingOnPhone_ == composing) return;
+    phoneVisibleArea_ = area;
+    composingOnPhone_ = composing;
+    composerBackdrop_.setVisible(composing);
+    startOverButton_.setButtonText(composing ? "Done" : "Start over");
+    resized();
+    repaint();
+}
+#endif
+
+void SimpleView::layoutComposer(juce::Rectangle<int> area, bool typing) {
+    const auto layout = layoutTalkComposer(area, askTab_, typing);
+    talkTabs_ = layout.tabs;
+    askStatus_ = layout.status;
+    (askTab_ ? askText_ : sayText_).setBounds(layout.editor);
+    auto buttons = layout.actions;
+    auto& submit = askTab_ ? sendButton_ : sayButton_;
+    const int half = std::max(0, (buttons.getWidth() - 8) / 2);
+    submit.setBounds(askTab_ ? buttons.removeFromRight(half) : buttons.removeFromLeft(half));
+    if (askTab_) buttons.removeFromRight(8); else buttons.removeFromLeft(8);
+    startOverButton_.setBounds(buttons);
+}
+
+void SimpleView::dismissComposerKeyboard() {
+#if JUCE_IOS
+    (askTab_ ? askText_ : sayText_).giveAwayKeyboardFocus();
+#endif
+}
+
+void SimpleView::resized() {
+    const auto all = getLocalBounds();
+    auto visible = all;
+#if JUCE_IOS
+    if (!phoneVisibleArea_.isEmpty()) visible = phoneVisibleArea_.getIntersection(all);
+#endif
+    if (settings_ != nullptr) settings_->setBounds(visible);
+    if (kitBrowser_ != nullptr) kitBrowser_->setBounds(visible);
+    if (editSlices_ != nullptr) editSlices_->setBounds(visible);
+    if (kitEditor_ != nullptr) kitEditor_->setBounds(visible);
+
+    const int cw = juce::jlimit(0, 560, all.getWidth() - 32);
+    content_ = all.withSizeKeepingCentre(cw, std::max(0, all.getHeight() - 24));
     auto r = content_;
 
     header_ = r.removeFromTop(44);
@@ -1386,7 +1479,7 @@ void SimpleView::resized() {
         volumeDrop_->place({right - w, header_.getBottom() + 8, w, 64});
     }
     r.removeFromTop(12);
-    modeSwitch_ = r.removeFromTop(52);   // favourite tiles (were the Sing/Talk/Synth tabs)
+    modeSwitch_ = r.removeFromTop(cw < 408 ? 112 : 52);
     r.removeFromTop(12);
     packBar_ = r.removeFromTop(40);
     {
@@ -1413,6 +1506,14 @@ void SimpleView::resized() {
     }
 
     const Mode m = currentMode();
+    const bool words = m == Mode::Talk && !kitScene();
+#if JUCE_IOS
+    // The text controls come before the readout on a phone so they are easy to find.
+    if (words) {
+        layoutComposer(r.removeFromTop(askTab_ ? 232 : 192), false);
+        r.removeFromTop(12);
+    }
+#endif
     // Readout card.
     int cardH = 16 + 10 + 64 + 10;
     // Kit: the per-fret labels take what they need at this width.
@@ -1461,25 +1562,10 @@ void SimpleView::resized() {
         glideButton_.setBounds(toggles.removeFromLeft(toggles.getWidth() / 2 - 4));
         toggles.removeFromLeft(8);
         ringButton_.setBounds(toggles);
-    } else if (m == Mode::Talk) {
-        auto t = panel_;
-        talkTabs_ = t.removeFromTop(40);
-        t.removeFromTop(10);
-        (askTab_ ? askText_ : sayText_).setBounds(t.removeFromTop(std::min(t.getHeight() - (askTab_ ? 100 : 54), 96)));
-        t.removeFromTop(10);
-        auto buttons = t.removeFromTop(44);
-        askStatus_ = {};
-        if (askTab_) {
-            sendButton_.setBounds(buttons.removeFromRight(buttons.getWidth() / 2 - 4));
-            buttons.removeFromRight(8);
-            startOverButton_.setBounds(buttons);
-            t.removeFromTop(6);
-            askStatus_ = t.removeFromTop(40);   // thinking / who answered / what went wrong
-        } else {
-            sayButton_.setBounds(buttons.removeFromLeft(buttons.getWidth() / 2 - 4));
-            buttons.removeFromLeft(8);
-            startOverButton_.setBounds(buttons);
-        }
+#if !JUCE_IOS
+    } else if (words) {
+        layoutComposer(panel_, false);
+#endif
     } else if (m == Mode::Synth) {
         auto t = panel_;
         synthSounds_ = t.removeFromTop(44);
@@ -1490,6 +1576,18 @@ void SimpleView::resized() {
             synthSliders_[i]->setBounds(t.getX() + col * (colW + 16), t.getY() + row * 48, colW, 44);
         }
     }
+#if JUCE_IOS
+    if (words && composingOnPhone_) {
+        composerBackdrop_.setBounds(visible);
+        composerBackdrop_.toFront(false);
+        auto composer = visible.reduced(16, 8);
+        composer = composer.withSizeKeepingCentre(std::min(composer.getWidth(), 560), composer.getHeight());
+        layoutComposer(composer, true);
+        (askTab_ ? askText_ : sayText_).toFront(false);
+        (askTab_ ? sendButton_ : sayButton_).toFront(false);
+        startOverButton_.toFront(false);
+    }
+#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -1513,7 +1611,7 @@ void SimpleView::paint(juce::Graphics& g) {
         g.drawText(n == 0 ? juce::String("Open Edit kit to record or import sounds")
                           : juce::String("Other notes: ") + kitui::unmappedLabel(kit_.unmapped),
                    t, juce::Justification::centredLeft);
-    } else if (m == Mode::Talk) {
+    } else if (m == Mode::Talk && !talkTabs_.isEmpty()) {
         auto tabs = talkTabs_;
         roundedPanel(g, tabs, 12.0f, P::surface(), P::border());
         auto inner = tabs.reduced(4);
@@ -1535,7 +1633,7 @@ void SimpleView::paint(juce::Graphics& g) {
                 text = juce::String(eng.lastError());
                 col = juce::Colour(0xffff7a70);
             } else if (lastReply_.isNotEmpty() && !eng.lastSource().empty()) {
-                text = "Answered by " + juce::String(eng.lastSource()) + juce::String::fromUTF8(". Pluck to speak it.");
+                text = juce::String(eng.lastSource()) + ": " + lastReply_;
             } else {
                 text = "Asks " + juce::String(processor_.aiChainDescription()) + juce::String::fromUTF8(" \xc2\xb7 change in Settings");
                 col = P::dim();
@@ -1571,7 +1669,7 @@ void SimpleView::paintHeader(juce::Graphics& g) {
     t.removeFromLeft(6);
     g.setColour(P::text());
     g.setFont(font(18.0f, true));
-    g.drawText("Guitar Speak", t, juce::Justification::centredLeft);
+    g.drawFittedText("Guitar Speak", t, juce::Justification::centredLeft, 1);
 
     roundedPanel(g, settingsBtn_, 22.0f, P::surface(), P::border2());
     auto c = settingsBtn_.toFloat().reduced(13.0f);
@@ -1614,7 +1712,11 @@ void SimpleView::paintPackBar(juce::Graphics& g) {
     r.removeFromLeft(8);
     auto chev = r.removeFromRight(14);
     g.setColour(P::text()); g.setFont(font(15.0f, true));
+#if JUCE_IOS
+    g.drawText("Sounds: " + packName(), r, juce::Justification::centredLeft, true);
+#else
     g.drawText(packName(), r, juce::Justification::centredLeft, true);
+#endif
     juce::Path v; const auto cc = chev.getCentre().toFloat();
     v.startNewSubPath(cc.x - 5.0f, cc.y - 2.5f); v.lineTo(cc.x, cc.y + 2.5f); v.lineTo(cc.x + 5.0f, cc.y - 2.5f);
     g.setColour(P::muted()); g.strokePath(v, juce::PathStrokeType(1.6f));
@@ -2783,10 +2885,12 @@ juce::String SimpleView::currentSoundKey_() {
 
 void SimpleView::paintFavourites_(juce::Graphics& g) {
     const auto cur = currentSoundKey_();
-    auto row = modeSwitch_;
-    const int gap = 8, w = (row.getWidth() - gap * 3) / 4;
+    const int columns = modeSwitch_.getHeight() > 52 ? 2 : 4;
+    const int gap = 8;
+    const int w = (modeSwitch_.getWidth() - gap * (columns - 1)) / columns;
     for (int i = 0; i < 4; ++i) {
-        auto b = row.removeFromLeft(w); row.removeFromLeft(gap);
+        const auto b = juce::Rectangle<int>(modeSwitch_.getX() + (i % columns) * (w + gap),
+                                            modeSwitch_.getY() + (i / columns) * (52 + gap), w, 52);
         favTileRects_[static_cast<std::size_t>(i)] = b;
         const auto bf = b.toFloat().reduced(0.5f);
         if (i >= static_cast<int>(favTiles_.size())) {   // empty slot: add one
@@ -2936,6 +3040,7 @@ void SimpleView::showMoreMenu() {
 void SimpleView::sayTypedText() {
     const auto text = sayText_.getText().trim().replaceCharacters("\n", " ").toStdString();
     if (text.empty() || !pendingSay_.empty()) return;
+    dismissComposerKeyboard();
     pendingSay_ = text;
     pendingSayExpiry_ = juce::Time::currentTimeMillis() + 15000;
     pendingSayStarted_ = juce::Time::currentTimeMillis();
@@ -2955,7 +3060,6 @@ void SimpleView::installKit_() {
 void SimpleView::openKitEditor_(bool adding) {
     Pack k = currentPack();
     k.sounds = kit_.sounds; k.unmapped = kit_.unmapped; k.tone = kit_.tone; k.wah = kit_.wah; k.glide = kit_.glide; k.glideMs = kit_.glideMs; k.legato = kit_.legato; k.followLevel = kit_.followLevel; k.letRing = kit_.letRing;
-    kitEditor_->setBounds(getLocalBounds());
     kitEditor_->open(k, adding);
     kitEditor_->setVisible(true);
     kitEditor_->toFront(true);
@@ -3010,9 +3114,9 @@ void SimpleView::showSettingsForDemo(bool show) {
 void SimpleView::askAi() {
     const auto q = askText_.getText().trim();
     if (q.isEmpty()) return;
+    dismissComposerKeyboard();
     lastQuestion_ = q;
     processor_.conversationEngine().askText(q.toStdString());
-    askText_.clear();
 }
 
 } // namespace guitar_dsp::app

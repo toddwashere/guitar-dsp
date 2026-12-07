@@ -12,8 +12,8 @@ if(GUITAR_DSP_IOS)
     set(GUITAR_DSP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/brand/app-icon/app-icon-ios.png")
     set(GUITAR_DSP_IOS_OPTIONS
         REQUIRES_FULL_SCREEN TRUE
-        IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         STATUS_BAR_HIDDEN TRUE
         FILE_SHARING_ENABLED TRUE)   # Documents (kits) visible in the Files app
 else()
@@ -109,10 +109,8 @@ target_sources(guitar_dsp_app PRIVATE
     SongStore.cpp
 )
 
-# Mac standalone: our own app class (StandaloneApp.cpp) so Finder can open kits.
-if(NOT GUITAR_DSP_IOS)
-    target_compile_definitions(guitar_dsp_app PUBLIC JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
-endif()
+# The standalone shell handles Finder imports on Mac and safe areas on iOS.
+target_compile_definitions(guitar_dsp_app PUBLIC JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1)
 
 target_compile_definitions(guitar_dsp_app PRIVATE
     JUCE_WEB_BROWSER=0
@@ -158,10 +156,11 @@ if(GUITAR_DSP_IOS)
     # iPhone bundle: assets/ at the top of the app (the AUv3 extension reads the
     # containing app's copy; see AssetLocator). Leave out what can't run on iOS
     # (piper/) and the raw VocalSet folder. Pre-baked Sung Direct voices
-    # (assets/prebake, from tools/gspeak_bake) ship so Scene 12 is ready at once;
+    # (prebake/, from tools/gspeak_bake) ship so Scene 12 is ready at once;
     # pick which with -DGUITAR_DSP_IOS_PREBAKE="<hash>.bake;..." (default: all).
-    set(GUITAR_DSP_IOS_PREBAKE "" CACHE STRING "Pre-baked voices to ship on iPhone (empty = all in assets/prebake)")
+    set(GUITAR_DSP_IOS_PREBAKE "" CACHE STRING "Pre-baked voices to ship on iPhone (empty = all in prebake/)")
     set(_ios_assets "${CMAKE_BINARY_DIR}/ios-bundle/assets")
+    set(_prebake_source "${CMAKE_SOURCE_DIR}/prebake")
     file(REMOVE_RECURSE "${_ios_assets}")
     foreach(_dir scenes midi personas tts clips kits)
         if(EXISTS "${GUITAR_DSP_ASSETS_SRC}/${_dir}")
@@ -171,14 +170,14 @@ if(GUITAR_DSP_IOS)
     file(MAKE_DIRECTORY "${_ios_assets}/prebake")
     if(GUITAR_DSP_IOS_PREBAKE)
         foreach(_bake ${GUITAR_DSP_IOS_PREBAKE})
-            file(COPY "${GUITAR_DSP_ASSETS_SRC}/prebake/${_bake}" DESTINATION "${_ios_assets}/prebake")
+            file(COPY "${_prebake_source}/${_bake}" DESTINATION "${_ios_assets}/prebake")
         endforeach()
     else()
-        file(GLOB _bakes "${GUITAR_DSP_ASSETS_SRC}/prebake/*.bake")
+        file(GLOB _bakes "${_prebake_source}/*.bake")
         if(_bakes)
             file(COPY ${_bakes} DESTINATION "${_ios_assets}/prebake")
         else()
-            message(WARNING "No pre-baked voices in assets/prebake — Scene 12 will render on first use "
+            message(WARNING "No pre-baked voices in prebake/ — Scene 12 will render on first use "
                             "(minutes on iPhone). Run tools/gspeak_bake first (see its CMakeLists.txt).")
         endif()
     endif()

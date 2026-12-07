@@ -1,15 +1,13 @@
-// Mac standalone app: JUCE's default StandaloneFilterApp, plus opening
-// .gspeak kits that the user double-clicks in Finder (design doc D23.2).
-// Built only when JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1 (Mac, see
-// src/app/CMakeLists.txt). iPhone keeps JUCE's own app and picks kits up
-// from Documents/Inbox instead (KitInbox).
+// JUCE's standalone shell, with Finder document handling on Mac and
+// safe-area placement of the audio-input warning on iOS.
 #include <juce_core/system/juce_TargetPlatform.h>
 
-#if JucePlugin_Build_Standalone && JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP && JUCE_MAC
+#if JucePlugin_Build_Standalone && JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP && (JUCE_MAC || JUCE_IOS)
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include <juce_audio_plugin_client/juce_audio_plugin_client.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 #include "KitInbox.h"
@@ -18,6 +16,40 @@
 #include "KitDemo.h"
 
 namespace guitar_dsp::app {
+
+#if JUCE_IOS
+class SafeAreaStandaloneWindow final : public juce::StandaloneFilterWindow, private juce::Timer {
+public:
+    SafeAreaStandaloneWindow(const juce::String& name, juce::Colour background,
+                             std::unique_ptr<juce::StandalonePluginHolder> holder)
+        : StandaloneFilterWindow(name, background, std::move(holder)) {
+        startTimerHz(5);
+    }
+
+    juce::BorderSize<int> getContentComponentBorder() const override {
+        const auto frame = getScreenBounds();
+        const auto& displays = juce::Desktop::getInstance().getDisplays();
+        if (const auto* display = displays.getDisplayForRect(frame)) {
+            const auto safe = display->safeAreaInsets.subtractedFrom(display->userBounds.getLargestIntegerWithin())
+                .getIntersection(frame);
+            if (!safe.isEmpty())
+                return {safe.getY() - frame.getY(), safe.getX() - frame.getX(),
+                        frame.getBottom() - safe.getBottom(), frame.getRight() - safe.getRight()};
+        }
+        return StandaloneFilterWindow::getContentComponentBorder();
+    }
+
+private:
+    void timerCallback() override {
+        const auto border = getContentComponentBorder();
+        if (border == appliedBorder_) return;
+        appliedBorder_ = border;
+        resized();
+    }
+
+    juce::BorderSize<int> appliedBorder_;
+};
+#endif
 
 class GuitarSpeakStandaloneApp final : public juce::JUCEApplication {
 public:
@@ -43,8 +75,14 @@ public:
 
     void initialise(const juce::String& commandLine) override {
         window_.reset(createWindow());
-        if (window_ != nullptr) window_->setVisible(true);
-        else pluginHolder_ = createPluginHolder();
+        if (window_ != nullptr) {
+#if JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE
+            juce::Desktop::getInstance().setKioskModeComponent(window_.get(), false);
+#endif
+            window_->setVisible(true);
+        } else {
+            pluginHolder_ = createPluginHolder();
+        }
         KitInbox::postFromCommandLine(commandLine);
         startTalkDemoIfAsked_();
     }
@@ -105,7 +143,12 @@ private:
 
     juce::StandaloneFilterWindow* createWindow() {
         if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) return nullptr;
-        return new juce::StandaloneFilterWindow(
+#if JUCE_IOS
+        using Window = SafeAreaStandaloneWindow;
+#else
+        using Window = juce::StandaloneFilterWindow;
+#endif
+        return new Window(
             getApplicationName(),
             juce::LookAndFeel::getDefaultLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId),
             createPluginHolder());
@@ -118,8 +161,13 @@ private:
        #else
         const juce::Array<juce::StandalonePluginHolder::PluginInOuts> channelConfig;
        #endif
+#if JUCE_IOS && !JUCE_DONT_AUTO_OPEN_MIDI_DEVICES_ON_MOBILE
+        constexpr bool autoOpenMidi = true;
+#else
+        constexpr bool autoOpenMidi = false;
+#endif
         return std::make_unique<juce::StandalonePluginHolder>(appProperties_.getUserSettings(), false, juce::String{},
-                                                              nullptr, channelConfig, false);
+                                                              nullptr, channelConfig, autoOpenMidi);
     }
 
     juce::ApplicationProperties appProperties_;
@@ -132,7 +180,22 @@ private:
 
 } // namespace guitar_dsp::app
 
-juce::JUCEApplicationBase* juce_CreateApplication();
-juce::JUCEApplicationBase* juce_CreateApplication() { return new guitar_dsp::app::GuitarSpeakStandaloneApp(); }
+JUCE_CREATE_APPLICATION_DEFINE(guitar_dsp::app::GuitarSpeakStandaloneApp)
+
+#if JUCE_IOS
+bool JUCE_CALLTYPE juce_isInterAppAudioConnected() {
+    auto* holder = juce::StandalonePluginHolder::getInstance();
+    return holder != nullptr && holder->isInterAppAudioConnected();
+}
+
+void JUCE_CALLTYPE juce_switchToHostApplication() {
+    if (auto* holder = juce::StandalonePluginHolder::getInstance()) holder->switchToHostApplication();
+}
+
+juce::Image JUCE_CALLTYPE juce_getIAAHostIcon(int size) {
+    if (auto* holder = juce::StandalonePluginHolder::getInstance()) return holder->getIAAHostIcon(size);
+    return {};
+}
+#endif
 
 #endif
