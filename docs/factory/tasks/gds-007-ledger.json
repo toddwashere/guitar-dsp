@@ -35,14 +35,22 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
+      "at": "2026-12-07T18:53:12.741Z",
       "findings": {
         "blocker": 0,
         "major": 0,
         "minor": 1,
         "nit": 1
       },
-      "note": "reviewer=claude sha=f00147dc5e86257494bcd0284adace378eec88b1 builder=codex mode=ordinary protected=[] findingsVersion=0 remote=none",
-      "at": "2026-12-07T18:53:12.741Z"
+      "note": "reviewer=claude sha=f00147dc5e86257494bcd0284adace378eec88b1 builder=codex mode=ordinary protected=[] findingsVersion=0 remote=none"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "note": "low: no risk signals",
+      "at": "2026-12-07T18:56:54.398Z"
     }
   ],
   "premergeFindings": [],
