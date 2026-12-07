@@ -16,12 +16,14 @@ Added the dated name-check research report for Guitar Speech and Fret Bard at th
 
 | Gate | Verdict | Round | Notes |
 |---|---|---|---|
-| push | pass | 0 | Prepared locally at `9997d04`; research card has no code or test gates. |
+| push | pass | 0 | Prepared locally at `fd8ad9d`; research card has no code or test gates. |
 | preview | skipped | 0 | Preview is configured off. |
 
 ## Fixed
 
-none
+- Added `docs/factory/tasks/gds-007-selfreview.md` with the required lifecycle,
+  concurrency, hangs/timeouts, stale-state, and config-source checks for local
+  delivery.
 
 ## Found, not fixed (with reasons)
 
@@ -66,7 +68,7 @@ Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · covera
 | Gate | Kind | Verdict | Round | Note |
 |---|---|---|---|---|
 | risk (optional) | soft | pass | 0 | low: no risk signals |
-| push | hard | pass | 0 | 9997d0409ad16fbc74f3328569097c35392b2864 |
+| push | hard | pass | 0 | fd8ad9d61995a8378a7451b7f2dcab50f02c0ca5 |
 | preview (optional) | soft | skipped | 0 | preview is off |
 
 ### Acceptance criteria
