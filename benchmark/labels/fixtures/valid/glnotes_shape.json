@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "clip": "00_BN1-129-Eb_comp",
+  "source": "guitarset/mic",
+  "notes": [
+    {"onset": 0.5, "offset": 1.25, "midi": 52.01, "string": 1},
+    {"onset": 0.5, "offset": 1.0, "midi": 52.01},
+    {"onset": 0.25, "offset": 0.25, "midi": 40.0, "string": 0}
+  ],
+  "chords": []
+}

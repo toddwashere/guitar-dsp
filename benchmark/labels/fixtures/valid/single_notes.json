@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "clip": "synthetic-single-notes",
+  "source": "synthetic",
+  "notes": [
+    {"onset": 2.0, "offset": 2.9, "midi": 55.0, "string": 3},
+    {"onset": 0.0, "offset": 0.9, "midi": 40.0, "string": 0},
+    {"onset": 1.0, "offset": 1.9, "midi": 45.0, "string": 1}
+  ],
+  "chords": []
+}

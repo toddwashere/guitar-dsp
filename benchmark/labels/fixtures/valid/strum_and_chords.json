@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "clip": "synthetic-strum-and-chords",
+  "source": "synthetic",
+  "notes": [
+    {"onset": 0.022, "offset": 1.9, "midi": 67, "string": 5},
+    {"onset": 0.018, "offset": 1.9, "midi": 59, "string": 4},
+    {"onset": 0.013, "offset": 1.9, "midi": 55, "string": 3},
+    {"onset": 0.009, "offset": 1.9, "midi": 50, "string": 2},
+    {"onset": 0.004, "offset": 1.9, "midi": 47, "string": 1},
+    {"onset": 0.0, "offset": 1.9, "midi": 43, "string": 0}
+  ],
+  "chords": [
+    {"start": 2.0, "end": 4.0, "symbol": "C:maj"},
+    {"start": 0.0, "end": 2.0, "symbol": "G:maj", "chordId": "G-major"},
+    {"start": 4.0, "end": 5.0, "symbol": "N", "chordId": null}
+  ]
+}
