@@ -19,6 +19,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | 5. Detection and theory | F09, F10, T01–T03, Q08, Q09 | Approved |
 | 6. Core sound | G08–G10 rig engine, effects, editor, NAM; G05 kit player v2; G07 looper; G12 talk box | Approved 2026-12-07 |
 | 7. Detection quality | Q10 single notes, Q11 chords, R05/R06 Guitar Live Notes (R07 held) | Approved 2026-12-07 |
+| 8. Get it to real users | G22 TestFlight (Beta 0 after B03 + G25), G21 AUv3, L02 privacy and store rules, Q05 diagnostics, Q06 device checklists, G06 kit library (F14, G15 later) | Approved 2026-12-07 |
 
 ## Plans
 
@@ -57,6 +58,13 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | R07 | Live model-assisted pitch (in the R05–R07 plan) | Held until Q10's final report | Q10 | | |
 | G01, G04 | iOS app shell; Mac app and AU on the new structure | Covered by F06, F07, G24, G25 (D58) | | | |
 | K01 | [Content licence policy](K01-content-licence.md) | Approved | | `K01-content-licence` | |
+| G22 | [TestFlight beta pipeline](G22-testflight-beta.md) | Approved | B03, G25 (Beta 0); L02, Q05, Q06, G06 (external) | `G22a-release-script`, then `G22b`… | |
+| G21 | [AUv3 on Mac and iPhone, tested in real hosts](G21-auv3-mac-ios.md) | Approved | F06, F07, B03 | `G21-auv3` | |
+| L02 | [Privacy policy and App Store privacy rules](L02-privacy-and-store-rules.md) | Approved | | `L02-privacy` | |
+| Q05 | [Crash reports and diagnostics (swappable)](Q05-diagnostics.md) | Approved | F08 | `Q05-diagnostics` | |
+| Q06 | [Manual device checklists](Q06-device-checklists.md) | Approved | | `Q06-device-checklists` | |
+| G06 | [Kit library: every kit bundled](G06-kit-library.md) | Approved | F05, F11; G24c for the browser | `G06a-bundle-all-kits`, then `G06b-kit-browser` | |
+| F14, G15 | Live/Songs to JUCE; set mode and foot control | Later (after the first beta) | | | |
 
 **CI is local only** (`scripts/ci/local.sh`, D39). Nothing runs on GitHub Actions. `RUNNER-PROMPT.md` is the older single-agent runner; Fabrica replaces it (D52).
 
