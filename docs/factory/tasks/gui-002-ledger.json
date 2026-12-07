@@ -44,6 +44,14 @@
       "verdict": "pass",
       "round": 0,
       "at": "2026-12-07T21:45:32.683Z"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "note": "preview is off",
+      "at": "2026-12-07T22:46:46.214Z"
     }
   ]
 }

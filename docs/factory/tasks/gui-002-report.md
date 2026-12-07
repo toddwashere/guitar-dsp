@@ -1,27 +1,26 @@
-# gui-002 factory report
+# gui-002 — factory report
+Card: gui-002 · Branch: `factory/gui-002-b03-preflight-inventory-app-bundle-id-an` · Lane: express · Preview: not available
 
 ## What changed and why
 
-Created the B03 preflight inventory for the later rename implementation. It records every tracked match from the exact B03 search, the supplemental lowercase/hyphen sweep, approved bundle/display values, persistence and install locations, and the names intentionally deferred to F06. No product code, configuration, existing documentation, installed app, user data, or bundled content was changed.
+Created the B03 preflight inventory for `gds-008`. It records all 133 matches from the exact search plus 15 supplemental lowercase/hyphen compatibility/content references, approved bundle/display values, persistence and install locations, and names intentionally deferred to F06. No product code, configuration, existing documentation, installed app, user data, or bundled content was changed.
 
 ## What to check
 
-- [ ] Confirm the complete exact-search table is useful input for `gds-008`.
-- [ ] Confirm D40–D42/D44 and the stable-ID/serialized-content exceptions are preserved.
+- [ ] Confirm the complete exact-search and supplemental tables are useful input for `gds-008`.
+- [ ] Confirm D40–D42/D44 and stable serialized-ID/content exceptions are preserved.
 - [ ] Confirm the one-time data-folder move and old AU cleanup/rescan notes are clear.
 
-## Commits
-
-- `a14bae8 docs(research): gui-002 B03 rename inventory`
-- Branch: `factory/gui-002-b03-preflight-inventory-app-bundle-id-an`
-- Research artifact: `docs/research/gui-002-b03-rename-inventory.md`
+Research artifact: `docs/research/gui-002-b03-rename-inventory.md` (commit `81a3706`).
 
 ## Verdicts
 
-| Gate | Verdict | Notes |
-|---|---|---|
-| push | pass | Prepared locally at `a14bae85daa5c24565547cd150967f5bf8a2af81`. |
-| preview | skipped | Preview is off for this project. |
+| Gate | Verdict | Round | Notes |
+|---|---|---|---|
+| push | pass | 0 | Local delivery preparation passed; latest ledger note `432b25648d18b9020bb96e89bdeba3c6e819d823`. |
+| risk | pass | 0 | Low risk: no risk signals. |
+| blind-tests | pass | 0 | No blind tests required for this research card. |
+| preview | skipped | 0 | Preview is off for this project. |
 
 ## Fixed
 
@@ -59,12 +58,20 @@ Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · covera
 
 | Gate | Kind | Verdict | Round | Note |
 |---|---|---|---|---|
-| push | hard | pass | 0 | a14bae85daa5c24565547cd150967f5bf8a2af81 |
+| push | hard | pass | 0 | 432b25648d18b9020bb96e89bdeba3c6e819d823 |
+| risk (optional) | soft | pass | 0 | low: no risk signals |
+| blind-tests (optional) | hard | pass | 0 |  |
 | preview (optional) | soft | skipped | 0 | preview is off |
 
 ### Acceptance criteria
 
-Research-card acceptance criteria are documented in `docs/research/gui-002-b03-rename-inventory.md`; no executable verification gate applies to this docs-only card.
+| # | Criterion | Verdict | Proof | Screenshots |
+|---|---|---|---|---|
+| 1 | The report `docs/research/gui-002-b03-rename-inventory.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendatio… | not-run | — |  |
+| 2 | The report records every tracked match from the exact B03 search command on local `main` (`grep -rn "Guitar Speak\\\|guitarspeak\\\|GuitarSpe… | not-run | — |  |
+| 3 | The report separately inventories app/product settings and approved target values: CMake Mac and iOS bundle IDs, SwiftUI lab bundle ID and … | not-run | — |  |
+| 4 | The report maps persistence and install locations, including Application Support, logs, caches, iPhone container/Files paths, and the old-c… | not-run | — |  |
+| 5 | The report gives `gds-008` an actionable implementation checklist and an explicit F06 handoff list for internal names, while confirming tha… | not-run | — |  |
 
 ### Coverage
 
@@ -72,12 +79,13 @@ Changed-line coverage: not measured
 
 ### Review
 
-No review gate was required for this express research card.
+- Open findings: blocker 0, major 0, minor 0, nit 0
+- Fixed during review: blocker 0, major 0, minor 0, nit 0
 
 ### Gaps
 
-- verify.json: missing (not required for research cards)
-- review-state.json: missing (not required for express research cards)
+- verify.json: missing
+- review-state.json: missing
 
 ## How to try it
 
@@ -86,4 +94,4 @@ git checkout factory/gui-002-b03-preflight-inventory-app-bundle-id-an
 true
 ```
 
-There is no preview URL and no app/dev server for this research artifact. Read `docs/research/gui-002-b03-rename-inventory.md` and compare its recorded commands with the approved B03 plan.
+There is no preview URL or app/dev server for this research artifact. Read `docs/research/gui-002-b03-rename-inventory.md` and compare its recorded commands with the approved B03 plan.
