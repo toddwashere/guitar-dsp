@@ -5,5 +5,22 @@
   "requiredGates": [
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T18:32:41.843Z",
+      "note": "4962c292c7835659e93f334cb68b0cfdf811a8e3"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "note": "preview is off",
+      "at": "2026-12-07T18:32:44.659Z"
+    }
+  ]
 }
