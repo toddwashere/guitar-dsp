@@ -149,8 +149,59 @@
       "kind": "soft",
       "verdict": "skipped",
       "round": 0,
-      "note": "preview is off",
-      "at": "2026-12-07T21:03:50.077Z"
+      "at": "2026-12-07T21:03:50.077Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:04:42.333Z",
+      "note": "f6b7ffc1ad45a56081f6a6952b90e35d6cb1bd0a"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-07T21:04:56.539Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-07T21:05:30.488Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-07T21:05:30.574Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-07T21:05:30.682Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-07T21:05:30.736Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "note": "test-selection: requested=full effective=full changed=7 selected=unknown fallback=none head=f6b7ffc1ad45a56081f6a6952b90e35d6cb1bd0a\ntest-reuse: reused result from ec7dddb1490b at 2026-12-07T21:03:24.485Z",
+      "at": "2026-12-07T21:05:30.773Z"
     }
   ]
 }
