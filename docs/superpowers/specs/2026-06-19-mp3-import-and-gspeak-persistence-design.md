@@ -146,7 +146,7 @@ audio.
 
 Workflow for the user picking between brit-1 and brit-2:
 
-1. Click **Import**, pick `11labs-gently-speaks-brit-1.mp3`. The clip
+1. Click **Import**, pick `assets/audio/legacy/11labs-gently-speaks-brit-1.mp3`. The clip
    plays from end to end on a note trigger; vocoder applies.
 2. Type the hyphenated transcript in SayPanel
    (`"I look at the world and I no-tice it's turn-ing…"`) — same
@@ -359,7 +359,7 @@ install-or-skip — same invariant as `tryAutoLoadGspeak_`.
 Live performance dress rehearsal:
 
 1. Open scene 10. Click **Import**, pick
-   `11labs-gently-speaks-brit-1.mp3`. Single-span clip plays through
+   `assets/audio/legacy/11labs-gently-speaks-brit-1.mp3`. Single-span clip plays through
    the vocoder when a note triggers.
 2. Type the brit-1 transcript in SayPanel with hyphens. Click
    **Auto-slice**. Boundaries appear.

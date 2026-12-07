@@ -1201,9 +1201,9 @@ No code. After Task 5 lands, run through this in the standalone app and report r
 
 - [ ] **Step 1: Boot the standalone app and switch to scene 10.**
 
-- [ ] **Step 2: Click Import. Pick `11labs-gently-speaks-brit-1.mp3` from the repo root.**
+- [ ] **Step 2: Click Import. Pick `assets/audio/legacy/11labs-gently-speaks-brit-1.mp3`.**
 
-Expected: TtsStatusBar shows `Imported 11labs-gently-speaks-brit-1.mp3`. WaveformView renders the waveform with one span covering the full audio. Trigger a note on the guitar — vocoder produces the imported voice modulated by the guitar.
+Expected: TtsStatusBar shows `Imported` plus the file name of `assets/audio/legacy/11labs-gently-speaks-brit-1.mp3`. WaveformView renders the waveform with one span covering the full audio. Trigger a note on the guitar — vocoder produces the imported voice modulated by the guitar.
 
 - [ ] **Step 3: Type the hyphenated transcript in SayPanel.**
 
@@ -1227,7 +1227,7 @@ Expected: auto-load surfaces the saved clip; boundaries still where you put them
 
 Expected: auto-load surfaces the same saved clip after restart.
 
-- [ ] **Step 8: Repeat steps 2-5 with `11labs-gently-speaks-brit-2-yelling.mp3.mp3` to audition the second file.**
+- [ ] **Step 8: Repeat steps 2-5 with `assets/audio/legacy/11labs-gently-speaks-brit-2-yelling.mp3` to audition the second file.**
 
 Expected: scene 10's slot is overwritten with the brit-2 tune; nothing else regresses.
 
