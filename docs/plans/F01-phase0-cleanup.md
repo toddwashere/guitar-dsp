@@ -44,13 +44,13 @@ Move: `11labs-gently-speaks-brit-1.mp3` -> `assets/audio/legacy/11labs-gently-sp
 
 ## Tasks
 
-- [ ] 0. First commit on the branch: change `.github/workflows/ci.yml` to `on: workflow_dispatch` only, with a comment pointing to local CI (D39).
-- [ ] 1. Confirm the precondition: `git status` on `main` is clean (Todd's work committed). If not, stop and ask.
-- [ ] 2. Run `git stash list`; if `stash@{0}` is the "pre-merge: stale subagent leakage" stash, run `git stash drop stash@{0}`. Don't drop any other stash.
-- [ ] 3. Create the branch. `git mv` the two MP3s into `assets/audio/legacy/` with the clean names; update the two doc references.
-- [ ] 4. List untracked folders (`git status --ignored`); add any local build or scratch folder that isn't ignored to `.gitignore`. Don't ignore anything that is tracked.
+- [x] 0. First commit on the branch: change `.github/workflows/ci.yml` to `on: workflow_dispatch` only, with a comment pointing to local CI (D39).
+- [x] 1. Confirm the precondition: `git status` on `main` is clean (Todd's work committed). If not, stop and ask.
+- [x] 2. Run `git stash list`; if `stash@{0}` is the "pre-merge: stale subagent leakage" stash, run `git stash drop stash@{0}`. Don't drop any other stash.
+- [x] 3. Create the branch. `git mv` the two MP3s into `assets/audio/legacy/` with the clean names; update the two doc references.
+- [x] 4. List untracked folders (`git status --ignored`); add any local build or scratch folder that isn't ignored to `.gitignore`. Don't ignore anything that is tracked.
 - [ ] 5. Build and run the full suite in Release and in sanitizer Debug. Record the results (pass/fail counts, failing test names) in the PR. For each failure: fix the code or the test, or tag it `[.network]`/`[.manual]` with a reason if it needs a live service, real hardware, or a product decision.
-- [ ] 6. Rewrite `README.md`: what the project is (Guitar Speech, the Mac app, AU plugin, iPhone build, Speak Kits); quick start (prerequisites, configure, build, run, test); where things live (short repo map, link to `AGENTS.md`); the iPhone build (link to `apps/ios/README.md`); how kits are built (`tools/kitbuilder/README.md`); links to `docs/plans/README.md` and `docs/superpowers/`. Remove the outdated "standalone macOS app" and Phase 5a status text. Keep it under ~150 lines.
+- [x] 6. Rewrite `README.md`: what the project is (Guitar Speech, the Mac app, AU plugin, iPhone build, Speak Kits); quick start (prerequisites, configure, build, run, test); where things live (short repo map, link to `AGENTS.md`); the iPhone build (link to `apps/ios/README.md`); how kits are built (`tools/kitbuilder/README.md`); links to `docs/plans/README.md` and `docs/superpowers/`. Remove the outdated "standalone macOS app" and Phase 5a status text. Keep it under ~150 lines.
 - [ ] 7. Run the AGENTS.md §3 commands in Release and in the sanitizer Debug build; paste the results into the PR. Push and open the PR (no GitHub Actions will run).
 
 ## Acceptance criteria
