@@ -56,7 +56,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | R05, R06 | [Guitar Live Notes: operating point and saved-take transcription](R05-R07-live-notes-model.md) | Approved (R06b after G07d and F10) | gln-002, Q08a | in `~/GIT/guitar-live-notes`: `R05-operating-point`, `R06a-offline-transcription`; here: `R06b-take-transcription` | |
 | R07 | Live model-assisted pitch (in the R05–R07 plan) | Held until Q10's final report | Q10 | | |
 | G01, G04 | iOS app shell; Mac app and AU on the new structure | Covered by F06, F07, G24, G25 (D58) | | | |
-| K01 | Content licence policy (D34) | Waiting for Todd | | | |
+| K01 | [Content licence policy](K01-content-licence.md) | Approved | | `K01-content-licence` | |
 
 **CI is local only** (`scripts/ci/local.sh`, D39). Nothing runs on GitHub Actions. `RUNNER-PROMPT.md` is the older single-agent runner; Fabrica replaces it (D52).
 
