@@ -20,7 +20,7 @@ Produce the dated name and trademark research report specified by `docs/plans/B0
 
 ## Files likely touched
 
-- `docs/research/name-check-2026-12.md`
+- `docs/research/gds-007-name-check.md`
 
 ## Out of scope
 
