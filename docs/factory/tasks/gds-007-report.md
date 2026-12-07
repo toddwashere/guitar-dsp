@@ -16,7 +16,7 @@ Added the dated name-check research report for Guitar Speech and Fret Bard at th
 
 | Gate | Verdict | Round | Notes |
 |---|---|---|---|
-| push | pass | 0 | Prepared locally at `c8790b1`; research card has no code or test gates. |
+| push | pass | 0 | Prepared locally at `9997d04`; research card has no code or test gates. |
 | preview | skipped | 0 | Preview is configured off. |
 
 ## Fixed
@@ -66,16 +66,16 @@ Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · covera
 | Gate | Kind | Verdict | Round | Note |
 |---|---|---|---|---|
 | risk (optional) | soft | pass | 0 | low: no risk signals |
-| push | hard | pass | 0 | c8790b172968b8d7cb836cfbbd4f21fea130b7db |
+| push | hard | pass | 0 | 9997d0409ad16fbc74f3328569097c35392b2864 |
 | preview (optional) | soft | skipped | 0 | preview is off |
 
 ### Acceptance criteria
 
 | # | Criterion | Verdict | Proof | Screenshots |
 |---|---|---|---|---|
-| 1 | `docs/research/name-check-2026-12.md` covers, separately for Guitar Speech and Fret Bard, exact-match App Store iOS/Mac and Google Play app… | not-run | — |  |
-| 2 | Every reported finding in `docs/research/name-check-2026-12.md` has a dated, direct source link; inaccessible or unverifiable sources are e… | not-run | — |  |
-| 3 | `docs/research/name-check-2026-12.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendation`, `Sources` and `Op… | not-run | — |  |
+| 1 | `docs/research/gds-007-name-check.md` covers, separately for Guitar Speech and Fret Bard, exact-match App Store iOS/Mac and Google Play app… | not-run | — |  |
+| 2 | Every reported finding in `docs/research/gds-007-name-check.md` has a dated, direct source link; inaccessible or unverifiable sources are e… | not-run | — |  |
+| 3 | `docs/research/gds-007-name-check.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendation`, `Sources` and `Op… | not-run | — |  |
 
 ### Coverage
 
