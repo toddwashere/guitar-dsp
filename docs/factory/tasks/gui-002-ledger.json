@@ -27,8 +27,23 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "432b25648d18b9020bb96e89bdeba3c6e819d823",
-      "at": "2026-12-07T21:45:08.774Z"
+      "at": "2026-12-07T21:45:08.774Z",
+      "note": "432b25648d18b9020bb96e89bdeba3c6e819d823"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:45:10.964Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:45:32.683Z"
     }
   ]
 }
