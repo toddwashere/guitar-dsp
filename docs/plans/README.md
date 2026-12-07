@@ -26,7 +26,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 
 | ID | Plan | Status | Depends on | Branch | Fabrica card |
 |---|---|---|---|---|---|
-| F01 | [Phase 0 cleanup](F01-phase0-cleanup.md) | Approved | | `F01-phase0-cleanup` | gds-003 |
+| F01 | [Phase 0 cleanup](F01-phase0-cleanup.md) | Done | | `F01-phase0-cleanup` | gds-003 |
 | F02 | Plan scaffolding (this folder, AGENTS.md, DECISIONS.md) | Done | | |  |
 | F03 | [Local CI script and plan lint](F03-ci.md) | Approved | F01 | `F03-local-ci` | gds-004 |
 | F04 | Kit player in the repo | Done (KeyedPlayer, PackStore already committed) | | |  |
