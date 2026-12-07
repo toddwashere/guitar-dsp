@@ -147,16 +147,38 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 4,
+      "at": "2026-12-07T20:15:53.182Z",
       "findings": {
         "blocker": 0,
         "major": 0,
         "minor": 2,
         "nit": 0
       },
-      "note": "reviewer=claude sha=43e2cf899eec1200349fa04bcf436119bce65a9c builder=codex mode=ordinary protected=[] findingsVersion=4 remote=none",
-      "at": "2026-12-07T20:15:53.182Z"
+      "note": "reviewer=claude sha=43e2cf899eec1200349fa04bcf436119bce65a9c builder=codex mode=ordinary protected=[] findingsVersion=4 remote=none"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T20:27:18.420Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      },
+      "note": "reviewer=claude sha=cef5eda12d3fb15b632925d30865444d83e57473 builder=codex mode=ordinary protected=[] findingsVersion=5 remote=none",
+      "at": "2026-12-07T20:27:35.510Z"
     }
   ],
   "premergeFindings": [],
-  "premergeVersion": 5
+  "premergeVersion": 6
 }
