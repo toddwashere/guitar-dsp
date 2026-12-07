@@ -32,7 +32,7 @@ Stop `.git` from growing with every kit or audio change: only the latest version
 3. Building the same kit twice from the same sources produces byte-identical `.gspeak` files: fixed zip timestamps (e.g. 1980-01-01 or a `SOURCE_DATE_EPOCH`), sorted entries, fixed compression settings, no machine-specific paths in manifests. Same for any other generator that writes committed binaries.
 4. A check (`tools/kitbuilder` test or script) rebuilds one small kit twice and compares hashes; it runs in CI or in the kitbuilder tests.
 5. The README (and `tools/kitbuilder/README.md`) say: install Git LFS (`brew install git-lfs`, `git lfs install`) before cloning; regenerate kits only when their sources change; commit a regenerated kit only if `git status` shows it changed.
-6. CI checkout keeps `lfs: false` unless tests need kit files (coordinate with F03).
+6. **Cost check first (Todd doesn't want extra GitHub charges):** before enabling LFS, look up the repo owner's GitHub LFS storage and bandwidth allowance and estimate the LFS size (current large binaries) and monthly bandwidth (clones on Todd's machines and agents' machines). If it would exceed the free allowance, stop after requirement 3 (deterministic builds), skip LFS, and say so in the PR.
 
 ## Interfaces and files
 
@@ -44,15 +44,15 @@ Create: `.gitattributes`. Modify: `tools/kitbuilder/add_previews.py`, `tools/kit
 - [ ] 2. Write `.gitattributes`; run `git lfs install` and `git add --renormalize .`; commit ("Move large binaries to Git LFS").
 - [ ] 3. Make kitbuilder output deterministic (timestamps, entry order, compression); add the twice-build hash check.
 - [ ] 4. Rebuild all kits once with the deterministic builder and commit them (this one commit will change them all); rebuild again and confirm `git status` shows nothing.
-- [ ] 5. Update the READMEs; confirm CI still passes with `lfs: false`.
-- [ ] 6. Check the repository's LFS storage and bandwidth quota in the PR description (GitHub's free allowance is small) and estimate current LFS size.
+- [ ] 5. Update the READMEs; run local CI.
+- [ ] 0. (Do first) The cost check in requirement 6; record the numbers in the PR. If LFS would cost money, skip tasks 2 and the LFS parts of 5.
 
 ## Acceptance criteria
 
 - [ ] `git lfs ls-files` lists all kits and large audio; `git ls-files` shows no non-LFS binary over 1 MB (or each exception is explained).
 - [ ] Rebuilding all kits a second time leaves `git status` clean.
 - [ ] A fresh clone with LFS installed builds and runs the app with kits loading.
-- [ ] CI green.
+- [ ] Local CI passes; the LFS cost check is in the PR.
 
 ## Manual checks (for Todd)
 
@@ -62,7 +62,7 @@ Create: `.gitattributes`. Modify: `tools/kitbuilder/add_previews.py`, `tools/kit
 ## Risks and notes
 
 - Clones made without Git LFS installed get pointer files instead of kits; the app should show "kit file missing or not downloaded" rather than crash (note it in the PR if it doesn't).
-- LFS bandwidth counts every clone and CI checkout that downloads LFS files.
+- LFS bandwidth counts every clone that downloads LFS files. There is no GitHub-hosted CI (D39), so only real clones count.
 
 ## Open questions
 

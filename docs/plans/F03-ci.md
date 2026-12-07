@@ -1,64 +1,72 @@
-# F03: CI: required checks and plan lint
+# F03: Local CI script and plan lint
 
 **Status:** Ready
 **Roadmap item:** F03 · **Size:** S · **App:** Infra
-**Depends on:** F01 · **Branch:** `F03-ci`
+**Depends on:** F01 · **Branch:** `F03-local-ci`
 
 ## Goal
 
-Every PR gets a fast, trustworthy answer: does the Mac app build, do the tests pass, are the plan files consistent. Agents rely on it, so it must be green on `main` and quick enough that agents wait for it.
+One command on a Mac, `scripts/ci/local.sh`, gives every agent the same answer CI used to: does the app build, do the tests pass, are the plan files consistent. It is the merge gate. **Nothing runs on GitHub Actions**, so there are no Actions charges.
 
 ## Context
 
-- `.github/workflows/ci.yml` today: one job, `macos-14`, matrix Debug (ASan + UBSan) and Release; builds the standalone and the tests; `ctest`. Triggers on push and PR to `main`.
-- `AGENTS.md` §4: agents watch their own CI and fix failures before review.
-- D37 (plans in the repo, one PR per plan), D39 (no iPhone build in CI yet).
+- `.github/workflows/ci.yml` today: `macos-14`, Debug (ASan + UBSan) and Release; builds `guitar_dsp_app_Standalone` and `guitar_dsp_tests`; `ctest`. F01 switches its triggers to `workflow_dispatch` only.
+- `AGENTS.md` §3 and §4: agents run local CI and paste the summary into the PR.
+- D37 (merge flow), D39 (local CI only).
 
 ## Decisions already made (don't re-decide)
 
-- Mac build and tests only; iPhone checked by hand (D39).
+- **CI runs locally only.** No workflow may trigger on `push`, `pull_request` or `schedule` (D39). Todd does not want to pay for GitHub Actions minutes.
+- Mac build and tests only; iPhone builds are checked by hand.
 - The Linux build of core waits until after the restructure (F06–F08).
 
 ## Scope
 
-**In:** speed and reliability of the existing job, a plan-lint job, LFS handling in checkout, concurrency, docs.
-**Out:** iOS or Windows builds, release packaging, code signing.
+**In:** `scripts/ci/local.sh`, plan lint, a summary file, speed (ccache), docs, a guard against workflows that run automatically.
+**Out:** iOS or Windows builds, release packaging, code signing, anything on GitHub-hosted runners.
 
 ## Requirements
 
-1. CI runs on every PR and every push to `main`; a newer push to the same PR cancels the older run.
-2. The build uses a compiler cache (ccache or sccache) so a typical PR finishes the Release job in under ~15 minutes (record the before/after times in the PR).
-3. Checkout does not download Git LFS files unless a test needs them (`lfs: false`); if some tests do need kits, they fetch only the files they need, and the PR says which.
-4. A new `plans` job checks `docs/plans/`: each plan file has the template's required headings (Goal, Scope, Requirements, Tasks, Acceptance criteria) and a Status line; every plan listed in `docs/plans/README.md` exists; every `Depends on` ID is either listed in README.md or marked as not yet planned. It runs in under a minute on `ubuntu-latest`.
-5. The job names are stable so Todd can mark them required in GitHub branch protection: `build-and-test (Debug)`, `build-and-test (Release)`, `plans`.
-6. Test output on failure shows the failing test names in the job summary (e.g. JUnit report from ctest).
+1. `scripts/ci/local.sh` runs, in order, stopping at the first failure:
+   1. plan lint (`scripts/ci/check_plans.py`);
+   2. workflow guard (`scripts/ci/check_workflows.py`): fails if any file in `.github/workflows/` has a trigger other than `workflow_dispatch`;
+   3. Release configure + build of `guitar_dsp_app_Standalone` and `guitar_dsp_tests` + `ctest`;
+   4. Debug configure with ASan + UBSan + build + `ctest`.
+2. It uses separate build folders (`build-ci-release/`, `build-ci-debug/`, git-ignored) so it never disturbs a developer's `build/`.
+3. It uses ccache if installed (`brew install ccache`) and says how to install it if not; record a cold and a warm run time in the PR.
+4. `--quick` runs only plan lint, the workflow guard and the Release build and tests (for small doc or script changes); the full run is required before merging any code change.
+5. It writes a short summary to `build-ci-summary.txt` and prints it: date, git commit, each step pass/fail with time, failing test names. Agents paste this summary into the PR.
+6. Plan lint checks `docs/plans/`: each plan has the template's required headings (Goal, Scope, Requirements, Tasks, Acceptance criteria) and a Status line; every plan listed in `docs/plans/README.md` exists; every `Depends on` ID is listed in README.md or marked as not yet planned. Python 3 standard library only, under a second.
+7. Exit code 0 only if every step passed.
 
 ## Interfaces and files
 
-Modify: `.github/workflows/ci.yml`. Create: `scripts/ci/check_plans.py` (Python 3, standard library only) and `scripts/ci/README.md` (what each check does, how to run it locally).
+Create: `scripts/ci/local.sh`, `scripts/ci/check_plans.py`, `scripts/ci/check_workflows.py`, `scripts/ci/README.md`.
+Modify: `.gitignore` (build-ci folders, summary file), `AGENTS.md` §3 (replace the interim wording with the script), `.github/workflows/ci.yml` (keep `workflow_dispatch` only, add a header comment pointing to the local script).
 
 ## Tasks
 
-- [ ] 1. Add `concurrency` (group by workflow and ref, cancel in progress).
-- [ ] 2. Add ccache or sccache to the build job with GitHub's cache action; measure before/after.
-- [ ] 3. Set `lfs: false` on checkout; check whether any test reads LFS-tracked files and handle it (after F05 lands, rerun this check).
-- [ ] 4. Write `scripts/ci/check_plans.py` with a test of its own (a bad plan fixture fails, a good one passes); add the `plans` job.
-- [ ] 5. Add a ctest JUnit report and publish failing test names to the job summary.
-- [ ] 6. Document in `scripts/ci/README.md` and link it from `AGENTS.md` §3.
+- [ ] 1. Write `check_plans.py` with its own small test (a bad plan fixture fails with a clear message, a good one passes).
+- [ ] 2. Write `check_workflows.py` (fails on any trigger other than `workflow_dispatch`) with a test.
+- [ ] 3. Write `local.sh` with the steps, folders, `--quick`, ccache detection and the summary.
+- [ ] 4. Run it cold and warm; record times in the PR.
+- [ ] 5. Write `scripts/ci/README.md` (what each step does, how to run, how to read the summary) and update `AGENTS.md` §3.
 
 ## Acceptance criteria
 
-- [ ] CI green on the PR; timings before/after in the PR description.
-- [ ] A deliberately broken plan file (in a throwaway commit or the script's own test) makes `plans` fail with a clear message.
-- [ ] Job names match requirement 5.
+- [ ] `scripts/ci/local.sh` passes on the branch; its summary is in the PR.
+- [ ] A broken plan fixture makes plan lint fail; a workflow with `on: push` makes the workflow guard fail.
+- [ ] No workflow in `.github/workflows/` can start automatically.
 
 ## Manual checks (for Todd)
 
-- In GitHub: Settings -> Branches -> add a rule for `main` requiring the three checks to pass before merging. (Agents can't change repository settings.)
+- Run `scripts/ci/local.sh` once on your Mac; it should finish green.
+- Optional: in GitHub, Settings -> Actions -> General, disable Actions for this repo entirely as a second safety net.
 
 ## Risks and notes
 
-- `macos-14` runners are slower and costlier than Linux; keep the macOS work to build and test.
+- A full local run takes a while (two configurations); `--quick` keeps small changes fast, but code changes always get the full run before merging.
+- Agents on other machines need the same toolchain: Xcode command-line tools, CMake, Ninja, Python 3.
 
 ## Open questions
 

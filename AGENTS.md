@@ -33,7 +33,12 @@ cmake --build build --target guitar_dsp_tests
 ctest --test-dir build --output-on-failure --timeout 300
 ```
 
-Sanitizer build (what CI's Debug job runs): add `-DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON`.
+Sanitizer build: add `-DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON`.
+
+**CI runs locally, never on GitHub.** Run `scripts/ci/local.sh` (created by plan F03; until then, run the commands above in Release and in the sanitizer Debug build). It is the merge gate. GitHub Actions costs money on this private repo, so:
+- never push a workflow that runs on `push`, `pull_request` or a schedule; workflows may only use `workflow_dispatch`;
+- never start a GitHub Actions run;
+- paste the local CI summary into the PR instead.
 iPhone: see `apps/ios/README.md`. iPhone builds need Xcode 27 and a real device; they are checked by hand with a checklist, not in CI.
 
 ## 4. How work flows
@@ -43,12 +48,12 @@ iPhone: see `apps/ios/README.md`. iPhone builds need Xcode 27 and a real device;
 3. **Follow the plan's tasks in order,** ticking the checkboxes in the plan file as you go (commit the ticks with the work).
 4. **Tests first** for logic: write the failing test, then the code.
 5. **Open one PR per plan.** Title `<ID>: <plan title>`. Description: link to the plan, what changed, the acceptance criteria as a checklist with each one ticked or explained, and anything left for a human to check by hand.
-6. **Watch CI on your PR until it finishes** (`gh pr checks --watch` or `gh run watch`). If it fails, fix it and push again. Don't ask for review while CI is red.
+6. **Run local CI** (`scripts/ci/local.sh`) on your branch, rebased on the latest `main`. If it fails, fix it and run it again. Paste its summary into the PR. Don't ask for review while it fails.
 7. **Review:** a second agent (preferably a different model) reviews the PR against the plan's acceptance criteria and these rules. It either approves or leaves concrete change requests; the author fixes them and the reviewer checks again.
-8. **Merge fast.** As soon as CI is green and the reviewer has approved, the agent squash-merges the PR into `main` (`gh pr merge --squash --delete-branch`) and deletes the branch. Todd reviews plans up front, not every PR; he checks the apps by hand later. Keep PRs small so they merge within hours.
+8. **Merge fast.** As soon as local CI passes on the branch rebased on the latest `main` and the reviewer has approved, the agent squash-merges the PR into `main` (`gh pr merge --squash --delete-branch`) and deletes the branch. Todd reviews plans up front, not every PR; he checks the apps by hand later. Keep PRs small so they merge within hours.
 9. **Update the plan status** in `docs/plans/README.md` in the same PR (Ready -> Done).
 10. **If `main` breaks** after a merge, the fastest fix is `git revert` of that squash commit in a new PR, then fix forward.
-11. **Never merge** with red CI, without the second agent's approval, or a PR that changes `DECISIONS.md`, deletes tests, or touches another plan's scope: those wait for Todd.
+11. **Never merge** with failing local CI, without the second agent's approval, or a PR that changes `DECISIONS.md`, deletes tests, or touches another plan's scope: those wait for Todd.
 
 If a plan is wrong, unclear, or would need a product decision: stop, write the question under "Open questions" in the plan, and say so in the PR. Don't guess on product decisions.
 
@@ -90,7 +95,7 @@ Skip UI snapshot tests, tests of trivial code and coverage targets. Anything tha
 ## 9. Definition of done
 
 - The plan's acceptance criteria are all met (or explained in the PR).
-- Tests pass locally and CI is green.
+- Local CI (`scripts/ci/local.sh`) passes on the branch rebased on the latest `main`.
 - A second agent has reviewed it.
 - Docs touched by the change are updated (README, plan status, `apps/ios/README.md` if relevant).
 - Manual checks the plan lists are written in the PR for Todd.
