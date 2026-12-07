@@ -7,7 +7,7 @@ Added the dated name-check research report for Guitar Speech and Fret Bard. It r
 
 ## What to check
 
-- [ ] Read the report’s separate Guitar Speech and Fret Bard findings and risk ratings.
+- [ ] Read `docs/research/gds-007-name-check.md` for the separate Guitar Speech and Fret Bard findings and risk ratings.
 - [ ] Review the USPTO limitation and decide whether to run a browser-assisted clearance search or involve counsel.
 - [ ] Reserve `fretbard.com` and the available-looking Fret Bard social handles if desired.
 - [ ] Choose a distinct YouTube handle for Guitar Speech because `@guitarspeech` is occupied.
@@ -54,9 +54,8 @@ This is a docs-only research card. To inspect the branch locally:
 git fetch && git checkout factory/gds-007-b02-name-and-trademark-check
 ```
 
-Read `docs/research/name-check-2026-12.md`. The acceptance criteria are the report coverage, dated direct links and explicit limitations, and the required section headings.
+Read `docs/research/gds-007-name-check.md`. The acceptance criteria are the report coverage, dated direct links and explicit limitations, and the required section headings.
 
 ## Verification evidence
 
 The research workflow intentionally has no self-check, review, or verify gate. The required delivery gate is `push`.
-
