@@ -106,8 +106,24 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 1,
-      "note": "test-selection: requested=full effective=full changed=3 selected=unknown fallback=none head=c1f2cd9f81709e4f9ea2821daf955346dabda27b\nwaited 10m for a test slot",
-      "at": "2026-12-07T23:34:09.002Z"
+      "at": "2026-12-07T23:34:09.002Z",
+      "note": "test-selection: requested=full effective=full changed=3 selected=unknown fallback=none head=c1f2cd9f81709e4f9ea2821daf955346dabda27b\nwaited 10m for a test slot"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T23:34:13.130Z",
+      "note": "097e78719d600a9f8a307be347c893d242732d74"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "note": "preview is off",
+      "at": "2026-12-07T23:34:13.320Z"
     }
   ]
 }
