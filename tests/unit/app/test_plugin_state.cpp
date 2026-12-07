@@ -25,7 +25,8 @@ TEST_CASE("PluginState: missing/garbage input yields defaults", "[app][state]") 
 
 TEST_CASE("PluginState: new AI fields have correct defaults", "[app][state][ai]") {
     PluginStateData s;
-    REQUIRE(s.selectedModelId == "claude-haiku-4-5");
+    // Default changed on purpose in ceb2ed2.
+    REQUIRE(s.selectedModelId == "ollama:llama3.2");
     REQUIRE(s.personaId == guitar_dsp::ai::PersonaId::Interviewer);
     REQUIRE(s.customPromptByPersona.empty());
     REQUIRE(s.maxSentences == 2);
@@ -44,7 +45,7 @@ TEST_CASE("PluginState: legacy JSON (pre-AI fields) loads with AI defaults",
     REQUIRE(s.sceneId == 3);
     REQUIRE(s.makeup == 4.5f);
     REQUIRE(s.personaId == guitar_dsp::ai::PersonaId::Interviewer);
-    REQUIRE(s.selectedModelId == "claude-haiku-4-5");
+    REQUIRE(s.selectedModelId == "ollama:llama3.2");  // default since ceb2ed2
     REQUIRE(s.maxWords == 25);
 }
 

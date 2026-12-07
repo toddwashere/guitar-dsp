@@ -210,16 +210,18 @@ TEST_CASE("ClipBankPlayer anchor mode picks closest pitch within bankKey",
 
     // Next onset → key cursor advances to sung_eh; pitch is still ~200,
     // so we expect the 220 Hz eh grain (~0.23).
-    // Use a large buffer (7000 samples) so env decays below rearm threshold
-    // and the debounce window (80 ms = 3840 samples) expires before the spike.
+    // The spike must land after the debounce window (80 ms = 3840 samples) and
+    // after the detector re-arms: the envelope releases with a 30 ms time
+    // constant (1440 samples), so at sample 8000 it is about
+    // exp(-8064/1440) = 0.0037, below the 0.010 re-arm threshold.
     {
-        constexpr std::size_t N2 = 7000;
+        constexpr std::size_t N2 = 9000;
         std::vector<float> in2(N2, 0.0f);
         std::vector<float> out2(N2, 0.0f);
-        in2[6000] = 1.0f;  // second onset well past debounce + rearm
+        in2[8000] = 1.0f;  // second onset well past debounce + rearm
         p.process(in2.data(), out2.data(), N2);
         found = false;
-        for (std::size_t i = 6001; i < N2; ++i) if (out2[i] != 0.0f) {
+        for (std::size_t i = 8001; i < N2; ++i) if (out2[i] != 0.0f) {
             CHECK(out2[i] == Catch::Approx(0.23f)); found = true; break;
         }
         CHECK(found);

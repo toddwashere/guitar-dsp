@@ -31,7 +31,7 @@ LlmRequest sampleRequest() {
 TEST_CASE("AnthropicClient: POST to /v1/messages with required headers",
           "[ai][llm][anthropic]") {
     FakeHttpTransport http;
-    http.replies.push({200, slurp("tests/fixtures/ai/anthropic_response_200.json"), "", {}});
+    http.replies.push({200, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/anthropic_response_200.json"), "", {}});
     AnthropicClient c{http, "sk-ant-test", "claude-haiku-4-5"};
     auto reply = c.generate(sampleRequest());
     REQUIRE(reply.error.empty());
@@ -49,7 +49,7 @@ TEST_CASE("AnthropicClient: POST to /v1/messages with required headers",
 TEST_CASE("AnthropicClient: body uses top-level system; messages contain only user/assistant",
           "[ai][llm][anthropic]") {
     FakeHttpTransport http;
-    http.replies.push({200, slurp("tests/fixtures/ai/anthropic_response_200.json"), "", {}});
+    http.replies.push({200, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/anthropic_response_200.json"), "", {}});
     AnthropicClient c{http, "sk-ant-test", "claude-haiku-4-5"};
     c.generate(sampleRequest());
 
@@ -67,7 +67,7 @@ TEST_CASE("AnthropicClient: body uses top-level system; messages contain only us
 TEST_CASE("AnthropicClient: 401 maps to 'API key invalid'",
           "[ai][llm][anthropic]") {
     FakeHttpTransport http;
-    http.replies.push({401, slurp("tests/fixtures/ai/anthropic_response_401.json"), "", {}});
+    http.replies.push({401, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/anthropic_response_401.json"), "", {}});
     AnthropicClient c{http, "bad-key", "claude-haiku-4-5"};
     auto reply = c.generate(sampleRequest());
     REQUIRE(reply.text.empty());

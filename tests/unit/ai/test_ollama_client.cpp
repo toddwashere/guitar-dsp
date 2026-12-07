@@ -27,7 +27,7 @@ LlmRequest sampleRequest() {
 TEST_CASE("OllamaClient: POST /api/chat with system role IN messages array",
           "[ai][llm][ollama]") {
     FakeHttpTransport http;
-    http.replies.push({200, slurp("tests/fixtures/ai/ollama_chat_response_200.json"), "", {}});
+    http.replies.push({200, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/ollama_chat_response_200.json"), "", {}});
     OllamaClient c{http, "http://localhost:11434", "llama3.2:3b"};
     auto reply = c.generate(sampleRequest());
     REQUIRE(reply.error.empty());
@@ -49,7 +49,7 @@ TEST_CASE("OllamaClient: POST /api/chat with system role IN messages array",
 TEST_CASE("OllamaClient: includes num_predict in options",
           "[ai][llm][ollama]") {
     FakeHttpTransport http;
-    http.replies.push({200, slurp("tests/fixtures/ai/ollama_chat_response_200.json"), "", {}});
+    http.replies.push({200, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/ollama_chat_response_200.json"), "", {}});
     OllamaClient c{http, "http://localhost:11434", "llama3.2:3b"};
     LlmRequest req;
     req.messages = { {Message::Role::User, "hi"} };
@@ -76,7 +76,7 @@ TEST_CASE("OllamaClient: isRunning true on 200, false on transport error",
 TEST_CASE("OllamaClient: listInstalledModels parses tags response",
           "[ai][llm][ollama]") {
     FakeHttpTransport http;
-    http.replies.push({200, slurp("tests/fixtures/ai/ollama_tags_response.json"), "", {}});
+    http.replies.push({200, slurp(GUITAR_DSP_TEST_FIXTURES "/ai/ollama_tags_response.json"), "", {}});
     auto m = OllamaClient::listInstalledModels(http, "http://localhost:11434");
     REQUIRE(m.size() == 2);
     REQUIRE(m[0] == "llama3.2:3b");

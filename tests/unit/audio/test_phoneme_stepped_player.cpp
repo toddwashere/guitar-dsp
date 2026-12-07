@@ -86,14 +86,15 @@ TEST_CASE("PhonemeSteppedTTSPlayer: second onset during Sustain → Coda then ad
     std::vector<float> out;
     runBlock(p, 4000, true, out);   // syl 0 Attack→Sustain
     // The OnsetDetector requires silence to re-arm after the first onset
-    // (release time ~30 ms → ~1440 samples; give ≥2000 samples of silence
-    // so env decays below rearmThreshold before the second onset block).
-    runBlock(p, 2000, false, out);  // silence → re-arm the detector
+    // The envelope releases with a 30 ms time constant (1440 samples). After
+    // 4000 silent samples it is about 0.8*exp(-7520/1440) = 0.0043, below the
+    // 0.010 re-arm threshold. This is far short of the max-sustain timeout.
+    runBlock(p, 4000, false, out);  // silence → re-arm the detector
     runBlock(p, 100, true, out);    // second onset → Sustain→Coda
     REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Coda);
     runBlock(p, 4000, false, out);
     REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Idle);
-    runBlock(p, 2000, false, out);  // silence → re-arm for third onset
+    runBlock(p, 4000, false, out);  // silence → re-arm for third onset
     runBlock(p, 100, true, out);    // third onset → Idle→advanceToNext
     REQUIRE(p.currentSyllableIndex() == 1);
 }
