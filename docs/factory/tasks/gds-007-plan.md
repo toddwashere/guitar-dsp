@@ -6,9 +6,9 @@ Card: gds-007 · Project: guitar-dsp · Lane: express (one research document, no
 Produce the dated name and trademark research report specified by `docs/plans/B02-name-check.md`, covering Guitar Speech and Fret Bard before the rename lands. The report is research, not legal advice, and does not select replacement names.
 
 ## Acceptance criteria
-1. `docs/research/name-check-2026-12.md` covers, separately for Guitar Speech and Fret Bard, exact-match App Store iOS/Mac and Google Play apps (store, developer, link), live USPTO trademarks and close variants in classes 9 and 41 (owner, class, status, link), similar music/software names, social handle availability for Instagram, TikTok, YouTube and X, Fret Bard `.com` domain status, and a one-line risk rating of clear, some risk, or conflict.
-2. Every reported finding in `docs/research/name-check-2026-12.md` has a dated, direct source link; inaccessible or unverifiable sources are explicitly marked as unchecked rather than guessed.
-3. `docs/research/name-check-2026-12.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendation`, `Sources` and `Open questions`, and gives a short recommendation for each name.
+1. `docs/research/gds-007-name-check.md` covers, separately for Guitar Speech and Fret Bard, exact-match App Store iOS/Mac and Google Play apps (store, developer, link), live USPTO trademarks and close variants in classes 9 and 41 (owner, class, status, link), similar music/software names, social handle availability for Instagram, TikTok, YouTube and X, Fret Bard `.com` domain status, and a one-line risk rating of clear, some risk, or conflict.
+2. Every reported finding in `docs/research/gds-007-name-check.md` has a dated, direct source link; inaccessible or unverifiable sources are explicitly marked as unchecked rather than guessed.
+3. `docs/research/gds-007-name-check.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendation`, `Sources` and `Open questions`, and gives a short recommendation for each name.
 
 ## Approach
 
