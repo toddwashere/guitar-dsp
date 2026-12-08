@@ -12,5 +12,99 @@
     "verify",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:36:39.868Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-07T23:23:26.058Z",
+      "note": ".clone/worktrees/conversational-ai/tests/unit/ai/test_http_transport_smoke.cpp: deleted-file",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "test-integrity: .clone/worktrees/conversational-ai/tests/unit/ai/test_http_transport_smoke.cpp: deleted-file"
+      }
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-07T23:23:26.104Z",
+      "note": "test-integrity\n.clone/worktrees/conversational-ai/tests/unit/ai/test_http_transport_smoke.cpp: deleted-file\ntest-selection: requested=affected effective=full changed=14 selected=unknown fallback=no affected-test command is configured head=8babdd89b8914aad867e20ab75eb2216d1a01d94\nwaited 16m for a test slot",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: test-integrity .clone/worktrees/conversational-ai/tests/unit/ai/test_http_transport_smoke.cpp: deleted-file"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-07T23:23:55.746Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T00:12:42.624Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T00:29:23.848Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T00:29:23.868Z",
+      "note": "docs/operator-notes.md\nscripts/tests/test_agents_commands.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/operator-notes.md scripts/tests/test_agents_commands.py"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T00:29:23.936Z",
+      "note": "docs/operator-notes.md:166: missing-path assets/piper/piper\ndocs/operator-notes.md:167: missing-path assets/piper/voices/en_US-amy-medium.onnx\ndocs/operator-notes.md:169: missing-path Contents/Resources/assets/piper/",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "references: docs/operator-notes.md:166: missing-path assets/piper/piper docs/operator-notes.md:167: missing-path assets/"
+      }
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "note": "references\ndocs/operator-notes.md:166: missing-path assets/piper/piper\ndocs/operator-notes.md:167: missing-path assets/piper/voices/en_US-amy-medium.onnx\ndocs/operator-notes.md:169: missing-path Contents/Resources/assets/piper/\ntest-selection: requested=affected effective=full changed=13 selected=unknown fallback=no affected-test command is configured head=981ae28f679f231fd77aaab1292fc8eef2155dfe",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: references docs/operator-notes.md:166: missing-path assets/piper/piper docs/operator-notes.md:167: missing-p"
+      },
+      "at": "2026-12-08T00:29:23.961Z"
+    }
+  ]
 }
