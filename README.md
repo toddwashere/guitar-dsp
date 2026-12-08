@@ -107,5 +107,8 @@ by the kit builder: see [tools/kitbuilder/README.md](tools/kitbuilder/README.md)
 
 - What to build next: [docs/plans/README.md](docs/plans/README.md) (the plan
   index) and [docs/plans/DECISIONS.md](docs/plans/DECISIONS.md).
+- Demo and operator detail (pitch singing on CC#80, Sing mode, word-sync
+  modes, Rewind, syllable timings, TTS fallback, the "Developers!" clip,
+  pluginval): [docs/operator-notes.md](docs/operator-notes.md).
 - Earlier designs, plans and manual test checklists:
   [docs/superpowers/](docs/superpowers/).

@@ -160,8 +160,14 @@ class Phase0CleanupTest(unittest.TestCase):
                        "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/",
                        "(AGENTS.md)", "(apps/ios/README.md)",
                        "(tools/kitbuilder/README.md)", "(docs/plans/README.md)",
-                       "(docs/superpowers/)"):
+                       "(docs/superpowers/)", "(docs/operator-notes.md)"):
             self.assertIn(needed, text)
+        # The operator detail the old README carried lives here now.
+        notes = (REPO / "docs/operator-notes.md").read_text()
+        for needed in ("CC#80", "Sing mode", "Latch", "Advance", "Syllable",
+                       "Rewind", "syllableTimingsMs", "tts.fallback",
+                       "scripts/build_developers_clip.py", "pluginval"):
+            self.assertIn(needed, notes)
 
         product = re.search(r'set\(GUITAR_DSP_PRODUCT_NAME "([^"]+)"\)',
                             (REPO / "src/app/CMakeLists.txt").read_text()).group(1)
