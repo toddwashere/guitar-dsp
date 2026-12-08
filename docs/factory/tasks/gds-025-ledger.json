@@ -76,8 +76,57 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "test-selection: requested=affected effective=full changed=31 selected=unknown fallback=no affected-test command is configured head=4f2d0e559c88e5a18bce970fca1d3c0c79ace6e4\nwaited 16m for a test slot",
-      "at": "2026-12-08T01:55:11.064Z"
+      "at": "2026-12-08T01:55:11.064Z",
+      "note": "test-selection: requested=affected effective=full changed=31 selected=unknown fallback=no affected-test command is configured head=4f2d0e559c88e5a18bce970fca1d3c0c79ace6e4\nwaited 16m for a test slot"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T01:55:21.387Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:17:30.052Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T02:17:30.077Z",
+      "note": "assets/legal/content-licence.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/legal/content-licence.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:17:30.368Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:17:30.390Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "note": "test-selection: requested=full effective=full changed=31 selected=unknown fallback=none head=b2304070365120461b3b2923cdbea538f54a1563",
+      "at": "2026-12-08T02:17:30.405Z"
     }
   ]
 }
