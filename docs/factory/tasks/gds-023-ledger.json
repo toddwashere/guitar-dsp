@@ -6,5 +6,141 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T21:46:52.011Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-07T22:07:14.859Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T22:27:21.691Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T00:12:42.906Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T00:39:50.691Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T01:26:16.087Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:08:24.055Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:21.534Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:42.871Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:42.874Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:42.910Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:42.951Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:42.987Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:47:43.007Z",
+      "note": "test-selection: requested=affected effective=full changed=4 selected=unknown fallback=none head=2c815035ae69632c8bd17367b5e256a5d3f4e4cd\ntest-reuse: reused result from c58b7f2087f2 at 2026-12-08T01:15:46.783Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:48:05.359Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:48:05.387Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:48:05.414Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:48:05.434Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "test-selection: requested=affected effective=full changed=4 selected=unknown fallback=none head=2c815035ae69632c8bd17367b5e256a5d3f4e4cd\ntest-reuse: reused result from c58b7f2087f2 at 2026-12-08T01:15:46.783Z",
+      "at": "2026-12-08T02:48:05.691Z"
+    }
+  ]
 }
