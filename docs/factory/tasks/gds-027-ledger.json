@@ -294,8 +294,16 @@
       "kind": "soft",
       "verdict": "skipped",
       "round": 0,
-      "note": "preview is off",
-      "at": "2026-12-08T09:54:19.238Z"
+      "at": "2026-12-08T09:54:19.238Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "f8fc48c3e987ac4662b4330942d37db0c21b9d1c",
+      "at": "2026-12-08T09:54:56.050Z"
     }
   ]
 }
