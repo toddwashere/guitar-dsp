@@ -43,3 +43,13 @@ helper before the existing Release and sanitizer legs. The untracked root
 the new validator command; the committed command is authoritative for delivery.
 
 Conclusion: no machine-specific path or network-dependent config was added.
+
+### Resume pass (after rebase onto main)
+
+- Config source: the pin `3cf4429` is not on GitHub (its `main` is `e6feff1`, the
+  initial commit). A new checkout needs a local URL override or a push of
+  music-theory-core `main`. The machine-local install command in `.fabrica.json`
+  has no override for this submodule. This blocks delivery until Todd decides.
+- Stale state: the focused test no longer needs an initialized submodule, as the
+  plan requires. The real validator was run in a clean detached worktree: 14 pass.
+- Rebase: main added `scripts/ci/benchmark.sh` to the Test row. Both steps are kept.
