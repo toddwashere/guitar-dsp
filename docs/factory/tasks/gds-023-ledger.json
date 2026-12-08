@@ -139,8 +139,43 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "test-selection: requested=affected effective=full changed=4 selected=unknown fallback=none head=2c815035ae69632c8bd17367b5e256a5d3f4e4cd\ntest-reuse: reused result from c58b7f2087f2 at 2026-12-08T01:15:46.783Z",
-      "at": "2026-12-08T02:48:05.691Z"
+      "at": "2026-12-08T02:48:05.691Z",
+      "note": "test-selection: requested=affected effective=full changed=4 selected=unknown fallback=none head=2c815035ae69632c8bd17367b5e256a5d3f4e4cd\ntest-reuse: reused result from c58b7f2087f2 at 2026-12-08T01:15:46.783Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:48:27.965Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:22:27.317Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T06:03:06.618Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T06:03:20.880Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T06:03:53.946Z"
     }
   ]
 }
