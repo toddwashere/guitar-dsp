@@ -7,5 +7,57 @@
     "push",
     "bug-repro"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "bug-repro",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T09:05:09.156Z",
+      "note": "`bash /tmp/gds-044-repro-fast.sh /Users/user/.fabrica/worktrees/guitar-dsp/gds-044/build-asan/tests/guitar_dsp_tests` failed (exit 1) with only test changes: tests/unit/audio/test_sung_direct_path.cpp"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T17:30:01.304Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T17:41:13.286Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T17:41:13.311Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T17:41:13.333Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T17:41:13.359Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "test-selection: requested=affected effective=affected quick=true changed=1 selected=unknown fallback=none head=8e0b20a741186687ce9ca928626b05c58826ef43\nwaited 1m for a test slot",
+      "at": "2026-12-08T17:41:13.376Z"
+    }
+  ]
 }
