@@ -142,6 +142,138 @@
       "verdict": "pass",
       "round": 2,
       "at": "2026-12-08T02:38:46.293Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T04:26:07.809Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 2,
+      "at": "2026-12-08T06:14:54.453Z",
+      "note": "test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build-asan --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 600\ntests: 3607.558s / 14400s budget (7200s × 2 for 3 workers; command failed (exit 8); attempts: 2169.93s exit 8 cpu 73%→74% busy, load 56.9→20.9 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 73% busy, load 56.9, memory normal, slot share of 2), 1437.628s exit 8 cpu 74%→69% busy, load 20.9→20.1 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 74% busy, load 20.9, memory normal, slot share of 2); waited 48m for a test slot)\nslowest tests: unavailable (runner emitted no parseable per-test durations)\nregression signatures:\nsha256:a333abcdc10b3662\nsha256:c81c14c3f551b468\nattempt 1:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\n\nattempt 2:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\ntest-selection: requested=full effective=full changed=31 selected=unknown fallback=none head=37cd967076307d4626442d65a0ee242d7b5a2c48",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T06:15:08.348Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T07:53:59.932Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T07:54:07.364Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T08:58:33.875Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 3,
+      "at": "2026-12-08T08:58:33.902Z",
+      "note": "assets/legal/content-licence.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/legal/content-licence.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T08:58:34.093Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T08:58:34.108Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T08:58:34.123Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=30 selected=unknown fallback=none head=37cd967076307d4626442d65a0ee242d7b5a2c48\nwaited 49m for a test slot"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T17:57:34.755Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T18:50:13.692Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 4,
+      "at": "2026-12-08T18:50:13.837Z",
+      "note": "assets/kits/8-bit Arcade.gspeak\nassets/kits/Cartoon Foley.gspeak\nassets/kits/Comedy Tour.gspeak\nassets/kits/Demogorgon.gspeak\nassets/kits/Harmon Trumpet.gspeak\nassets/kits/Harmonica.gspeak\nassets/kits/Horror Stingers.gspeak\nassets/kits/Kalimba.gspeak\nassets/kits/Music Box.gspeak\nassets/kits/Party Hits.gspeak\nassets/kits/Sci-Fi UFO.gspeak\nassets/kits/Sci-Fi Zaps.gspeak\nassets/kits/Slide Whistle.gspeak\nassets/kits/Sports Arena.gspeak\nassets/kits/Theremin.gspeak\nassets/kits/Trombone.gspeak\nassets/kits/Wah-Wah Voice.gspeak\nassets/legal/content-licence.md\ndocs/legal/content-licence.md\ndocs/legal/incoming-content-rules.md\nscripts/starter_kits/comedy.py\nscripts/starter_kits/demogorgon.py\nscripts/starter_kits/kits2.py\nscripts/starter_kits/prep.py\nscripts/tests/test_content_licence_policy.py\nsrc/app/CMakeLists.txt\nsrc/app/SimpleView.cpp\ntests/unit/app/test_pack_store_v2.cpp\ntools/kitbuilder/gs_kits/common.py\ntools/kitbuilder/validate.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/kits/8-bit Arcade.gspeak assets/kits/Cartoon Foley.gspeak assets/kits/Comedy Tour.gspeak assets/kits/Demog"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T18:50:15.031Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T18:50:15.123Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "note": "test-selection: requested=full effective=full changed=30 selected=unknown fallback=none head=37cd967076307d4626442d65a0ee242d7b5a2c48\nwaited 4s for a test slot",
+      "at": "2026-12-08T18:50:15.198Z"
     }
   ]
 }
