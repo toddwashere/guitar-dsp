@@ -360,6 +360,55 @@
       "round": 0,
       "at": "2026-12-08T19:14:35.115Z",
       "note": "medium: size: 50 lines in 25 files (medium above 500 lines or 20 files)"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T20:26:53.749Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T20:59:37.639Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T20:59:37.660Z",
+      "note": "assets/kits/8-bit Arcade.gspeak\nassets/kits/Cartoon Foley.gspeak\nassets/kits/Comedy Tour.gspeak\nassets/kits/Demogorgon.gspeak\nassets/kits/Harmon Trumpet.gspeak\nassets/kits/Harmonica.gspeak\nassets/kits/Horror Stingers.gspeak\nassets/kits/Kalimba.gspeak\nassets/kits/Music Box.gspeak\nassets/kits/Party Hits.gspeak\nassets/kits/Sci-Fi UFO.gspeak\nassets/kits/Sci-Fi Zaps.gspeak\nassets/kits/Slide Whistle.gspeak\nassets/kits/Sports Arena.gspeak\nassets/kits/Theremin.gspeak\nassets/kits/Trombone.gspeak\nassets/kits/Wah-Wah Voice.gspeak\nassets/legal/content-licence.md\ndocs/legal/content-licence.md\ndocs/legal/incoming-content-rules.md\nscripts/starter_kits/comedy.py\nscripts/starter_kits/demogorgon.py\nscripts/starter_kits/kits2.py\nscripts/starter_kits/prep.py\nscripts/tests/test_content_licence_policy.py\nsrc/app/CMakeLists.txt\nsrc/app/PackStore.cpp\nsrc/app/PackStore.h\nsrc/app/SimpleView.cpp\ntests/unit/app/test_pack_store_v2.cpp\ntools/kit_builder/main.cpp\ntools/kitbuilder/gs_kits/common.py\ntools/kitbuilder/validate.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/kits/8-bit Arcade.gspeak assets/kits/Cartoon Foley.gspeak assets/kits/Comedy Tour.gspeak assets/kits/Demog"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T20:59:37.971Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T20:59:37.991Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "note": "test-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=f4e7e3cc7867b64778eba7a2a1d5db594bd8c4c9\nwaited 21m for a test slot",
+      "at": "2026-12-08T20:59:38.009Z"
     }
   ]
 }
