@@ -6,5 +6,49 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T21:10:35.331Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T21:19:10.605Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T21:19:10.626Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T21:19:10.646Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T21:19:10.662Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "test-selection: requested=affected effective=affected quick=true changed=5 selected=unknown fallback=none head=6fe8b4bc2c2812702e3631b13a4fa896c2f88ff2\nwaited 19s for a test slot",
+      "at": "2026-12-08T21:19:10.676Z"
+    }
+  ]
 }
