@@ -142,8 +142,30 @@
       "kind": "soft",
       "verdict": "skipped",
       "round": 0,
-      "note": "preview is off",
-      "at": "2026-12-08T00:41:11.006Z"
+      "at": "2026-12-08T00:41:11.006Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T00:42:36.375Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 2,
+        "nit": 0
+      },
+      "note": "reviewer=claude sha=c4819129168453a65221cdc3a743406c13b5d5f6 builder=codex mode=ordinary protected=[] findingsVersion=2 remote=none",
+      "at": "2026-12-08T00:43:07.324Z"
     }
   ],
   "premergeFindings": [
@@ -156,7 +178,8 @@
       "line": 48,
       "claim": "AC4 requires the report to state D42's no-migration decision. The report never says it. The README.md:58 row says to 'add the one-time data-folder migration called for by B03', and the persistence map only says 'one-time move is acceptable'.",
       "failure_scenario": "gds-008 reads 'add the one-time data-folder migration' and writes code that migrates the old Application Support/Logs folders, which D42 explicitly forbids. B03 asks only for a documented manual `mv` step in the README, and Todd accepts losing old data.",
-      "status": "open"
+      "status": "fixed",
+      "fixedRound": 2
     },
     {
       "id": "r0-2",
@@ -167,7 +190,8 @@
       "line": 133,
       "claim": "The report says to change the iOS `GUITAR_DSP_BUNDLE_ID` (CMakeLists.txt:10) to `com.toddbfisher.guitarspeech.auv3`, but D66 says something different. That variable is the bundle ID of the JUCE standalone iPhone app, and D66 assigns that app `com.toddbfisher.guitarspeech`. `.auv3` belongs only to the AUv3 extension. The configuration table also leaves out the approved Mac AU v2 ID `com.toddbfisher.guitarspeech.component`.",
       "failure_scenario": "gds-008 follows the target-value table and sets the iOS BUNDLE_ID to `com.toddbfisher.guitarspeech.auv3`. The iPhone app then ships as `...guitarspeech.auv3`, and the extension ID JUCE derives from it nests under that. Both contradict D66, and the app no longer matches the one universal-purchase App Store record `com.toddbfisher.guitarspeech`.",
-      "status": "open"
+      "status": "fixed",
+      "fixedRound": 2
     },
     {
       "id": "r0-3",
@@ -178,8 +202,9 @@
       "line": 143,
       "claim": "AC5 asks for two things the report does not have. There is no explicit F06 handoff list of internal names: they are scattered across table rows, often with conditional wording. There is also no statement confirming that this card changed no product code, configuration, docs, installed apps, user data, bundled content or source plan.",
       "failure_scenario": "B03's acceptance criterion requires the PR to 'list every internal name left for F06'. gds-008 has no consolidated list to copy, so it has to re-derive one from hedged rows such as 'update only if…'. That risks renaming targets or classes that D42 reserves for F06, or leaving gaps in the list.",
-      "status": "open"
+      "status": "fixed",
+      "fixedRound": 2
     }
   ],
-  "premergeVersion": 2
+  "premergeVersion": 3
 }
