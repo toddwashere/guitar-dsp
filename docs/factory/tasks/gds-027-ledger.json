@@ -52,13 +52,62 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 0,
+      "at": "2026-12-08T01:50:16.379Z",
       "note": "references\ndocs/qa/one-time.md:24: missing-path data/chords.json\ntest-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=380d78ca8b7397ef33142d1d79b098c08cbc59aa\nwaited 8m for a test slot",
       "cause": {
         "source": "gate",
         "category": "factory bug",
         "signature": "self-check: references docs/qa/one-time.md:24: missing-path data/chords.json test-selection: requested=full effective=fu"
-      },
-      "at": "2026-12-08T01:50:16.379Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T01:50:30.620Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:10:33.934Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T02:10:34.020Z",
+      "note": "docs/plans/README.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/plans/README.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:10:34.349Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:10:34.448Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "note": "test-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=bf86caac5593c8307bdb14834387548957f7e7c5",
+      "at": "2026-12-08T02:10:34.606Z"
     }
   ]
 }
