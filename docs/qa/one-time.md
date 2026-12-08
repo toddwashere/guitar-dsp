@@ -21,4 +21,5 @@ Tags are positional, so add new plan checks at the end. Do not reorder them.
 - L02.3: publish the policy and enter App Privacy answers before the external beta
 - Q06.1: run the smoke checklist on Beta 0 and trim what takes too long
 - Q08-Q09.1: read the detection benchmark report
+- Q13.1: read the first QA report and identify noise versus useful alerts
 - T01-T03.1: skim the chord names in the T01 chord data file
