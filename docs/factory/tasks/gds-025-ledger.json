@@ -6,5 +6,78 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T23:02:19.663Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T00:41:19.974Z"
+    },
+    {
+      "gate": "flaky-test",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T01:54:59.164Z",
+      "escalations": [
+        "flaky tests quarantined in gds-028"
+      ],
+      "note": "flaky fail-then-pass during self-check\ncommand failure 05a8867372f9c768",
+      "cause": {
+        "source": "gate",
+        "category": "flaky",
+        "signature": "flaky-test: flaky tests quarantined in gds-028"
+      }
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T01:55:10.721Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T01:55:10.744Z",
+      "note": "assets/legal/content-licence.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/legal/content-licence.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T01:55:11.031Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T01:55:11.051Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "test-selection: requested=affected effective=full changed=31 selected=unknown fallback=no affected-test command is configured head=4f2d0e559c88e5a18bce970fca1d3c0c79ace6e4\nwaited 16m for a test slot",
+      "at": "2026-12-08T01:55:11.064Z"
+    }
+  ]
 }
