@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "kind": "quick",
+  "gitCommit": "66b0cbaeb05230c572ed2b8467419961ffcd78f0",
+  "date": "2026-12-08T18:22:55+00:00",
+  "detectors": [
+    "fastlane"
+  ],
+  "glnotesThreshold": 0.82,
+  "archives": {
+    "P1_singlenotes.zip": "ca0c4674dde3805574685a313f7c39eb",
+    "P3_music.zip": "071ba80aecf00f4a31fbd167b3f22198",
+    "annotation.zip": "b39b78e63d3446f2e54ddb7a54df9b10",
+    "audio_mono-mic.zip": "275966d6610ac34999b58426beb119c3"
+  },
+  "split": "quick",
+  "targets": {
+    "fastlane": {
+      "tuner.cents_error_median": {
+        "value": 10.334730904381772,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic"
+        ]
+      },
+      "tuner.cents_error_p95": {
+        "value": 32.7906870465208,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic"
+        ]
+      },
+      "single_note.pitch_octave_accuracy": {
+        "value": null,
+        "status": "n/a",
+        "sources": []
+      },
+      "chord.time_accuracy": {
+        "value": 0.5109086082835083,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic"
+        ]
+      },
+      "chord.change_latency_s": {
+        "value": 0.3700015968828847,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic"
+        ]
+      },
+      "chord.flicker_per_minute": {
+        "value": 65.96882550117984,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic"
+        ]
+      },
+      "draft_tab.note_onset_50ms_accuracy": {
+        "value": 0.23687150837988827,
+        "status": "fail",
+        "sources": [
+          "guitarset/mic",
+          "guitar-techs/di",
+          "guitar-techs/micamp"
+        ]
+      }
+    }
+  },
+  "scores": {
+    "fastlane": {
+      "sources": {
+        "guitarset/mic": {
+          "all": {
+            "clips": 2,
+            "seconds": 49.2,
+            "notes": {
+              "precision": 0.5983606557377049,
+              "recall": 0.14038461538461539,
+              "f1": 0.2274143302180685,
+              "reference": 520,
+              "predicted": 122,
+              "matched": 73,
+              "recall_by_group": {
+                "single": 0.6533333333333333,
+                "strum": 0.05,
+                "let_ring": 0.1,
+                "fast": 0.08571428571428572
+              },
+              "reference_by_group": {
+                "single": 75,
+                "strum": 400,
+                "let_ring": 10,
+                "fast": 35
+              }
+            },
+            "single_note": {
+              "pitch_octave_accuracy": 0.11730769230769231,
+              "pitch_class_accuracy": 0.16153846153846155,
+              "octave_error_rate": 0.04423076923076923,
+              "reference": 520
+            },
+            "tuner": {
+              "cents_error_median": 10.334730904381772,
+              "cents_error_p95": 32.7906870465208,
+              "coverage": 0.99,
+              "gross_error_rate": 0.020202020202020204,
+              "frames": 100
+            },
+            "chord": {
+              "majmin": {
+                "time_accuracy": 0.5109086082835083,
+                "change_latency_s": 0.3700015968828847,
+                "change_miss_rate": 0.0,
+                "flicker_per_minute": 65.96882550117984,
+                "changes": 16,
+                "comparable_s": 43.656984615384616
+              },
+              "full": {
+                "time_accuracy": 0.48431497744403035,
+                "change_latency_s": 0.3461020088786704,
+                "change_miss_rate": 0.0625,
+                "flicker_per_minute": 65.96882550117984,
+                "changes": 16,
+                "comparable_s": 43.656984615384616
+              }
+            }
+          },
+          "comp": {
+            "clips": 1,
+            "seconds": 27.0,
+            "notes": {
+              "precision": 0.3787878787878788,
+              "recall": 0.05434782608695652,
+              "f1": 0.09505703422053231,
+              "reference": 460,
+              "predicted": 66,
+              "matched": 25,
+              "recall_by_group": {
+                "single": 0.125,
+                "strum": 0.05,
+                "let_ring": 0.0,
+                "fast": 0.08571428571428572
+              },
+              "reference_by_group": {
+                "single": 16,
+                "strum": 400,
+                "let_ring": 9,
+                "fast": 35
+              }
+            },
+            "single_note": {
+              "pitch_octave_accuracy": 0.02826086956521739,
+              "pitch_class_accuracy": 0.0782608695652174,
+              "octave_error_rate": 0.05,
+              "reference": 460
+            },
+            "tuner": {
+              "cents_error_median": 3.3608225482264995,
+              "cents_error_p95": 6.3003450324349615,
+              "coverage": 0.8571428571428571,
+              "gross_error_rate": 0.0,
+              "frames": 7
+            },
+            "chord": {
+              "majmin": {
+                "time_accuracy": 0.6977462858602606,
+                "change_latency_s": 0.3461020088786704,
+                "change_miss_rate": 0.0,
+                "flicker_per_minute": 42.15726880066268,
+                "changes": 13,
+                "comparable_s": 27.041600000000003
+              },
+              "full": {
+                "time_accuracy": 0.6548125196472293,
+                "change_latency_s": 0.32220242087445383,
+                "change_miss_rate": 0.07692307692307693,
+                "flicker_per_minute": 42.15726880066268,
+                "changes": 13,
+                "comparable_s": 27.041600000000003
+              }
+            }
+          },
+          "solo": {
+            "clips": 1,
+            "seconds": 22.1,
+            "notes": {
+              "precision": 0.8571428571428571,
+              "recall": 0.8,
+              "f1": 0.8275862068965518,
+              "reference": 60,
+              "predicted": 56,
+              "matched": 48,
+              "recall_by_group": {
+                "single": 0.7966101694915254,
+                "strum": null,
+                "let_ring": 1.0,
+                "fast": null
+              },
+              "reference_by_group": {
+                "single": 59,
+                "strum": 0,
+                "let_ring": 1,
+                "fast": 0
+              }
+            },
+            "single_note": {
+              "pitch_octave_accuracy": 0.8,
+              "pitch_class_accuracy": 0.8,
+              "octave_error_rate": 0.0,
+              "reference": 60
+            },
+            "tuner": {
+              "cents_error_median": 11.200557836168253,
+              "cents_error_p95": 33.170993921781665,
+              "coverage": 1.0,
+              "gross_error_rate": 0.021505376344086023,
+              "frames": 93
+            },
+            "chord": {
+              "majmin": {
+                "time_accuracy": 0.2068295960359453,
+                "change_latency_s": 1.6247270190127328,
+                "change_miss_rate": 0.0,
+                "flicker_per_minute": 104.72222222222221,
+                "changes": 3,
+                "comparable_s": 16.615384615384617
+              },
+              "full": {
+                "time_accuracy": 0.2068295960359453,
+                "change_latency_s": 1.6247270190127328,
+                "change_miss_rate": 0.0,
+                "flicker_per_minute": 104.72222222222221,
+                "changes": 3,
+                "comparable_s": 16.615384615384617
+              }
+            }
+          }
+        },
+        "guitar-techs/di": {
+          "all": {
+            "clips": 1,
+            "seconds": 21.1,
+            "notes": {
+              "precision": 0.8421052631578947,
+              "recall": 0.1523809523809524,
+              "f1": 0.25806451612903225,
+              "reference": 105,
+              "predicted": 19,
+              "matched": 16,
+              "recall_by_group": {
+                "single": 0.3181818181818182,
+                "strum": 0.09523809523809523,
+                "let_ring": 0.0,
+                "fast": 0.1875
+              },
+              "reference_by_group": {
+                "single": 22,
+                "strum": 63,
+                "let_ring": 4,
+                "fast": 16
+              }
+            },
+            "single_note": {
+              "pitch_octave_accuracy": 0.06666666666666667,
+              "pitch_class_accuracy": 0.08571428571428572,
+              "octave_error_rate": 0.01904761904761905,
+              "reference": 105
+            }
+          }
+        },
+        "guitar-techs/micamp": {
+          "all": {
+            "clips": 1,
+            "seconds": 21.1,
+            "notes": {
+              "precision": 0.7083333333333334,
+              "recall": 0.1619047619047619,
+              "f1": 0.26356589147286824,
+              "reference": 105,
+              "predicted": 24,
+              "matched": 17,
+              "recall_by_group": {
+                "single": 0.2727272727272727,
+                "strum": 0.1111111111111111,
+                "let_ring": 0.25,
+                "fast": 0.1875
+              },
+              "reference_by_group": {
+                "single": 22,
+                "strum": 63,
+                "let_ring": 4,
+                "fast": 16
+              }
+            },
+            "single_note": {
+              "pitch_octave_accuracy": 0.06666666666666667,
+              "pitch_class_accuracy": 0.10476190476190476,
+              "octave_error_rate": 0.0380952380952381,
+              "reference": 105
+            }
+          }
+        }
+      },
+      "lab": [
+        {
+          "name": "mary-melody",
+          "status": "pass",
+          "checks": {
+            "notes": {
+              "status": "pass",
+              "accuracy": 1.0,
+              "detected": "G#4 F#4 E4 F#4 G#4 G#4 G#4 F#4 F#4 F#4 G#4 B4 B4 G#4 F#4 E4 F#4 G#4 G#4 G#4 G#4 F#4 F#4 G#4 F#4 E4 G#4 E4 F#4 F#4 E4"
+            }
+          }
+        },
+        {
+          "name": "slow-strum",
+          "status": "pass",
+          "checks": {
+            "chords": {
+              "status": "pass",
+              "committed": "Bm B Bm G D A Bm G D A Em Bm"
+            },
+            "stray_notes": {
+              "status": "pass",
+              "count": 9,
+              "limit": 12
+            }
+          }
+        },
+        {
+          "name": "fast-strum",
+          "status": "pass",
+          "checks": {
+            "chords": {
+              "status": "pass",
+              "committed": "B Bm G D A Bm G D A Bm G D A D G Bm"
+            },
+            "stray_notes": {
+              "status": "pass",
+              "count": 1,
+              "limit": 5
+            }
+          }
+        },
+        {
+          "name": "strum-and-sing",
+          "status": "pass",
+          "checks": {
+            "stray_notes": {
+              "status": "pass",
+              "count": 16,
+              "limit": 20
+            }
+          }
+        }
+      ]
+    }
+  }
+}
