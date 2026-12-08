@@ -112,6 +112,55 @@
       "verdict": "pass",
       "round": 2,
       "at": "2026-12-08T00:30:08.309Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:06:00.400Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:17:22.483Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 2,
+      "at": "2026-12-08T02:17:22.520Z",
+      "note": "docs/operator-notes.md\nscripts/tests/test_agents_commands.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/operator-notes.md scripts/tests/test_agents_commands.py"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:17:22.580Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:17:22.600Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "note": "test-selection: requested=affected effective=full changed=14 selected=unknown fallback=none head=3390301b188600445f5c26dabac72898f61296a1\ntest-reuse: reused result from 72a533e48962 at 2026-12-08T00:46:55.528Z",
+      "at": "2026-12-08T02:17:22.616Z"
     }
   ]
 }
