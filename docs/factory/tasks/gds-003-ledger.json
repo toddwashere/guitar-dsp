@@ -98,13 +98,20 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 1,
+      "at": "2026-12-08T00:29:23.961Z",
       "note": "references\ndocs/operator-notes.md:166: missing-path assets/piper/piper\ndocs/operator-notes.md:167: missing-path assets/piper/voices/en_US-amy-medium.onnx\ndocs/operator-notes.md:169: missing-path Contents/Resources/assets/piper/\ntest-selection: requested=affected effective=full changed=13 selected=unknown fallback=no affected-test command is configured head=981ae28f679f231fd77aaab1292fc8eef2155dfe",
       "cause": {
         "source": "gate",
         "category": "factory bug",
         "signature": "self-check: references docs/operator-notes.md:166: missing-path assets/piper/piper docs/operator-notes.md:167: missing-p"
-      },
-      "at": "2026-12-08T00:29:23.961Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T00:30:08.309Z"
     }
   ]
 }
