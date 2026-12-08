@@ -480,13 +480,21 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 1,
+      "at": "2026-12-08T23:42:12.638Z",
       "note": "plan changed since approval; criteria tests cannot be traced",
       "cause": {
         "source": "gate",
         "category": "real question",
         "signature": "verify: plan changed since approval; criteria tests cannot be traced"
-      },
-      "at": "2026-12-08T23:42:12.638Z"
+      }
+    },
+    {
+      "gate": "verify",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "note": "5 criteria verified (1 in browser)\ncriterion 1 → scripts/tests/test_content_licence_policy.py > test_content_licence_document_has_plain_summary_and_required_terms\ncriterion 2 → scripts/tests/test_content_licence_policy.py > test_incoming_content_rules_define_allowlist_blocklist_and_ledger_fields\ncriterion 3 → tests/unit/app/test_pack_store_v2.cpp > Gspeak manifest licence field round-trips and remains optional\ncriterion 5 → scripts/tests/test_content_licence_policy.py > test_bundled_kit_manifests_use_guitar_speech_content_licence",
+      "at": "2026-12-08T23:42:26.427Z"
     }
   ]
 }
