@@ -19,6 +19,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | 5. Detection and theory | F09, F10, T01–T03, Q08, Q09 | Approved |
 | 6. Core sound | G08–G10 rig engine, effects, editor, NAM; G05 kit player v2; G07 looper; G12 talk box | Approved 2026-12-07 |
 | 7. Detection quality | Q10 single notes, Q11 chords, R05/R06 Guitar Live Notes (R07 held) | Approved 2026-12-07 |
+| 9. Websites | `guitar-speech-web` W01 (static V1), `fret-bard-web` FW01 (coming soon); plans live in those repos | Approved 2026-12-07 |
 | 8. Get it to real users | G22 TestFlight (Beta 0 after B03 + G25), G21 AUv3, L02 privacy and store rules, Q05 diagnostics, Q06 device checklists, G06 kit library (F14, G15 later) | Approved 2026-12-07 |
 
 ## Plans
