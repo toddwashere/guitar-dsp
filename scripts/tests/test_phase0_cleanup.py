@@ -45,6 +45,12 @@ def git(*args):
                           text=True, timeout=60)
 
 
+def is_root_audio_name(name):
+    """True for names AC 2 bans from the root: *.mp3, *.wav, *.aif*, *.m4a, *.flac."""
+    lower = name.lower()
+    return lower.endswith(AUDIO_SUFFIXES) or ".aif" in lower
+
+
 def iter_test_sources():
     for path in sorted(TESTS.rglob("*")):
         if path.is_file() and path.suffix in SOURCE_SUFFIXES:
@@ -72,8 +78,13 @@ class Phase0CleanupTest(unittest.TestCase):
         self.assertIn("CI runs locally", comments)
 
     def test_repo_root_has_no_audio_files(self):
+        # AC 2 forbids *.aif*, so any extension starting with .aif counts.
+        for name in ("capture.aif.tmp", "capture.aif24", "x.AIFF", "a.mp3", "b.flac"):
+            self.assertTrue(is_root_audio_name(name), name)
+        for name in ("README.md", "aiff-notes.txt"):
+            self.assertFalse(is_root_audio_name(name), name)
         audio = [p.name for p in REPO.iterdir()
-                 if p.is_file() and p.name.lower().endswith(AUDIO_SUFFIXES)]
+                 if p.is_file() and is_root_audio_name(p.name)]
         self.assertEqual(audio, [])
 
     def test_legacy_mp3s_live_in_assets_audio_legacy(self):
