@@ -15,10 +15,12 @@ TEST_CASE("SungDirectPath produces non-silent output after an onset",
     SungDirectPath p;
     p.prepare(sr, 256);
 
-    // Build a tiny bank with one grain (1 s of a 220 Hz sine).
+    // Build a tiny bank with one grain (0.25 s of a 220 Hz sine).
+    // WORLD analysis + pre-render cost scales with grain length; 1 s overran
+    // the setup deadline in the sanitizer build on a loaded machine.
     auto c = std::make_shared<TTSClip>();
     c->sampleRate = sr;
-    c->samples.assign(static_cast<std::size_t>(sr), 0.0f);
+    c->samples.assign(static_cast<std::size_t>(sr / 4.0), 0.0f);
     for (int i = 0; i < (int) c->samples.size(); ++i)
         c->samples[(std::size_t) i] = 0.3f * std::sin(2.0 * M_PI * 220.0 * i / sr);
     c->bankKey       = "sung_ah";
