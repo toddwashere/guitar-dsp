@@ -28,6 +28,7 @@ Break-it: off
 
 ## Fixed
 - r1 f1 (crossmodel, major): detectors did not reject unsupported sample rates. Fastlane now accepts 44.1/48 kHz and glnotes its own host rates; anything else is reported "not available". Covered by `test_unsupported_sample_rate_is_reported_not_available`. All prepared data is 44.1/48 kHz, so the baselines are unaffected.
+- Pre-merge r0-1 (codex, major): the saved full report said "No saved full baseline yet" because the report was rendered before the baseline was written. After saving, the report is now rendered again against the baseline it became, and both baselines and `benchmark/report.md` were regenerated. Covered by `test_saved_full_baseline_report_includes_the_baseline_comparison`.
 - Found while building: `fastlane_reference` raised on one clip and aborted the whole run. A detector that raises on a clip is now a reported failed clip (`test_detector_that_raises_on_a_clip_becomes_a_failed_result`).
 
 ## Found, not fixed (with reasons)
