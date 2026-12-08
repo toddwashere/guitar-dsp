@@ -25,6 +25,7 @@ guitar-dsp now includes the shared music theory data as a submodule pinned to co
 - A focused test needed an initialized submodule, which the plan rules out. It now uses stand-in validators and also checks that a failing validator fails the gate.
 - Rebase conflict in the `AGENTS.md` Test row: kept both the theory check and main's benchmark step.
 - The machine-local install command now initializes the submodule from the local repository.
+- Pre-merge finding r0-1 (pin not reachable from the GitHub URL): `AGENTS.md` now documents the local bootstrap. The pin is still unpublished; Todd approved local-only delivery on 2026-12-08.
 
 ## Found, not fixed
 

@@ -53,3 +53,11 @@ Conclusion: no machine-specific path or network-dependent config was added.
 - Stale state: the focused test no longer needs an initialized submodule, as the
   plan requires. The real validator was run in a clean detached worktree: 14 pass.
 - Rebase: main added `scripts/ci/benchmark.sh` to the Test row. Both steps are kept.
+
+### Local-only delivery (after the pre-merge finding r0-1)
+
+- Config source: Todd approved local delivery of the pin. `.fabrica.json` now
+  overrides the submodule URL with the local repository, and `AGENTS.md`
+  documents the same bootstrap. This replaces the "blocks delivery" note above.
+- Lifecycle, Concurrency, Hangs, Stale state: documentation only, n/a. The
+  documented command was run in a fresh no-recurse clone of the branch.

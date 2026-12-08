@@ -141,8 +141,49 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 2,
-      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=f4663254c43520af10794fc8171b759c41eb41c1\ntest-reuse: reused result from 26296b0fe24c at 2026-12-08T22:10:48.571Z",
-      "at": "2026-12-08T22:51:48.704Z"
+      "at": "2026-12-08T22:51:48.704Z",
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=f4663254c43520af10794fc8171b759c41eb41c1\ntest-reuse: reused result from 26296b0fe24c at 2026-12-08T22:10:48.571Z"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T23:24:05.275Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "findings": {
+        "blocker": 1,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      },
+      "note": "reviewer=codex sha=ab380602aac18886af90268409757abe9300904b builder=claude mode=ordinary protected=[] findingsVersion=0",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "premerge-review: pre-merge review: The committed gitlink points to a SHA that is not reachable from the canonical submod"
+      },
+      "at": "2026-12-08T23:24:24.682Z"
     }
-  ]
+  ],
+  "premergeFindings": [
+    {
+      "id": "r0-1",
+      "round": 0,
+      "severity": "blocker",
+      "category": "dependency-resolution",
+      "file": ".gitmodules",
+      "line": 12,
+      "claim": "The committed gitlink points to a SHA that is not reachable from the canonical submodule URL, so a clean checkout cannot initialize the dependency.",
+      "failure_scenario": "Given a fresh clone running the repository's normal submodule initialization, Git fetches https://github.com/toddwashere/music-theory-core but cannot obtain 3cf44290212de9e2e4074a8f50ff474b345c5482; initialization fails before the committed validator or build can run.",
+      "status": "open"
+    }
+  ],
+  "premergeVersion": 1
 }

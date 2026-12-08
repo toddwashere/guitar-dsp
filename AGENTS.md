@@ -129,3 +129,5 @@ Short, plain sentences. Specific numbers and file names. UI copy follows the bra
 - Test ends with `scripts/ci/benchmark.sh`: the detection benchmark's unit tests (they must pass) and a non-blocking `score.py --quick` report. It skips with a message when `uv` is not installed.
 - Typecheck and Build are the Release compile (C++ has no separate type check). Dev is `true` because there is no browser app.
 - Install clones submodules from local objects when the primary checkout has them, and falls back to the network.
+- `external/music-theory-core` is local-only for now: its pinned commit is not published to the URL in `.gitmodules`, so Install cannot fetch it from there. Initialize it from a local music-theory-core checkout that has the commit:
+  `git -c protocol.file.allow=always -c submodule.external/music-theory-core.url=/path/to/music-theory-core submodule update --init -- external/music-theory-core`
