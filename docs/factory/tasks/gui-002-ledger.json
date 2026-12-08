@@ -74,6 +74,7 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 0,
+      "at": "2026-12-07T22:49:02.838Z",
       "findings": {
         "blocker": 0,
         "major": 3,
@@ -85,8 +86,48 @@
         "source": "gate",
         "category": "factory bug",
         "signature": "premerge-review: pre-merge review: AC4 requires the report to state D42's no-migration decision. The report never says i"
+      }
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-07T22:49:04.767Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-07T22:49:19.956Z",
+      "findings": {
+        "blocker": 0,
+        "major": 3,
+        "minor": 0,
+        "nit": 0
       },
-      "at": "2026-12-07T22:49:02.838Z"
+      "note": "reviewer=claude sha=913f742ba88f0db2bae981a65250cbcada4f42bd builder=codex mode=ordinary protected=[] findingsVersion=1",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "premerge-review: pre-merge review: AC4 requires the report to state D42's no-migration decision. The report never says i"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-07T22:50:41.240Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-07T22:52:58.427Z"
     }
   ],
   "premergeFindings": [
@@ -124,5 +165,5 @@
       "status": "open"
     }
   ],
-  "premergeVersion": 1
+  "premergeVersion": 2
 }
