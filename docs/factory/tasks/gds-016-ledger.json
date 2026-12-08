@@ -1,0 +1,16 @@
+{
+  "card": "gds-016",
+  "lane": "full",
+  "planSha": "4e50f90d78ec",
+  "requiredGates": [
+    "self-check",
+    "review:craftsman",
+    "review:product",
+    "review:security",
+    "review:ops",
+    "review:crossmodel",
+    "verify",
+    "push"
+  ],
+  "gates": []
+}
