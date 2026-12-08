@@ -22,7 +22,10 @@ apps/ios/      iPhone app (SwiftUI Live/Songs tabs) + iOS build of the plugin
 tests/         Catch2 unit, integration, golden tests
 tools/         kitbuilder, kit_check, pack_test, simulators and other utilities
 assets/        scenes, kits, clips, brand
+external/music-theory-core  pinned music-theory data consumed by later theory features
 ```
+
+Theory data is consumed from the pinned external/music-theory-core submodule.
 
 ## 3. Build and test (Mac)
 
@@ -116,7 +119,7 @@ Short, plain sentences. Specific numbers and file names. UI copy follows the bra
 | Install | `scripts/dev/init_submodules.sh` |
 | Typecheck | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
 | Lint | `python3 -m unittest discover -s scripts/tests` |
-| Test | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON && cmake --build build-asan --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300 && scripts/ci/benchmark.sh` |
+| Test | `bash scripts/ci/check_music_theory_core.sh && cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON && cmake --build build-asan --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300 && scripts/ci/benchmark.sh` |
 | Build | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
 | Dev | `true` |
 
