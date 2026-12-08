@@ -12,5 +12,212 @@
     "verify",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T18:23:16.943Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T18:50:55.927Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T18:50:56.088Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T18:50:56.398Z",
+      "note": "benchmark/README.md:73: missing-path exports/\nbenchmark/README.md:83: missing-path guitarset/mic\nbenchmark/README.md:84: missing-path guitar-techs/di\nbenchmark/README.md:84: missing-path guitar-techs/micamp\nbenchmark/README.md:85: missing-path guitar-techs/singlenotes-di\nbenchmark/README.md:85: missing-path guitar-techs/singlenotes-micamp\nbenchmark/README.md:116: missing-path core/listen\nbenchmark/README.md:167: missing-path lab/phone\nbenchmark/README.md:167: missing-path lab/di\nbenchmark/glnotes_copy/SOURCE.md:9: missing-path src/glnotes/guitarset.py\nbenchmark/glnotes_copy/SOURCE.md:10: missing-path src/glnotes/guitar_techs.py\nbenchmark/glnotes_copy/SOURCE.md:11: missing-path src/glnotes/evaluate.py\nbenchmark/glnotes_copy/SOURCE.md:11: missing-path src/glnotes/model.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "references: benchmark/README.md:73: missing-path exports/ benchmark/README.md:83: missing-path guitarset/mic benchmark/R"
+      }
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T18:50:56.475Z",
+      "note": "references\nbenchmark/README.md:73: missing-path exports/\nbenchmark/README.md:83: missing-path guitarset/mic\nbenchmark/README.md:84: missing-path guitar-techs/di\nbenchmark/README.md:84: missing-path guitar-techs/micamp\nbenchmark/README.md:85: missing-path guitar-techs/singlenotes-di\nbenchmark/README.md:85: missing-path guitar-techs/singlenotes-micamp\nbenchmark/README.md:116: missing-path core/listen\nbenchmark/README.md:167: missing-path lab/phone\nbenchmark/README.md:167: missing-path lab/di\nbenchmark/glnotes_copy/SOURCE.md:9: missing-path src/glnotes/guitarset.py\nbenchmark/glnotes_copy/SOURCE.md:10: missing-path src/glnotes/guitar_techs.py\nbenchmark/glnotes_copy/SOURCE.md:11: missing-path src/glnotes/evaluate.py\nbenchmark/glnotes_copy/SOURCE.md:11: missing-path src/glnotes/model.py\ntest-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=856cf3fe86736fe6e227b85b7916076117dbd5e6\nwaited 17m for a test slot",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: references benchmark/README.md:73: missing-path exports/ benchmark/README.md:83: missing-path guitarset/mic"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:51:31.589Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:53:53.731Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:53:53.751Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:53:53.780Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:53:53.797Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:53:53.812Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=d1b0e01839ebc3b035814720ff97a6dbdf13c1bd"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:56:59.562Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:58:16.852Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:58:16.874Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:58:16.900Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:58:16.916Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:58:16.934Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=f1f5727c046d4fdc24519d0e89db060dfe8290af"
+    },
+    {
+      "gate": "review:craftsman",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:59:44.308Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:product",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:59:44.312Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:security",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:59:44.314Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:ops",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:59:44.316Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:crossmodel",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T18:59:44.319Z",
+      "findings": {
+        "blocker": 0,
+        "major": 1,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "verify",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "14 criteria verified (0 in browser)\ncriterion 1 → benchmark/tests/test_prepare.py > test_archive_with_wrong_md5_is_rejected\ncriterion 1 → benchmark/tests/test_prepare.py > test_existing_glnotes_archive_is_used_without_download\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitarset_jams_becomes_v1_label_with_notes_and_performed_chords\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitar_techs_midi_becomes_v1_label_without_strings\ncriterion 3 → benchmark/tests/test_lab.py > test_expectations_match_regression_cases\ncriterion 3 → benchmark/tests/test_lab.py > test_missing_take_audio_is_skipped_not_failed\ncriterion 3 → benchmark/tests/test_lab.py > test_octave_error_fails_lab_note_sequence\ncriterion 4 → benchmark/tests/test_metrics.py > test_note_f1_uses_50ms_onset_and_exact_pitch\ncriterion 4 → benchmark/tests/test_metrics.py > test_pitch_octave_accuracy_counts_missed_notes_as_wrong\ncriterion 5 → benchmark/tests/test_metrics.py > test_tuner_cents_error_scores_only_sustained_single_note_frames\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_time_accuracy_is_time_weighted_majmin\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_change_latency_and_misses\ncriterion 6 → benchmark/tests/test_metrics.py > test_short_wrong_chord_counts_as_flicker\ncriterion 7 → benchmark/tests/test_metrics.py > test_note_results_split_by_pattern_group\ncriterion 8 → benchmark/tests/test_detectors.py > test_fastlane_detector_returns_notes_chords_and_f0_on_synthetic_tone\ncriterion 8 → benchmark/tests/test_detectors.py > test_missing_glnotes_is_reported_not_available\ncriterion 9 → benchmark/tests/test_score.py > test_report_lists_every_target_with_pass_fail_or_na\ncriterion 9 → benchmark/tests/test_score.py > test_run_without_prepared_data_scores_lab_and_names_missing_sources\ncriterion 10 → benchmark/tests/test_score.py > test_quick_subset_is_fixed_and_at_most_180_seconds\ncriterion 11 → benchmark/tests/test_score.py > test_committed_baselines_have_provenance_and_every_target\ncriterion 11 → benchmark/tests/test_score.py > test_full_baseline_refuses_when_a_detector_is_not_available\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_gate_calls_benchmark_script\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_quick_score_failure_does_not_fail_benchmark_script\ncriterion 13 → benchmark/tests/test_readme.py > test_readme_records_dataset_licences_and_q08b_design\ncriterion 13 → benchmark/tests/test_readme.py > test_glnotes_copy_keeps_mit_notice_and_source_commit\ncriterion 14 → scripts/tests/test_benchmark_ci.py > test_gitignore_keeps_benchmark_outputs_out_of_git",
+      "at": "2026-12-08T19:00:56.343Z"
+    }
+  ]
 }
