@@ -56,8 +56,51 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "test-selection: requested=affected effective=affected quick=true changed=1 selected=unknown fallback=none head=8e0b20a741186687ce9ca928626b05c58826ef43\nwaited 1m for a test slot",
-      "at": "2026-12-08T17:41:13.376Z"
+      "at": "2026-12-08T17:41:13.376Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=1 selected=unknown fallback=none head=8e0b20a741186687ce9ca928626b05c58826ef43\nwaited 1m for a test slot"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T17:41:42.448Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:18:42.753Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:18:42.774Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:18:42.794Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T18:18:42.819Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "note": "test-selection: requested=full effective=full changed=1 selected=unknown fallback=none head=0c2b3d77a6ac4b612761ac5485541fc1eb9eca4a",
+      "at": "2026-12-08T18:18:42.835Z"
     }
   ]
 }
