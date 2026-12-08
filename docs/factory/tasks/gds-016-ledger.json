@@ -216,8 +216,51 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "14 criteria verified (0 in browser)\ncriterion 1 → benchmark/tests/test_prepare.py > test_archive_with_wrong_md5_is_rejected\ncriterion 1 → benchmark/tests/test_prepare.py > test_existing_glnotes_archive_is_used_without_download\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitarset_jams_becomes_v1_label_with_notes_and_performed_chords\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitar_techs_midi_becomes_v1_label_without_strings\ncriterion 3 → benchmark/tests/test_lab.py > test_expectations_match_regression_cases\ncriterion 3 → benchmark/tests/test_lab.py > test_missing_take_audio_is_skipped_not_failed\ncriterion 3 → benchmark/tests/test_lab.py > test_octave_error_fails_lab_note_sequence\ncriterion 4 → benchmark/tests/test_metrics.py > test_note_f1_uses_50ms_onset_and_exact_pitch\ncriterion 4 → benchmark/tests/test_metrics.py > test_pitch_octave_accuracy_counts_missed_notes_as_wrong\ncriterion 5 → benchmark/tests/test_metrics.py > test_tuner_cents_error_scores_only_sustained_single_note_frames\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_time_accuracy_is_time_weighted_majmin\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_change_latency_and_misses\ncriterion 6 → benchmark/tests/test_metrics.py > test_short_wrong_chord_counts_as_flicker\ncriterion 7 → benchmark/tests/test_metrics.py > test_note_results_split_by_pattern_group\ncriterion 8 → benchmark/tests/test_detectors.py > test_fastlane_detector_returns_notes_chords_and_f0_on_synthetic_tone\ncriterion 8 → benchmark/tests/test_detectors.py > test_missing_glnotes_is_reported_not_available\ncriterion 9 → benchmark/tests/test_score.py > test_report_lists_every_target_with_pass_fail_or_na\ncriterion 9 → benchmark/tests/test_score.py > test_run_without_prepared_data_scores_lab_and_names_missing_sources\ncriterion 10 → benchmark/tests/test_score.py > test_quick_subset_is_fixed_and_at_most_180_seconds\ncriterion 11 → benchmark/tests/test_score.py > test_committed_baselines_have_provenance_and_every_target\ncriterion 11 → benchmark/tests/test_score.py > test_full_baseline_refuses_when_a_detector_is_not_available\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_gate_calls_benchmark_script\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_quick_score_failure_does_not_fail_benchmark_script\ncriterion 13 → benchmark/tests/test_readme.py > test_readme_records_dataset_licences_and_q08b_design\ncriterion 13 → benchmark/tests/test_readme.py > test_glnotes_copy_keeps_mit_notice_and_source_commit\ncriterion 14 → scripts/tests/test_benchmark_ci.py > test_gitignore_keeps_benchmark_outputs_out_of_git",
-      "at": "2026-12-08T19:00:56.343Z"
+      "at": "2026-12-08T19:00:56.343Z",
+      "note": "14 criteria verified (0 in browser)\ncriterion 1 → benchmark/tests/test_prepare.py > test_archive_with_wrong_md5_is_rejected\ncriterion 1 → benchmark/tests/test_prepare.py > test_existing_glnotes_archive_is_used_without_download\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitarset_jams_becomes_v1_label_with_notes_and_performed_chords\ncriterion 2 → benchmark/tests/test_prepare.py > test_guitar_techs_midi_becomes_v1_label_without_strings\ncriterion 3 → benchmark/tests/test_lab.py > test_expectations_match_regression_cases\ncriterion 3 → benchmark/tests/test_lab.py > test_missing_take_audio_is_skipped_not_failed\ncriterion 3 → benchmark/tests/test_lab.py > test_octave_error_fails_lab_note_sequence\ncriterion 4 → benchmark/tests/test_metrics.py > test_note_f1_uses_50ms_onset_and_exact_pitch\ncriterion 4 → benchmark/tests/test_metrics.py > test_pitch_octave_accuracy_counts_missed_notes_as_wrong\ncriterion 5 → benchmark/tests/test_metrics.py > test_tuner_cents_error_scores_only_sustained_single_note_frames\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_time_accuracy_is_time_weighted_majmin\ncriterion 6 → benchmark/tests/test_metrics.py > test_chord_change_latency_and_misses\ncriterion 6 → benchmark/tests/test_metrics.py > test_short_wrong_chord_counts_as_flicker\ncriterion 7 → benchmark/tests/test_metrics.py > test_note_results_split_by_pattern_group\ncriterion 8 → benchmark/tests/test_detectors.py > test_fastlane_detector_returns_notes_chords_and_f0_on_synthetic_tone\ncriterion 8 → benchmark/tests/test_detectors.py > test_missing_glnotes_is_reported_not_available\ncriterion 9 → benchmark/tests/test_score.py > test_report_lists_every_target_with_pass_fail_or_na\ncriterion 9 → benchmark/tests/test_score.py > test_run_without_prepared_data_scores_lab_and_names_missing_sources\ncriterion 10 → benchmark/tests/test_score.py > test_quick_subset_is_fixed_and_at_most_180_seconds\ncriterion 11 → benchmark/tests/test_score.py > test_committed_baselines_have_provenance_and_every_target\ncriterion 11 → benchmark/tests/test_score.py > test_full_baseline_refuses_when_a_detector_is_not_available\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_gate_calls_benchmark_script\ncriterion 12 → scripts/tests/test_benchmark_ci.py > test_quick_score_failure_does_not_fail_benchmark_script\ncriterion 13 → benchmark/tests/test_readme.py > test_readme_records_dataset_licences_and_q08b_design\ncriterion 13 → benchmark/tests/test_readme.py > test_glnotes_copy_keeps_mit_notice_and_source_commit\ncriterion 14 → scripts/tests/test_benchmark_ci.py > test_gitignore_keeps_benchmark_outputs_out_of_git"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T19:01:09.369Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T19:22:42.992Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T19:22:43.012Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T19:22:43.042Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T19:22:43.060Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "note": "test-selection: requested=full effective=full changed=33 selected=unknown fallback=none head=e59f5bba523386f5b6f9c0b63c16d0620f311fe7",
+      "at": "2026-12-08T19:22:43.083Z"
     }
   ]
 }
