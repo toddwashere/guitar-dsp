@@ -275,8 +275,49 @@
       "kind": "soft",
       "verdict": "skipped",
       "round": 0,
-      "note": "preview is off",
-      "at": "2026-12-08T19:22:52.296Z"
+      "at": "2026-12-08T19:22:52.296Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T19:23:13.975Z",
+      "note": "high: dependency manifest: benchmark/pyproject.toml; size: 3166 lines in 18 files (high above 1500 lines or 50 files)"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "findings": {
+        "blocker": 0,
+        "major": 1,
+        "minor": 0,
+        "nit": 0
+      },
+      "note": "reviewer=codex sha=330aed7b050ed26c2dc9c07619ffed1154ff9be3 builder=claude mode=ordinary protected=[] findingsVersion=0",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "premerge-review: pre-merge review: The report is rendered before the newly saved baseline exists, so the committed full"
+      },
+      "at": "2026-12-08T19:25:04.532Z"
     }
-  ]
+  ],
+  "premergeFindings": [
+    {
+      "id": "r0-1",
+      "round": 0,
+      "severity": "major",
+      "category": "correctness",
+      "file": "benchmark/score.py",
+      "line": 464,
+      "claim": "The report is rendered before the newly saved baseline exists, so the committed full report does not include the required comparison with its matching saved baseline.",
+      "failure_scenario": "Given a first full run with `--save-baseline`, `render_report` sees no baseline and writes `benchmark/report.md` saying “No saved full baseline yet,” then the baseline is written afterward; the shipped report therefore omits the required baseline comparison.",
+      "status": "open"
+    }
+  ],
+  "premergeVersion": 1
 }
