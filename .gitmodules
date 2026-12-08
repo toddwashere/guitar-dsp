@@ -7,3 +7,6 @@
 [submodule "external/whisper.cpp"]
 	path = external/whisper.cpp
 	url = https://github.com/ggerganov/whisper.cpp.git
+[submodule "external/music-theory-core"]
+	path = external/music-theory-core
+	url = https://github.com/toddwashere/music-theory-core

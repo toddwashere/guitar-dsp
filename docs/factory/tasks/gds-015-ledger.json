@@ -1,7 +1,7 @@
 {
   "card": "gds-015",
   "lane": "full",
-  "planSha": "a8988c73f6bc",
+  "planSha": "27b0134a9cad",
   "requiredGates": [
     "self-check",
     "push"
