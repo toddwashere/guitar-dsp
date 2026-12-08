@@ -6,5 +6,59 @@
     "self-check",
     "push"
   ],
-  "gates": []
+  "gates": [
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T01:06:57.893Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T01:50:16.275Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T01:50:16.296Z",
+      "note": "docs/plans/README.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/plans/README.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "at": "2026-12-08T01:50:16.347Z",
+      "note": "docs/qa/one-time.md:24: missing-path data/chords.json",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "references: docs/qa/one-time.md:24: missing-path data/chords.json"
+      }
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "note": "references\ndocs/qa/one-time.md:24: missing-path data/chords.json\ntest-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=380d78ca8b7397ef33142d1d79b098c08cbc59aa\nwaited 8m for a test slot",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: references docs/qa/one-time.md:24: missing-path data/chords.json test-selection: requested=full effective=fu"
+      },
+      "at": "2026-12-08T01:50:16.379Z"
+    }
+  ]
 }
