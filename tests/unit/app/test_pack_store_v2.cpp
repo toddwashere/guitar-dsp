@@ -117,6 +117,39 @@ TEST_CASE("Gspeak manifest licence field round-trips and remains optional", "[pa
     REQUIRE(optional->licence.empty());
 }
 
+TEST_CASE("kit_builder licence: shipped kits get the canonical licence and keep the source's", "[packstore][licence]") {
+    Pack fromNewSpec;   // prep.py today: licence canonical, sourceLicence CC0
+    fromNewSpec.setShippedLicence("guitar-speech-content-1", "CC0");
+    REQUIRE(fromNewSpec.licence == guitar_dsp::app::kGuitarSpeechContentLicence);
+    auto back = Pack::fromVar(fromNewSpec.toVar());
+    REQUIRE(back);
+    REQUIRE(back->extra.getProperty("sourceLicence", "").toString() == "CC0");
+
+    Pack fromOldSpec;   // older spec: licence CC0, no sourceLicence
+    fromOldSpec.setShippedLicence("CC0", "");
+    REQUIRE(fromOldSpec.licence == guitar_dsp::app::kGuitarSpeechContentLicence);
+    REQUIRE(fromOldSpec.extra.getProperty("sourceLicence", "").toString() == "CC0");
+}
+
+TEST_CASE("Saving a built-in kit as your own keeps its licence, so it still can't be shared", "[packstore][licence]") {
+    Pack builtIn;
+    builtIn.mode = Pack::Mode::Kit;
+    builtIn.licence = guitar_dsp::app::kGuitarSpeechContentLicence;
+    builtIn.extra = parse(R"({"sourceLicence":"CC0","kitType":"melodic"})");
+    Pack copy;   // what stateAsPack() gives: no licence
+    copy.mode = Pack::Mode::Kit;
+    REQUIRE(Pack::licenceAllowsSharing(copy.licence));
+    copy.carryLicenceFrom(builtIn);
+    REQUIRE_FALSE(Pack::licenceAllowsSharing(copy.licence));
+    REQUIRE(copy.extra.getProperty("sourceLicence", "").toString() == "CC0");
+    copy.extra.getDynamicObject()->setProperty("sourceLicence", "x");   // not shared with the original
+    REQUIRE(builtIn.extra.getProperty("sourceLicence", "").toString() == "CC0");
+
+    REQUIRE_FALSE(Pack::licenceAllowsSharing("unknown"));
+    REQUIRE_FALSE(Pack::licenceAllowsSharing("CC BY-NC 4.0"));
+    REQUIRE(Pack::licenceAllowsSharing("CC0"));
+}
+
 TEST_CASE("Pack v2: every field and the preview survive save -> read -> save a copy", "[packstore][v2]") {
     auto dir = freshTempDir();
     PackStore store(dir);

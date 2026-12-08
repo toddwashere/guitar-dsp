@@ -2594,8 +2594,9 @@ void SimpleView::savePack(bool asCopy) {
         const juce::String suggestion = juce::String(store_.uniqueName(
             cur.mode == Pack::Mode::Kit && cur.builtIn ? std::string("My Speak Kit")
                                                        : cur.builtIn ? cur.name + " (mine)" : cur.name + " 2"));
-        askName(asCopy || !cur.builtIn ? "Save a copy" : "Save as your own", suggestion, [this](juce::String name) {
+        askName(asCopy || !cur.builtIn ? "Save a copy" : "Save as your own", suggestion, [this, from = cur](juce::String name) {
             Pack p = stateAsPack();
+            p.carryLicenceFrom(from);   // the copy keeps the terms its sounds came with
             p.name = name.toStdString();
             p.id = Pack::newId();
             p.builtIn = false;
@@ -2693,10 +2694,13 @@ void SimpleView::shareCurrentPack() {
     const auto& cur = currentPack();
     const auto file = cur.file;
     if (!file.existsAsFile()) return;
-    if (cur.licence == "guitar-speech-content-1" || cur.licence == "unknown" || cur.licence.find("NC") != std::string::npos) {
+    if (!Pack::licenceAllowsSharing(cur.licence)) {
         // D22.5: kits with unknown or non-commercial terms stay with you.
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "This kit stays with you",
-            "Its sounds have licence \"" + juce::String(cur.licence) + "\", which doesn't allow passing them on.");
+            cur.licence == kGuitarSpeechContentLicence
+                ? juce::String("Guitar Speech kits stay in the app: use them in your music, but don't pass the kit on. "
+                               "See \"About this kit\" in the kit menu for the licence.")
+                : "Its sounds have licence \"" + juce::String(cur.licence) + "\", which doesn't allow passing them on.");
         return;
     }
 #if JUCE_IOS || JUCE_ANDROID
@@ -3045,7 +3049,7 @@ void SimpleView::showMoreMenu() {
                 << (licence == "CC0" ? " (free for any use)"
                     : licence.rfind("CC BY", 0) == 0 && licence.find("NC") == std::string::npos ? " (free for any use, including commercial, with credit)"
                     : licence == "unknown" ? " (your own use only; won't be shared)"
-                    : licence == "guitar-speech-content-1" ? " (use it in your music; don't redistribute the kit)" : "") << "\n";
+                    : licence == kGuitarSpeechContentLicence ? " (use it in your music; don't redistribute the kit)" : "") << "\n";
             if (const auto src = c.extra.getProperty("sourceLicence", {}).toString(); !vocalSet && src.isNotEmpty())
                 t << "Source recordings: " << src << "\n";
             if (!source.empty()) t << juce::String(source);

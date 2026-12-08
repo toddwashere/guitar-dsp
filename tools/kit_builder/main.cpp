@@ -3,8 +3,8 @@
 //   kit_builder <spec.json> <out dir>
 //
 // spec.json (from scripts/starter_kits/prep.py): a list of kits, each with
-// name, author, licence, sourceUrl, unmapped and sounds [{file, name, lo, hi,
-// root, follow, source}], file paths relative to the spec. Audio is read,
+// name, author, licence, sourceLicence, sourceUrl, unmapped and sounds [{file,
+// name, lo, hi, root, follow, source}], file paths relative to the spec. Audio is read,
 // kept mono and written through PackStore::save, so the result is exactly
 // what the app writes (sounds/<note>.wav inside the .gspeak).
 #include "app/PackStore.h"
@@ -29,7 +29,7 @@ int main(int argc, char** argv) {
         p.name = k["name"].toString().toStdString();
         p.id = Pack::idFromSeed("starter/" + p.name);
         p.author = k["author"].toString().toStdString();
-        p.licence = k["licence"].toString().toStdString();
+        p.setShippedLicence(k["licence"].toString().toStdString(), k["sourceLicence"].toString().toStdString());
         p.sourceUrl = k["sourceUrl"].toString().toStdString();
         p.unmapped = static_cast<int>(k["unmapped"]);
         p.tone = k.hasProperty("tone") ? static_cast<float>(static_cast<double>(k["tone"])) : 1.0f;

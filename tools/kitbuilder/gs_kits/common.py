@@ -21,6 +21,9 @@ import soundfile as sf
 from scipy import signal
 
 SR = 44100
+# Licence on every shipped kit (assets/licences); keep in step with
+# kGuitarSpeechContentLicence in src/app/PackStore.h.
+GUITAR_SPEECH_CONTENT_LICENCE = "guitar-speech-content-1"
 GUITAR_LO = 40   # E2, open low E
 GUITAR_HI = 86   # D6, 22nd fret high E
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -426,7 +429,7 @@ def write_kit(kit: Kit, out_dir: str) -> dict:
         "mix": 1.0,
         "sensitivityDb": -32.0,
         "author": kit.author,
-        "licence": "guitar-speech-content-1",
+        "licence": GUITAR_SPEECH_CONTENT_LICENCE,
         "sourceLicence": "CC0" if source_licence == "CC0-1.0" else source_licence,
         "version": kit.version,
         "sounds": entries,

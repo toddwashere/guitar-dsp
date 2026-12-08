@@ -17,7 +17,7 @@ import soundfile as sf
 
 sys.path.insert(0, os.path.dirname(__file__))
 from gs_kits.melodic import harmonic_octave  # noqa: E402
-from gs_kits.common import detect_pitch  # noqa: E402
+from gs_kits.common import GUITAR_SPEECH_CONTENT_LICENCE, detect_pitch  # noqa: E402
 
 # These include a sub-octave on purpose (Hammond 16' drawbar, sub oscillator).
 SUB_OCTAVE = {"Rock Organ", "Jazz Organ", "Gospel Organ", "Ballpark Organ", "Warm Pad", "Synth Bass", "Hoover"}
@@ -40,8 +40,8 @@ def check(path, pitch=True):
     for k in REQUIRED:
         if k not in m:
             issues.append(f"manifest missing {k}")
-    if m.get("licence") != "guitar-speech-content-1":
-        issues.append("shipped kit licence must be guitar-speech-content-1")
+    if m.get("licence") != GUITAR_SPEECH_CONTENT_LICENCE:
+        issues.append(f"shipped kit licence must be {GUITAR_SPEECH_CONTENT_LICENCE}")
     if not (m["id"].startswith("gs_") and len(m["id"]) == 19 and m["id"][3:].isalnum()):
         issues.append(f"bad id {m['id']}")
     tp = m.get("transpose", 0)

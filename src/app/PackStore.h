@@ -12,6 +12,10 @@
 
 namespace guitar_dsp::app {
 
+// The licence on every bundled Speak Kit (use in your music, don't pass the
+// kit on). One name for the share gate, the kit info text and kit_builder.
+inline constexpr const char* kGuitarSpeechContentLicence = "guitar-speech-content-1";
+
 // A saved sound ("pack"): design doc §21 (D21.6, D21.12–15, D21.27).
 // One .gspeak file per pack. Today packs hold settings only:
 //   Sing  = which built-in voice + vowels on/off + mix + sensitivity
@@ -100,6 +104,15 @@ struct Pack {
     static bool        isValidId(const std::string& id);
     static const char* modeName(Mode m);
     static std::optional<Mode> modeFromName(const juce::String& s);
+
+    // A copy keeps the terms its audio came with: the licence and the
+    // sourceLicence extra, so a restricted kit saved as your own stays restricted.
+    void carryLicenceFrom(const Pack& o);
+    // Shipped kits: licence is always the Guitar Speech content licence; the
+    // upstream terms go to sourceLicence (an older spec's licence counts as one).
+    void setShippedLicence(const std::string& specLicence, const std::string& sourceLicence);
+    // False for terms that don't allow passing the kit on (D22.5).
+    static bool licenceAllowsSharing(const std::string& licence);
 
     juce::var toVar() const;
     static std::optional<Pack> fromVar(const juce::var& v);

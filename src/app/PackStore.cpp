@@ -201,6 +201,29 @@ int intIn(const juce::var& v, int lo, int hi, int def) {
 juce::var playObj(const juce::var& extra) { return extra.getProperty("play", {}); }
 } // namespace
 
+void Pack::carryLicenceFrom(const Pack& o) {
+    licence = o.licence;
+    const auto src = o.extra.getProperty("sourceLicence", {});
+    if (src.isVoid()) return;
+    // Clone: the object may be shared with the pack this one was copied from.
+    extra = extra.getDynamicObject() != nullptr ? extra.clone() : juce::var(new juce::DynamicObject());
+    extra.getDynamicObject()->setProperty("sourceLicence", src);
+}
+
+void Pack::setShippedLicence(const std::string& specLicence, const std::string& sourceLicence) {
+    licence = kGuitarSpeechContentLicence;
+    const std::string src = !sourceLicence.empty() ? sourceLicence
+                          : specLicence != kGuitarSpeechContentLicence ? specLicence : std::string();
+    if (src.empty()) return;
+    // Clone: the object may be shared with the pack this one was copied from.
+    extra = extra.getDynamicObject() != nullptr ? extra.clone() : juce::var(new juce::DynamicObject());
+    extra.getDynamicObject()->setProperty("sourceLicence", juce::String(src));
+}
+
+bool Pack::licenceAllowsSharing(const std::string& l) {
+    return l != kGuitarSpeechContentLicence && l != "unknown" && l.find("NC") == std::string::npos;
+}
+
 std::string Pack::kitType() const     { return extra.getProperty("kitType", "").toString().toStdString(); }
 std::string Pack::category() const    { return extra.getProperty("category", "").toString().toStdString(); }
 std::string Pack::description() const { return extra.getProperty("description", "").toString().toStdString(); }
