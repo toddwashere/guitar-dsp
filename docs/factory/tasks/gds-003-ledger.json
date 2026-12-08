@@ -232,8 +232,171 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "182402b725f2ffa8968463b2bf423f3649ab2821",
-      "at": "2026-12-08T02:41:27.155Z"
+      "at": "2026-12-08T02:41:27.155Z",
+      "note": "182402b725f2ffa8968463b2bf423f3649ab2821"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T02:41:34.236Z",
+      "note": "high: CI workflow: .github/workflows/ci.yml"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "at": "2026-12-08T02:47:25.978Z",
+      "note": "preview is off"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T02:52:52.131Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T03:05:41.384Z",
+      "note": "typecheck: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests\nregression signatures:\nsha256:9a5577f8c2305c3f\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\n\n[fabrica] timed out after 600000 ms\ntest-selection: requested=affected effective=full changed=14 selected=unknown fallback=none head=377614dd299cffb4c5d526c4d3d90a4858fc020b\ntest-reuse: reused result from a1b9aaf0d22a at 2026-12-08T02:39:52.918Z",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: typecheck: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN="
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:06:05.399Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:06:20.773Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 1,
+      "at": "2026-12-08T03:06:20.814Z",
+      "note": "docs/operator-notes.md\nscripts/tests/test_agents_commands.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/operator-notes.md scripts/tests/test_agents_commands.py"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:06:20.894Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:06:20.917Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T03:06:20.936Z",
+      "note": "test-selection: requested=affected effective=full changed=14 selected=unknown fallback=none head=377614dd299cffb4c5d526c4d3d90a4858fc020b\ntest-reuse: reused result from a1b9aaf0d22a at 2026-12-08T02:39:52.918Z"
+    },
+    {
+      "gate": "review:craftsman",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T03:07:31.911Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:product",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T03:07:31.915Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 2,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:security",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T03:07:31.921Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:ops",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T03:07:31.924Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:crossmodel",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T03:07:31.927Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "verify",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "note": "criterion 1 failed: `.github/workflows/ci.yml` has `workflow_dispatch` as its only trigger (no `push`, `pull_request` or `schedule` key under `on:`) and a comment saying CI runs locally (D39). It is the first commit on the branch. — no mapped test found: scripts/tests/test_phase0_cleanup.py > test_ci_workflow_runs_only_on_workflow_dispatch\ncriterion 2 failed: The repo root holds no audio files (`*.mp3`, `*.wav`, `*.aif*`, `*.m4a`, `*.flac`). `11labs-gently-speaks-brit-1.mp3` is at `assets/audio/legacy/11labs-gently-speaks-brit-1.mp3` and `11labs-gently-speaks-brit-2-yelling.mp3.mp3` is at `assets/audio/legacy/11labs-gently-speaks-brit-2-yelling.mp3` (moved with `git mv`, so history follows). No tracked file other than `docs/plans/F01-phase0-cleanup.md` and the new test still names the old root paths; the two `docs/superpowers` MP3-import docs point to the new paths. — no mapped test found: scripts/tests/test_phase0_cleanup.py > test_repo_root_has_no_audio_files; scripts/tests/test_phase0_cleanup.py > test_legacy_mp3s_live_in_assets_audio_legacy\ncriterion 3 failed: `.gitignore` ignores every local build and scratch folder in use: `build*/` (covers `build/`, `build-asan/`, `build-bake/`, `build-ios/`, `build-kits/`, `build-mac/`, `build-tests/`), `cmake-build-*/`, `temp/` (today only in `.git/info/exclude`), `probe_out/`, `VocalSetRaw/`, `.clone/`, `prebake/*.bake`. No tracked file is ignored (`git ls-files --cached --ignored --exclude-standard` prints nothing). — no mapped test found: scripts/tests/test_phase0_cleanup.py > test_gitignore_covers_local_build_and_scratch_folders; scripts/tests/test_phase0_cleanup.py > test_no_tracked_file_is_ignored\ncriterion 4 failed: The Test command (the `test` entry in `.fabrica.json`; the same command as the Test row of the `## Commands` table that `main`'s `AGENTS.md` gained in `2ff2768`, gds-002: Release build + CTest, then sanitizer Debug build with ASan+UBSan + CTest) passes on the branch rebased on local `main`. Every test that still fails is fixed (code or test), or, only if it needs a live network service, real hardware or a product decision, given the Catch2 hidden tag `[.network]` or `[.manual]` with a `// Hidden from CI: <reason>` comment on the line directly above its `TEST_CASE`. No test is deleted, and no other skip mechanism is added: no new `SKIP(` call, no `[!mayfail]` or `[!shouldfail]` tag, no `#if 0` under `tests/`, and no hidden tag other than `[.network]`, `[.manual]` and the existing `[.requires_model]`. The skips already on `main` stay as they are (each has a reason string): `SKIP(` in `tests/integration/test_apple_speaking_scene.cpp` (1), `tests/unit/app/test_pack_store_v2.cpp` (2), `tests/unit/audio/test_apple_tts_source.cpp` (2), `tests/unit/audio/test_piper_tts_source.cpp` (2), and `[.requires_model]` in `tests/integration/test_whisper_transcriber.cpp` (2). — no mapped test found: scripts/tests/test_phase0_cleanup.py > test_hidden_catch2_tests_state_a_reason; scripts/tests/test_phase0_cleanup.py > test_no_new_skip_mechanisms_in_tests\ncriterion 5 failed: `README.md` describes the project as it is now and is under 150 lines: what Guitar Speech is (Mac standalone app, AU plugin for Logic, iPhone build, Speak Kits); quick start (prerequisites, `scripts/dev/init_submodules.sh`, configure, build, run the standalone at its real `build/src/app/guitar_dsp_app_artefacts/Release/Standalone/<product>.app` path, test); a short repo map linking `AGENTS.md`; the iPhone build linking `apps/ios/README.md`; kit building linking `tools/kitbuilder/README.md`; links to `docs/plans/README.md` and `docs/superpowers/`. It no longer contains the text \"Standalone macOS audio app\" or \"Phase 5a\", and every relative link in it resolves to a file or folder in the repo. — no mapped test found: scripts/tests/test_phase0_cleanup.py > test_readme_is_current_and_its_links_resolve",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "verify: criterion 1 failed: `.github/workflows/ci.yml` has `workflow_dispatch` as its only trigger (no `push`, `pull_req"
+      },
+      "at": "2026-12-08T03:08:47.784Z"
     }
   ]
 }
