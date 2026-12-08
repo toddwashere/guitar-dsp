@@ -62,13 +62,20 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 0,
+      "at": "2026-12-07T22:52:56.773Z",
       "note": "references\nbenchmark/labels/FORMAT.md:27: missing-path guitarset/mic\nbenchmark/labels/FORMAT.md:27: missing-path guitar-techs/di\nbenchmark/labels/FORMAT.md:27: missing-path lab/phone\ntest-selection: requested=affected effective=full changed=26 selected=unknown fallback=no affected-test command is configured head=9500698c70937857506970bcafdff9bf362982c9",
       "cause": {
         "source": "gate",
         "category": "factory bug",
         "signature": "self-check: references benchmark/labels/FORMAT.md:27: missing-path guitarset/mic benchmark/labels/FORMAT.md:27: missing-"
-      },
-      "at": "2026-12-07T22:52:56.773Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-07T22:53:23.060Z"
     }
   ]
 }
