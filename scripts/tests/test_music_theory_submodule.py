@@ -54,17 +54,23 @@ class MusicTheorySubmoduleTest(unittest.TestCase):
             temp_helper = Path(temp) / "scripts" / "ci" / HELPER.name
             temp_helper.parent.mkdir(parents=True)
             shutil.copy2(HELPER, temp_helper)
-            temp_helper.chmod(HELPER.stat().st_mode)
-            missing = subprocess.run(
-                ["bash", str(temp_helper)], cwd=temp,
-                capture_output=True, text=True, timeout=30)
-        self.assertNotEqual(missing.returncode, 0)
-        self.assertIn("submodule is missing", missing.stderr)
 
-        result = subprocess.run(
-            ["bash", str(HELPER)], cwd=REPO, env={**os.environ, "PATH": os.environ["PATH"]},
-            capture_output=True, text=True, timeout=30)
-        self.assertEqual(result.returncode, 0, result.stderr)
+            def run():
+                return subprocess.run(
+                    ["bash", str(temp_helper)], cwd=temp,
+                    capture_output=True, text=True, timeout=30)
+
+            missing = run()
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("submodule is missing", missing.stderr)
+
+            validator = (Path(temp) / "external" / "music-theory-core"
+                         / "tools" / "check.sh")
+            validator.parent.mkdir(parents=True)
+            validator.write_text("exit 3\n")
+            self.assertEqual(run().returncode, 3)
+            validator.write_text("exit 0\n")
+            self.assertEqual(run().returncode, 0)
 
 
 if __name__ == "__main__":
