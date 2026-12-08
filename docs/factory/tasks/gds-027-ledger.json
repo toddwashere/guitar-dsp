@@ -106,8 +106,98 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 1,
-      "note": "test-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=bf86caac5593c8307bdb14834387548957f7e7c5",
-      "at": "2026-12-08T02:10:34.606Z"
+      "at": "2026-12-08T02:10:34.606Z",
+      "note": "test-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=bf86caac5593c8307bdb14834387548957f7e7c5"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:21:04.028Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 2,
+      "at": "2026-12-08T03:37:33.699Z",
+      "note": "test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build-asan --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 600\ntests: 3596.849s / 14400s budget (7200s × 2 for 3 workers; command failed (exit 8); attempts: 1450.328s exit 8 cpu 49%→72% busy, load 19.0→27.1 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 49% busy, load 18.4, memory normal, slot share of 2), 2146.521s exit 8 cpu 72%→79% busy, load 27.1→25.1 / 16 (load average inflated) pool 3 workers × 819 MB heap (cpu 72% busy, load 27.1, memory normal, slot share of 2); waited 16m for a test slot)\nslowest tests: unavailable (runner emitted no parseable per-test durations)\nregression signatures:\nsha256:88e59dfaaa71cbec\nsha256:e49c210fd0b22185\nattempt 1:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\n\nattempt 2:\nCall Stack (most recent call first):\n  external/CMakeLists.txt:16 (FetchContent_Populate)\nThis warning is for project developers.  Use -Wno-dev to suppress it.\n\nCMake Deprecation Warning at external/whisper.cpp/CMakeLists.txt:1 (cmake_minimum_required):\n  Compatibility with CMake < 3.10 will be removed from a future version of\n  CMake.\n\n  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax\n  to tell CMake that the project requires at least <min> but has been updated\n  to work with policies introduced by <max> or earlier.\n\n\nCMake Warning at external/whisper.cpp/ggml/src/ggml-cpu/CMakeLists.txt:53 (message):\n  OpenMP not found\nCall Stack (most recent call first):\n  external/whisper.cpp/ggml/src/CMakeLists.txt:299 (ggml_add_cpu_backend_variant_impl)\n\n\nErrors while running CTest\ntest-selection: requested=full effective=full changed=11 selected=unknown fallback=none head=f5151d52bf0d126a3e80c314e51f93362ba43104",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "self-check: test: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T03:50:00.169Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T07:30:22.228Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T07:30:35.805Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T08:45:01.444Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T09:09:22.292Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 3,
+      "at": "2026-12-08T09:09:22.325Z",
+      "note": "docs/plans/README.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/plans/README.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T09:09:22.464Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T09:09:22.493Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "note": "test-selection: requested=affected effective=affected quick=true changed=10 selected=unknown fallback=none head=f5151d52bf0d126a3e80c314e51f93362ba43104\nwaited 19m for a test slot",
+      "at": "2026-12-08T09:09:22.560Z"
     }
   ]
 }
