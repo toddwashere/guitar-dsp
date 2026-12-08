@@ -133,8 +133,15 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "a19be4a0b62606305382200c9d875e926202300d",
-      "at": "2026-12-08T02:38:08.837Z"
+      "at": "2026-12-08T02:38:08.837Z",
+      "note": "a19be4a0b62606305382200c9d875e926202300d"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T02:38:46.293Z"
     }
   ]
 }
