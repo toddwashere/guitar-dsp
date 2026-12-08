@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "source": "apps/ios/prototypes/regression.py (cases whose audio is in the repo); Todd's own lab recordings",
+  "chordHoldSeconds": 0.25,
+  "takes": [
+    {
+      "name": "mary-melody",
+      "audio": "apps/ios/test-results/Recordings/Take 2026-12-02 00.09.32.wav",
+      "description": "Mary Had a Little Lamb, single notes; includes deliberate repeated notes (G# G# G#)",
+      "notes": ["G#4", "F#4", "E4", "F#4", "G#4", "G#4", "G#4", "F#4", "F#4", "F#4", "G#4", "B4", "B4",
+                "G#4", "F#4", "E4", "F#4", "G#4", "G#4", "G#4", "G#4", "F#4", "F#4", "G#4", "F#4", "E4"],
+      "chords": [],
+      "maxStrayNotes": null
+    },
+    {
+      "name": "slow-strum",
+      "audio": "apps/ios/test-results/Recordings/Take 2026-12-02 00.06.40.wav",
+      "description": "Bm → G → D → A strummed slowly, 30 s",
+      "notes": [],
+      "chords": ["Bm", "G", "D", "A", "Bm", "G", "D", "A"],
+      "maxStrayNotes": 12
+    },
+    {
+      "name": "fast-strum",
+      "audio": "apps/ios/test-results/Recordings/Take 2026-12-02 00.08.22.wav",
+      "description": "Bm → G → D → A strummed fast (~0.5 s per chord)",
+      "notes": [],
+      "chords": ["G", "D", "A", "Bm", "G", "D", "A", "Bm", "G", "D", "A"],
+      "maxStrayNotes": 5
+    },
+    {
+      "name": "strum-and-sing",
+      "audio": "apps/ios/test-results/Recordings/Take 2026-12-02 00.11.06.wav",
+      "description": "Strumming while singing (voice makes some notes)",
+      "notes": [],
+      "chords": [],
+      "maxStrayNotes": 20
+    }
+  ]
+}
