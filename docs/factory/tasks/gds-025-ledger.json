@@ -407,8 +407,73 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 1,
-      "note": "test-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=f4e7e3cc7867b64778eba7a2a1d5db594bd8c4c9\nwaited 21m for a test slot",
-      "at": "2026-12-08T20:59:38.009Z"
+      "at": "2026-12-08T20:59:38.009Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=33 selected=unknown fallback=none head=f4e7e3cc7867b64778eba7a2a1d5db594bd8c4c9\nwaited 21m for a test slot"
+    },
+    {
+      "gate": "review:craftsman",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T21:32:38.625Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 1,
+        "nit": 2
+      }
+    },
+    {
+      "gate": "review:product",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T21:32:38.647Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 4,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:security",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T21:32:38.662Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "review:crossmodel",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T21:32:38.676Z",
+      "findings": {
+        "blocker": 0,
+        "major": 0,
+        "minor": 0,
+        "nit": 0
+      }
+    },
+    {
+      "gate": "verify",
+      "kind": "hard",
+      "verdict": "error",
+      "round": 0,
+      "note": "dev server failed to start: project dev command is 'true' (native JUCE app, no web UI); see ~/.fabrica/runs/gds-025/dev.log",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "verify: dev server failed to start: project dev command is 'true' (native JUCE app, no web UI); see ~/.fabrica/runs/gds-"
+      },
+      "at": "2026-12-08T21:34:40.382Z"
     }
   ]
 }
