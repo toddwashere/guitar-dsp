@@ -403,8 +403,57 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 1,
-      "note": "5 criteria verified (0 in browser)\ncriterion 1 → scripts/tests/test_phase0_cleanup.py > test_ci_workflow_runs_only_on_workflow_dispatch\ncriterion 2 → scripts/tests/test_phase0_cleanup.py > test_repo_root_has_no_audio_files\ncriterion 2 → scripts/tests/test_phase0_cleanup.py > test_legacy_mp3s_live_in_assets_audio_legacy\ncriterion 3 → scripts/tests/test_phase0_cleanup.py > test_gitignore_covers_local_build_and_scratch_folders\ncriterion 3 → scripts/tests/test_phase0_cleanup.py > test_no_tracked_file_is_ignored\ncriterion 4 → scripts/tests/test_phase0_cleanup.py > test_hidden_catch2_tests_state_a_reason\ncriterion 4 → scripts/tests/test_phase0_cleanup.py > test_no_new_skip_mechanisms_in_tests\ncriterion 5 → scripts/tests/test_phase0_cleanup.py > test_readme_is_current_and_its_links_resolve",
-      "at": "2026-12-08T03:23:32.562Z"
+      "at": "2026-12-08T03:23:32.562Z",
+      "note": "5 criteria verified (0 in browser)\ncriterion 1 → scripts/tests/test_phase0_cleanup.py > test_ci_workflow_runs_only_on_workflow_dispatch\ncriterion 2 → scripts/tests/test_phase0_cleanup.py > test_repo_root_has_no_audio_files\ncriterion 2 → scripts/tests/test_phase0_cleanup.py > test_legacy_mp3s_live_in_assets_audio_legacy\ncriterion 3 → scripts/tests/test_phase0_cleanup.py > test_gitignore_covers_local_build_and_scratch_folders\ncriterion 3 → scripts/tests/test_phase0_cleanup.py > test_no_tracked_file_is_ignored\ncriterion 4 → scripts/tests/test_phase0_cleanup.py > test_hidden_catch2_tests_state_a_reason\ncriterion 4 → scripts/tests/test_phase0_cleanup.py > test_no_new_skip_mechanisms_in_tests\ncriterion 5 → scripts/tests/test_phase0_cleanup.py > test_readme_is_current_and_its_links_resolve"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T03:23:47.044Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T03:37:38.816Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 4,
+      "at": "2026-12-08T03:37:38.837Z",
+      "note": "docs/operator-notes.md\nscripts/tests/test_agents_commands.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/operator-notes.md scripts/tests/test_agents_commands.py"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T03:37:38.890Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T03:37:38.908Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "note": "test-selection: requested=full effective=full changed=14 selected=unknown fallback=none head=cd3caabe3915aeba8eb9a02d95288347e44081d8\ntest-reuse: reused result from a1b9aaf0d22a at 2026-12-08T02:39:52.918Z",
+      "at": "2026-12-08T03:37:38.924Z"
     }
   ]
 }
