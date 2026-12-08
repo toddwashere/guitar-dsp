@@ -71,6 +71,16 @@ std::vector<juce::String> splitWord(const juce::String& word, int n) {
     return out;
 }
 
+// K01: the full draft content licence, shipped as assets/legal/content-licence.md
+// in the standalone, AU and iPhone bundles. Opened from About and the kit menu.
+void showContentLicenceText() {
+    const auto path = AssetLocator::resolveForRead("legal/content-licence.md");
+    const auto text = path.empty() ? juce::String("The content licence is unavailable in this build.")
+                                   : juce::File(path).loadFileAsString();
+    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                           "Guitar Speech content licence", text);
+}
+
 class SliderLook : public juce::LookAndFeel_V4 {
 public:
     void drawLinearSlider(juce::Graphics& g, int x, int y, int w, int h, float pos, float, float,
@@ -522,6 +532,8 @@ public:
 
         content_.addAndMakeVisible(classic_);
         classic_.onClick = [this] { if (openClassic_) openClassic_(); };
+        content_.addAndMakeVisible(licence_);
+        licence_.onClick = [] { showContentLicenceText(); };
         done_.onClick = [this] { if (close_) close_(); };
         addAndMakeVisible(done_);
         content_.paintFn = [this](juce::Graphics& g) { paintContent(g); };
@@ -586,6 +598,7 @@ public:
         classicNote_ = r.removeFromTop(34).withTrimmedTop(4);
         aboutLabel_ = r.removeFromTop(24);
         licenceLabel_ = r.removeFromTop(42).withTrimmedTop(2);
+        licence_.setBounds(r.removeFromTop(44));
         content_.setSize(w, r.getY() - y0 + 24);
     }
 
@@ -619,7 +632,7 @@ private:
         g.drawText("Guitar Speak " + juce::String(JucePlugin_VersionString), aboutLabel_,
                    juce::Justification::centredLeft);
         g.setFont(font(11.5f)); g.setColour(P::dim());
-        g.drawFittedText("Shipped sounds are licensed for your music. You may not redistribute the kits or source recordings. Read the full draft licence in the kit information.", licenceLabel_, juce::Justification::topLeft, 2);
+        g.drawFittedText("Shipped sounds are licensed for your music. You may not redistribute the kits or source recordings. Read the full draft licence below or from any kit's menu.", licenceLabel_, juce::Justification::topLeft, 2);
     }
     void aiChanged() { p_.applyAiSettings(); refreshStatus(); }
     void refreshStatus() {
@@ -669,7 +682,7 @@ private:
     juce::TextEditor claudeKey_;
     std::vector<std::string> ollamaModels_;
     StatusLine apple_, claude_, ollama_;
-    juce::TextButton classic_ {"Full plugin screen"}, done_ {"Done"};
+    juce::TextButton classic_ {"Full plugin screen"}, licence_ {"Read content licence"}, done_ {"Done"};
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_, licenceLabel_;
     juce::Rectangle<int> aiLabel_, aiNote_, firstLabel_, alsoLabel_, appleStatus_, claudeStatus_, ollamaStatus_;
 };
@@ -2702,14 +2715,6 @@ void SimpleView::shareCurrentPack() {
 #endif
 }
 
-void SimpleView::showContentLicence() {
-    const auto path = AssetLocator::resolveForRead("legal/content-licence.md");
-    const auto text = path.empty() ? juce::String("The content licence is unavailable in this build.")
-                                   : juce::File(path).loadFileAsString();
-    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                           "Guitar Speech content licence", text);
-}
-
 void SimpleView::tapFavouriteForDemo(int i) {
     if (i >= 0 && i < static_cast<int>(favTiles_.size()) && favTiles_[static_cast<std::size_t>(i)].pick)
         favTiles_[static_cast<std::size_t>(i)].pick();
@@ -3039,11 +3044,14 @@ void SimpleView::showMoreMenu() {
             if (!licence.empty()) t << "Licence: " << juce::String(licence)
                 << (licence == "CC0" ? " (free for any use)"
                     : licence.rfind("CC BY", 0) == 0 && licence.find("NC") == std::string::npos ? " (free for any use, including commercial, with credit)"
-                    : licence == "unknown" ? " (your own use only; won't be shared)" : "") << "\n";
+                    : licence == "unknown" ? " (your own use only; won't be shared)"
+                    : licence == "guitar-speech-content-1" ? " (use it in your music; don't redistribute the kit)" : "") << "\n";
+            if (const auto src = c.extra.getProperty("sourceLicence", {}).toString(); !vocalSet && src.isNotEmpty())
+                t << "Source recordings: " << src << "\n";
             if (!source.empty()) t << juce::String(source);
             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, juce::String(c.name), t);
         });
-    menu.addItem("Read content licence...", [this] { showContentLicence(); });
+    menu.addItem(juce::String::fromUTF8("Read content licence\xe2\x80\xa6"), [] { showContentLicenceText(); });
     menu.addSeparator();
     menu.addItem(juce::String::fromUTF8("Delete\xe2\x80\xa6"), !cur.builtIn, false, [this] { deletePack(); });
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(moreBtn_)));

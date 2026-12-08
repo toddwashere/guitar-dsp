@@ -18,6 +18,10 @@ class ContentLicencePolicyTest(unittest.TestCase):
         for term in ("Grant", "Permitted uses", "Restrictions", "User-made content", "Third-party credits", "Termination", "No warranty"):
             self.assertIn(term.lower(), text.lower())
 
+    def test_packaged_content_licence_matches_the_docs_copy(self):
+        # The app ships assets/legal/content-licence.md; an edit to the docs copy alone would show stale terms.
+        self.assertEqual((ROOT / "assets/legal/content-licence.md").read_text(),
+                         (ROOT / "docs/legal/content-licence.md").read_text())
 
     def test_incoming_content_rules_define_allowlist_blocklist_and_ledger_fields(self):
         text = (ROOT / "docs/legal/incoming-content-rules.md").read_text().lower()
