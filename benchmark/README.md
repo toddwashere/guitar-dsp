@@ -70,7 +70,7 @@ must pass, then `score.py --quick` as a non-blocking report.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GUITAR_SPEECH_BENCH_CACHE` | `~/.cache/guitar-speech-bench` | Prepared audio, labels and downloaded archives. Never committed. |
-| `GLNOTES_ROOT` | `~/GIT/guitar-live-notes` | guitar-live-notes checkout for the `glnotes` reference row (`.venv/bin/glnotes`, `exports/`). Missing → the row says "not available" and the run continues. |
+| `GLNOTES_ROOT` | `~/GIT/guitar-live-notes` | guitar-live-notes checkout for the `glnotes` reference row (`~/GIT/guitar-live-notes/.venv/bin/glnotes` and `~/GIT/guitar-live-notes/exports/` by default). Missing → the row says "not available" and the run continues. |
 
 `prepare.py --glnotes-data DIR` (default `~/GIT/guitar-live-notes/data` when it exists) reuses archives that
 guitar-live-notes already downloaded. Every archive's MD5 is checked before use; a mismatch stops with an error
@@ -80,9 +80,9 @@ naming the archive.
 
 | Source | Clips | What is labeled |
 |---|---|---|
-| `guitarset/mic` | GuitarSet mono mic, test split = player 05 (60 clips, 30 min) | Notes per string from `note_midi`; chords from the **performed** chord annotation (Harte symbols verbatim, `chordId: null`); per-string pitch contours in `<clip>.contour.json`. Split into `comp` and `solo`. |
-| `guitar-techs/di`, `guitar-techs/micamp` | Guitar-TECHS P3 music, 12 takes each | Notes from MIDI (`string: null`), shifted by guitar-live-notes' `alignment_seconds` estimate. |
-| `guitar-techs/singlenotes-di`, `guitar-techs/singlenotes-micamp` | Guitar-TECHS P1 isolated single notes, one long take each | Notes from MIDI, aligned the same way. |
+| guitarset/mic | GuitarSet mono mic, test split = player 05 (60 clips, 30 min) | Notes per string from `note_midi`; chords from the **performed** chord annotation (Harte symbols verbatim, `chordId: null`); per-string pitch contours in `<clip>.contour.json`. Split into `comp` and `solo`. |
+| guitar-techs/di, guitar-techs/micamp | Guitar-TECHS P3 music, 12 takes each | Notes from MIDI (`string: null`), shifted by guitar-live-notes' `alignment_seconds` estimate. |
+| guitar-techs/singlenotes-di, guitar-techs/singlenotes-micamp | Guitar-TECHS P1 isolated single notes, one long take each | Notes from MIDI, aligned the same way. |
 | lab | The four in-repo takes from `apps/ios/prototypes/regression.py` | No timed labels yet: expected note sequence (with octaves), expected chord subsequence, stray-note limit. |
 
 GuitarSet hex pickup audio is not prepared (several GB more; a follow-up). music-theory-core chord ids
@@ -113,7 +113,7 @@ No dataset audio or prepared labels are committed; they stay in the cache folder
 | `fastlane` | The Python fast-lane reference, `apps/ios/prototypes/fastlane_reference.py`, imported in place. | Notes (`note_events`), shown chords (`chord_stream`), f0 (`yin` on the newest 4096 samples every 2048-sample hop; time = window end). |
 | `glnotes` | guitar-live-notes' packaged model: `glnotes detect <wav> --model-dir <root>/exports --threshold 0.82`. 0.82 is its max-validation-F1 operating point (the packaged 0.98 is precision-first and scores ~3% F1). A reference row, not a target. | Notes only. |
 
-The C++ `core/listen` detector joins after F09 as a `cpp` detector.
+The C++ core/listen detector joins after F09 as a `cpp` detector.
 
 ## Metrics
 
@@ -164,7 +164,7 @@ To refresh the baselines after a deliberate detection change: run the full `scor
 ## Q08b guided recorder (design)
 
 Not built yet (branch `Q08b-guided-recorder`, when Todd wants to record). It adds Todd's own labeled takes as new
-`lab/phone` and `lab/di` sources.
+lab/phone and lab/di sources.
 
 - **Where**: a small Mac tool first, recording the Scarlett direct input and the phone mic at once. A GS Lab screen
   on the phone can reuse the same prompt list later.
