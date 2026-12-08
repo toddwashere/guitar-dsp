@@ -162,11 +162,9 @@ The Piper binary (~30 MB) and voice (~63 MB) are NOT committed. Fetch them once:
 ./scripts/fetch_piper.sh
 ```
 
-This downloads:
-- `assets/piper/piper` — the Piper CLI binary
-- `assets/piper/voices/en_US-amy-medium.onnx` — voice model + `.json` metadata
+This downloads the Piper CLI binary and the `en_US-amy-medium` voice model (`.onnx` plus its `.json` metadata) into a `piper` folder under `assets/` (git-ignored, created by the script).
 
-The CMake post-build asset copy picks these up automatically and includes them in the .app bundle's `Contents/Resources/assets/piper/`. If you skip this step, scenes that declare `"source": "piper"` will fall back to their declared `tts.fallback` (typically prebaked or apple) — the app works, just without the Piper voice.
+The CMake post-build asset copy picks these up automatically and puts them in the .app bundle's Resources folder. If you skip this step, scenes that declare `"source": "piper"` will fall back to their declared `tts.fallback` (typically prebaked or apple) — the app works, just without the Piper voice.
 
 ### Fallback chain
 
