@@ -349,7 +349,8 @@ def detector_section(name, det):
     if failed:
         lines += [f"Clips without results ({len(failed)}, left out of the scores below):", ""]
         lines += [f"- {problem}" for problem in failed[:20]]
-        lines += [f"- … and {len(failed) - 20} more" if len(failed) > 20 else "", ""]
+        lines += [f"- … and {len(failed) - 20} more"] if len(failed) > 20 else []
+        lines.append("")
     elif det["reason"]:
         lines += [f"Problems: {det['reason']}", ""]
     rows = [(s, sub, scores) for s, subs in det["sources"].items() for sub, scores in subs.items()]
