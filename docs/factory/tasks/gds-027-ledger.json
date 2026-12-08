@@ -196,8 +196,21 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 3,
-      "note": "test-selection: requested=affected effective=affected quick=true changed=10 selected=unknown fallback=none head=f5151d52bf0d126a3e80c314e51f93362ba43104\nwaited 19m for a test slot",
-      "at": "2026-12-08T09:09:22.560Z"
+      "at": "2026-12-08T09:09:22.560Z",
+      "note": "test-selection: requested=affected effective=affected quick=true changed=10 selected=unknown fallback=none head=f5151d52bf0d126a3e80c314e51f93362ba43104\nwaited 19m for a test slot"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 0,
+      "note": "conflicts: AGENTS.md, docs/plans/README.md",
+      "cause": {
+        "source": "gate",
+        "category": "conflict",
+        "signature": "push: conflicts: AGENTS.md, docs/plans/README.md"
+      },
+      "at": "2026-12-08T09:09:49.017Z"
     }
   ]
 }
