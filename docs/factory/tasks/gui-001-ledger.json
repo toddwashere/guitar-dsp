@@ -219,6 +219,49 @@
       "verdict": "pass",
       "round": 5,
       "at": "2026-12-08T07:28:46.920Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T16:47:10.872Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T17:40:34.851Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T17:40:34.875Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T17:40:34.900Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T17:40:34.917Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "note": "test-selection: requested=full effective=full changed=26 selected=unknown fallback=none head=89eea40f322844ddd04dd316ffa83b2d62b662dd\nwaited 6m for a test slot",
+      "at": "2026-12-08T17:40:34.933Z"
     }
   ]
 }
