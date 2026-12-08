@@ -44,7 +44,6 @@ This changes content metadata, bundled content metadata, and UI copy. It does no
 - `tools/kitbuilder/validate.py`
 - `scripts/tests/test_content_licence_policy.py`
 - `src/app/SimpleView.cpp`, `src/app/CMakeLists.txt`, and any focused About/kit-info view files
-- `assets/legal/content-licence.md` (packaged copy of the draft licence used by standalone, AU, and iPhone bundles)
 - `assets/kits/**/*.gspeak` and factory-rig `.gspeak` manifests only, with audio bytes unchanged
 - the existing app asset/resource manifest needed to package the legal document
 
