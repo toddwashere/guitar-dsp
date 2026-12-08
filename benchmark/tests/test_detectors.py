@@ -36,6 +36,17 @@ class DetectorsTest(unittest.TestCase):
         self.assertIn("not available", out.reason)
         self.assertEqual((out.notes, out.chords, out.f0), ([], [], []))
 
+    def test_detector_that_raises_on_a_clip_becomes_a_failed_result(self):
+        # Prevents one detector bug (fastlane_reference raises on a NaN pitch) aborting the whole benchmark run.
+        def broken(path):
+            raise ValueError("cannot convert float NaN to integer")
+
+        with mock.patch.dict(detectors.DETECTORS, {"fastlane": broken}):
+            out = detectors.run("fastlane", Path("/tmp/clip.wav"))
+        self.assertFalse(out.available)
+        self.assertIn("clip.wav", out.reason)
+        self.assertIn("NaN", out.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

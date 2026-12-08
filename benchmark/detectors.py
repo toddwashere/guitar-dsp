@@ -108,4 +108,9 @@ DETECTORS = {"fastlane": fastlane, "glnotes": glnotes}
 
 
 def run(name, path):
-    return DETECTORS[name](path)
+    """A detector that raises on a clip (a bug in the detector under test) yields a failed result, not a crash."""
+    try:
+        return DETECTORS[name](path)
+    except Exception as error:  # noqa: BLE001 - any detector bug is a measured outcome
+        return DetectorOutput(available=False, reason=f"{name} failed on {Path(path).name}: "
+                                                      f"{type(error).__name__}: {error}")

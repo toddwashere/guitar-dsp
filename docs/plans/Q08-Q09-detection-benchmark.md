@@ -50,12 +50,12 @@ Create: `benchmark/**`. Modify: `scripts/ci/local.sh` (quick score, non-blocking
 
 ## Tasks
 
-- [ ] 1. Read guitar-live-notes (README, DATA_LICENCES.md, `src/glnotes/` guitarset, guitar_techs, evaluate); copy the needed modules into `benchmark/` with the MIT notice and source commit; record dataset licences and credits in `benchmark/README.md`.
-- [ ] 2. Dataset preparation using the copied code (or an existing local guitar-live-notes data folder); lab takes labeled from their known content (regression.py expectations).
-- [ ] 3. Metrics and scoring CLI with unit tests on tiny synthetic cases.
-- [ ] 4. Wire the Python reference detector; run full; save baseline; write the report.
-- [ ] 5. `targets.json`; quick subset in local CI (non-blocking).
-- [ ] 6. Q08b design notes in the README.
+- [x] 1. Read guitar-live-notes (README, DATA_LICENCES.md, `src/glnotes/` guitarset, guitar_techs, evaluate); copy the needed modules into `benchmark/` with the MIT notice and source commit; record dataset licences and credits in `benchmark/README.md`.
+- [x] 2. Dataset preparation using the copied code (or an existing local guitar-live-notes data folder); lab takes labeled from their known content (regression.py expectations).
+- [x] 3. Metrics and scoring CLI with unit tests on tiny synthetic cases.
+- [x] 4. Wire the Python reference detector; run full; save baseline; write the report.
+- [x] 5. `targets.json`; quick subset in local CI (non-blocking).
+- [x] 6. Q08b design notes in the README.
 
 ## Acceptance criteria
 

@@ -345,9 +345,13 @@ def render_report(result, targets, baseline=None):
 
 def detector_section(name, det):
     lines = [f"## Detector: {name}", ""]
-    if det["reason"]:
-        lines += [f"Problems: {det['reason']}" + (f" (and {sum(map(len, det['failedClips'].values())) - 1} more)"
-                                                   if sum(map(len, det["failedClips"].values())) > 1 else ""), ""]
+    failed = [f"{source}/{problem}" for source, problems in det["failedClips"].items() for problem in problems]
+    if failed:
+        lines += [f"Clips without results ({len(failed)}, left out of the scores below):", ""]
+        lines += [f"- {problem}" for problem in failed[:20]]
+        lines += [f"- … and {len(failed) - 20} more" if len(failed) > 20 else "", ""]
+    elif det["reason"]:
+        lines += [f"Problems: {det['reason']}", ""]
     rows = [(s, sub, scores) for s, subs in det["sources"].items() for sub, scores in subs.items()]
     groups = metrics.PATTERN_GROUPS
     lines += ["### Notes (exact pitch, 50 ms onset)", "",
@@ -419,9 +423,9 @@ def baseline_refusal(result, prepared_sources):
         return "a full baseline needs prepared data (run benchmark/prepare.py)"
     for name, det in result["detectors"].items():
         for source in prepared_sources:
-            if det["failedClips"].get(source) or source not in det["sources"]:
+            if source not in det["sources"]:
                 problem = (det["failedClips"].get(source) or ["no results"])[0]
-                return f"{name} has no complete results on {source}: {problem}"
+                return f"{name} produced no results on {source}: {problem}"
     return None
 
 

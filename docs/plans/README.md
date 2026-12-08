@@ -47,7 +47,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | T01, T03 | [music-theory-core: shared data and test vectors](T01-T03-theory-kit-data.md) | Approved | | in `~/GIT/music-theory-core`: `T01-data-and-vectors` | mtc-002 |
 | T01b | guitar-dsp adds music-theory-core as a submodule (in the T01 plan) | Approved (after T01) | T01, F01 | `T01b-theory-submodule` | gds-015 |
 | T02 | helpcalc reads the JSON (in the helpcalc repo; see the T01 plan) | Approved (after T01) | T01 | in helpcalc |  |
-| Q08, Q09 | [Detection benchmark and accuracy targets](Q08-Q09-detection-benchmark.md) | Approved | F01 | `Q08a-benchmark-harness` | gds-016 |
+| Q08, Q09 | [Detection benchmark and accuracy targets](Q08-Q09-detection-benchmark.md) | Q08a + Q09 Done; Q08b (guided recorder) to come | F01 | `Q08a-benchmark-harness` | gds-016 |
 | F09 | [Port the fast lane to C++](F09-listen-fast-lane-cpp.md) | Approved | F06, F08, Q08a preferred | `F09-listen-fast-lane` | gds-017 |
 | F10 | [Port fretboard, chord shapes and takes to C++](F10-takes-fretboard-cpp.md) | Approved | F09 | `F10-takes-fretboard` | gds-018 |
 | G08–G10 | [Rig engine, effect blocks, rig editor and NAM](G08-G10-rig-engine.md) | Approved | F07b, F11; G09 also G24c | `G08a-rig-format-and-blocks`, then `G08b`, `G10a`, `G10b`, `G09`, `G08c` | gds-031 |
