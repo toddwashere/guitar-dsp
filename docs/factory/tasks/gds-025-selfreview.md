@@ -17,7 +17,7 @@ Conclusion: concurrent audio/UI callers do not share new mutable state.
 ## Hangs and timeouts
 
 The implementation adds no spawn, network call, or wait. Loading the bundled text is a bounded local file read and is
-only initiated by a user-facing menu action.
+only initiated by a user action (the About button or the kit menu item), both on the message thread.
 
 Conclusion: no new unbounded operation.
 
@@ -32,5 +32,8 @@ Conclusion: old manifests remain readable, and stale source rights are not confu
 
 The full text is resolved through `AssetLocator` from `assets/legal/content-licence.md`, which is copied by the existing
 runtime asset step for standalone, AU, and iPhone paths. No new environment variable or service is used.
+
+The packaged copy and `docs/legal/content-licence.md` are two files; `test_packaged_content_licence_matches_the_docs_copy`
+fails if they drift. Verified the Release standalone bundle contains `Resources/assets/legal/content-licence.md`.
 
 Conclusion: packaging follows the repository's existing asset-root configuration.
