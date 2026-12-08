@@ -345,8 +345,16 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 4,
-      "note": "test-selection: requested=full effective=full changed=33 selected=unknown fallback=none head=4476a682cc8854c943b78f41ff24d5eacdcadef6",
-      "at": "2026-12-08T19:45:37.610Z"
+      "at": "2026-12-08T19:45:37.610Z",
+      "note": "test-selection: requested=full effective=full changed=33 selected=unknown fallback=none head=4476a682cc8854c943b78f41ff24d5eacdcadef6"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "700f040281c64ab0cb21cd054de0330d2710a1e4",
+      "at": "2026-12-08T19:45:38.644Z"
     }
   ],
   "premergeFindings": [
