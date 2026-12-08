@@ -1,0 +1,219 @@
+{
+ "annotations": [
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "0"
+   },
+   "data": {
+    "time": [
+     0.5,
+     0.51,
+     0.52,
+     0.53
+    ],
+    "duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ],
+    "value": [
+     {
+      "voiced": true,
+      "index": 0,
+      "frequency": 110.0
+     },
+     {
+      "voiced": true,
+      "index": 0,
+      "frequency": 110.2
+     },
+     {
+      "voiced": false,
+      "index": 0,
+      "frequency": 110.1
+     },
+     {
+      "voiced": true,
+      "index": 0,
+      "frequency": 110.3
+     }
+    ],
+    "confidence": [
+     null,
+     null,
+     null,
+     null
+    ]
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "0"
+   },
+   "data": [
+    {
+     "time": 0.5,
+     "duration": 1.0,
+     "value": 45.02,
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "1"
+   },
+   "data": {
+    "time": [],
+    "duration": [],
+    "value": [],
+    "confidence": []
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "1"
+   },
+   "data": []
+  },
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "2"
+   },
+   "data": {
+    "time": [],
+    "duration": [],
+    "value": [],
+    "confidence": []
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "2"
+   },
+   "data": [
+    {
+     "time": 2.0,
+     "duration": 0.5,
+     "value": 50.1,
+     "confidence": null
+    },
+    {
+     "time": 0.5,
+     "duration": 0.25,
+     "value": 49.9,
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "3"
+   },
+   "data": {
+    "time": [],
+    "duration": [],
+    "value": [],
+    "confidence": []
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "3"
+   },
+   "data": []
+  },
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "4"
+   },
+   "data": {
+    "time": [],
+    "duration": [],
+    "value": [],
+    "confidence": []
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "4"
+   },
+   "data": []
+  },
+  {
+   "namespace": "pitch_contour",
+   "annotation_metadata": {
+    "data_source": "5"
+   },
+   "data": {
+    "time": [],
+    "duration": [],
+    "value": [],
+    "confidence": []
+   }
+  },
+  {
+   "namespace": "note_midi",
+   "annotation_metadata": {
+    "data_source": "5"
+   },
+   "data": []
+  },
+  {
+   "namespace": "chord",
+   "annotation_metadata": {
+    "data_source": ""
+   },
+   "data": [
+    {
+     "time": 0.0,
+     "duration": 2.0,
+     "value": "D#:maj",
+     "confidence": null
+    },
+    {
+     "time": 2.0,
+     "duration": 2.0,
+     "value": "G#:maj",
+     "confidence": null
+    }
+   ]
+  },
+  {
+   "namespace": "chord",
+   "annotation_metadata": {
+    "data_source": "Semi-automatic chord transcription with manual verification"
+   },
+   "data": [
+    {
+     "time": 0.0,
+     "duration": 2.0,
+     "value": "D#:maj6(2)/5",
+     "confidence": null
+    },
+    {
+     "time": 2.0,
+     "duration": 2.0,
+     "value": "G#:7/1",
+     "confidence": null
+    }
+   ]
+  }
+ ],
+ "file_metadata": {
+  "title": "05_Tiny1-100-E_comp",
+  "duration": 4.0,
+  "jams_version": "0.3.1"
+ }
+}
