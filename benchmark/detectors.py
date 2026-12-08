@@ -22,6 +22,18 @@ GLNOTES_TIMEOUT = 900
 F0_WINDOW = 4096
 F0_HOP = 2048
 NAMES = ("fastlane", "glnotes")
+# Sample rates each detector is valid at. The fast lane is tuned at 48 kHz and the prepared data is 44.1/48 kHz;
+# glnotes accepts its HOST_RATES (guitar-live-notes src/glnotes/stream.py). Anything else → "not available".
+SUPPORTED_RATES = {"fastlane": (44100, 48000), "glnotes": (16000, 44100, 48000, 88200, 96000)}
+
+
+def unsupported_rate(name, path):
+    """The not-available result when `path`'s sample rate is outside `name`'s supported rates, else None."""
+    rate = soundfile.info(str(path)).samplerate
+    if rate in SUPPORTED_RATES[name]:
+        return None
+    supported = ", ".join(str(r) for r in SUPPORTED_RATES[name])
+    return not_available(f"{name} does not support {rate} Hz audio (supported: {supported} Hz)")
 
 
 @dataclass
@@ -57,6 +69,9 @@ def fastlane_module():
 
 
 def fastlane(path):
+    unsupported = unsupported_rate("fastlane", path)
+    if unsupported:
+        return unsupported
     reference = fastlane_module()
     x, sr = load_audio(path)
     f0 = []
@@ -82,6 +97,9 @@ def glnotes(path, threshold=GLNOTES_THRESHOLD):
     exe = glnotes_executable()
     if not (exe.is_file() and os.access(exe, os.X_OK)):
         return not_available(f"{exe} not found")
+    unsupported = unsupported_rate("glnotes", path)
+    if unsupported:
+        return unsupported
     command = [str(exe), "detect", str(path), "--model-dir", str(glnotes_root() / "exports"),
                "--threshold", str(threshold)]
     try:

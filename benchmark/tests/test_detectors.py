@@ -36,6 +36,23 @@ class DetectorsTest(unittest.TestCase):
         self.assertIn("not available", out.reason)
         self.assertEqual((out.notes, out.chords, out.f0), ([], [], []))
 
+    def test_unsupported_sample_rate_is_reported_not_available(self):
+        # Prevents a 22050 Hz clip being scored by detectors tuned for 44.1/48 kHz (invalid benchmark results).
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "low.wav"
+            soundfile.write(path, np.zeros(22050), 22050, subtype="PCM_16")
+            exe = Path(tmp) / ".venv" / "bin" / "glnotes"
+            exe.parent.mkdir(parents=True)
+            exe.write_text("#!/bin/sh\necho time,midi\necho 0.5,60\n")
+            exe.chmod(0o755)
+            with mock.patch.dict(os.environ, {"GLNOTES_ROOT": tmp}):
+                outs = {name: detectors.run(name, path) for name in detectors.NAMES}
+        for name, out in outs.items():
+            self.assertFalse(out.available, name)
+            self.assertTrue(out.reason.startswith("not available:"), out.reason)
+            self.assertIn("22050", out.reason)
+            self.assertEqual((out.notes, out.chords, out.f0), ([], [], []))
+
     def test_detector_that_raises_on_a_clip_becomes_a_failed_result(self):
         # Prevents one detector bug (fastlane_reference raises on a NaN pitch) aborting the whole benchmark run.
         def broken(path):
