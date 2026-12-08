@@ -21,6 +21,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | 7. Detection quality | Q10 single notes, Q11 chords, R05/R06 Guitar Live Notes (R07 held) | Approved 2026-12-07 |
 | 8. Get it to real users | G22 TestFlight (Beta 0 after B03 + G25), G21 AUv3, L02 privacy and store rules, Q05 diagnostics, Q06 device checklists, G06 kit library (F14, G15 later) | Approved 2026-12-07 |
 | 9. Websites | `guitar-speech-web` W01 (static V1), `fret-bard-web` FW01 (coming soon); plans live in those repos | Approved 2026-12-07 |
+| 10. Automated QA | Q13 (with Q01–Q04, K02): render sweep, real-time safety, listening regression, fuzzing, app and plugin smoke tests, screen checks, licence ledger, QA report with bug cards | Approved 2026-12-07 |
 
 ## Plans
 
@@ -65,6 +66,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | Q05 | [Crash reports and diagnostics (swappable)](Q05-diagnostics.md) | Approved | F08 | `Q05-diagnostics` | gds-040 |
 | Q06 | [Manual device checklists](Q06-device-checklists.md) | Approved | | `Q06-device-checklists` | gds-027 |
 | G06 | [Kit library: every kit bundled](G06-kit-library.md) | Approved | F05, F11; G24c for the browser | `G06a-bundle-all-kits`, then `G06b-kit-browser` | gds-041 |
+| Q13 (Q01–Q04, K02) | [Automated QA that runs without Todd](Q13-automated-qa.md) | Approved | per step: F03, F07a/b, F09, Q08a, F11, F05, G24b/c | `Q13a-render-sweep`, then `Q13b`… | gds-042 |
 | F14, G15 | Live/Songs to JUCE; set mode and foot control | Later (after the first beta) | | | |
 
 **CI is local only** (`scripts/ci/local.sh`, D39). Nothing runs on GitHub Actions. `RUNNER-PROMPT.md` is the older single-agent runner; Fabrica replaces it (D52).
