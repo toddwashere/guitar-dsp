@@ -49,22 +49,22 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | Q08, Q09 | [Detection benchmark and accuracy targets](Q08-Q09-detection-benchmark.md) | Approved | F01 | `Q08a-benchmark-harness` | gds-016 |
 | F09 | [Port the fast lane to C++](F09-listen-fast-lane-cpp.md) | Approved | F06, F08, Q08a preferred | `F09-listen-fast-lane` | gds-017 |
 | F10 | [Port fretboard, chord shapes and takes to C++](F10-takes-fretboard-cpp.md) | Approved | F09 | `F10-takes-fretboard` | gds-018 |
-| G08–G10 | [Rig engine, effect blocks, rig editor and NAM](G08-G10-rig-engine.md) | Approved | F07b, F11; G09 also G24c | `G08a-rig-format-and-blocks`, then `G08b`, `G10a`, `G10b`, `G09`, `G08c` | |
-| G05 | [Kit player v2: finish and harden](G05-kit-player-v2.md) | Approved | F07e, F09, Q08a | `G05-kit-player-v2` | |
-| G07 | [Capture and loop: a real looper](G07-capture-loop.md) | Approved | F07f; F10 for saving | `G07a-looper-core`, then `G07b`… | |
-| G12 | [Digital talk box](G12-talk-box.md) | Approved | G08a; G12b also G25 | `G12a-vowel-talk-box`, then `G12b-mic-talk-box` | |
-| Q10 | [Single-note detection to target](Q10-note-detection.md) | Approved | F09, Q08a | `Q10a-note-baseline`, then one per fix | |
-| Q11 | [Theory-informed chord detection](Q11-chord-detection.md) | Approved | F09, Q08a, T01b | `Q11a-chord-baseline`, then `Q11b`… | |
-| R05, R06 | [Guitar Live Notes: operating point and saved-take transcription](R05-R07-live-notes-model.md) | Approved (R06b after G07d and F10) | gln-002, Q08a | in `~/GIT/guitar-live-notes`: `R05-operating-point`, `R06a-offline-transcription`; here: `R06b-take-transcription` | |
+| G08–G10 | [Rig engine, effect blocks, rig editor and NAM](G08-G10-rig-engine.md) | Approved | F07b, F11; G09 also G24c | `G08a-rig-format-and-blocks`, then `G08b`, `G10a`, `G10b`, `G09`, `G08c` | gds-031 |
+| G05 | [Kit player v2: finish and harden](G05-kit-player-v2.md) | Approved | F07e, F09, Q08a | `G05-kit-player-v2` | gds-032 |
+| G07 | [Capture and loop: a real looper](G07-capture-loop.md) | Approved | F07f; F10 for saving | `G07a-looper-core`, then `G07b`… | gds-033 |
+| G12 | [Digital talk box](G12-talk-box.md) | Approved | G08a; G12b also G25 | `G12a-vowel-talk-box`, then `G12b-mic-talk-box` | gds-034 |
+| Q10 | [Single-note detection to target](Q10-note-detection.md) | Approved | F09, Q08a | `Q10a-note-baseline`, then one per fix | gds-035 |
+| Q11 | [Theory-informed chord detection](Q11-chord-detection.md) | Approved | F09, Q08a, T01b | `Q11a-chord-baseline`, then `Q11b`… | gds-036 |
+| R05, R06 | [Guitar Live Notes: operating point and saved-take transcription](R05-R07-live-notes-model.md) | Approved (R06b after G07d and F10) | gln-002, Q08a | in `~/GIT/guitar-live-notes`: `R05-operating-point`, `R06a-offline-transcription`; here: `R06b-take-transcription` | gln-004 (R05, R06a), gds-037 (R06b) |
 | R07 | Live model-assisted pitch (in the R05–R07 plan) | Held until Q10's final report | Q10 | | |
 | G01, G04 | iOS app shell; Mac app and AU on the new structure | Covered by F06, F07, G24, G25 (D58) | | | |
-| K01 | [Content licence policy](K01-content-licence.md) | Approved | | `K01-content-licence` | |
-| G22 | [TestFlight beta pipeline](G22-testflight-beta.md) | Approved | B03, G25 (Beta 0); L02, Q05, Q06, G06 (external) | `G22a-release-script`, then `G22b`… | |
-| G21 | [AUv3 on Mac and iPhone, tested in real hosts](G21-auv3-mac-ios.md) | Approved | F06, F07, B03 | `G21-auv3` | |
-| L02 | [Privacy policy and App Store privacy rules](L02-privacy-and-store-rules.md) | Approved | | `L02-privacy` | |
-| Q05 | [Crash reports and diagnostics (swappable)](Q05-diagnostics.md) | Approved | F08 | `Q05-diagnostics` | |
-| Q06 | [Manual device checklists](Q06-device-checklists.md) | Approved | | `Q06-device-checklists` | |
-| G06 | [Kit library: every kit bundled](G06-kit-library.md) | Approved | F05, F11; G24c for the browser | `G06a-bundle-all-kits`, then `G06b-kit-browser` | |
+| K01 | [Content licence policy](K01-content-licence.md) | Approved | | `K01-content-licence` | gds-025 |
+| G22 | [TestFlight beta pipeline](G22-testflight-beta.md) | Approved | B03, G25 (Beta 0); L02, Q05, Q06, G06 (external) | `G22a-release-script`, then `G22b`… | gds-038 |
+| G21 | [AUv3 on Mac and iPhone, tested in real hosts](G21-auv3-mac-ios.md) | Approved | F06, F07, B03 | `G21-auv3` | gds-039 |
+| L02 | [Privacy policy and App Store privacy rules](L02-privacy-and-store-rules.md) | Approved | | `L02-privacy` | gds-026 |
+| Q05 | [Crash reports and diagnostics (swappable)](Q05-diagnostics.md) | Approved | F08 | `Q05-diagnostics` | gds-040 |
+| Q06 | [Manual device checklists](Q06-device-checklists.md) | Approved | | `Q06-device-checklists` | gds-027 |
+| G06 | [Kit library: every kit bundled](G06-kit-library.md) | Approved | F05, F11; G24c for the browser | `G06a-bundle-all-kits`, then `G06b-kit-browser` | gds-041 |
 | F14, G15 | Live/Songs to JUCE; set mode and foot control | Later (after the first beta) | | | |
 
 **CI is local only** (`scripts/ci/local.sh`, D39). Nothing runs on GitHub Actions. `RUNNER-PROMPT.md` is the older single-agent runner; Fabrica replaces it (D52).
