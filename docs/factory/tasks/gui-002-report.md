@@ -3,46 +3,50 @@ Card: gui-002 · Branch: `factory/gui-002-b03-preflight-inventory-app-bundle-id-
 
 ## What changed and why
 
-Created the B03 preflight inventory for `gds-008`. It records all 133 matches from the exact search plus 15 supplemental lowercase/hyphen compatibility/content references, approved bundle/display values, persistence and install locations, and names intentionally deferred to F06. No product code, configuration, existing documentation, installed app, user data, or bundled content was changed.
+Created the B03 preflight inventory for `gds-008`. It records the exact and supplemental name searches, approved product and bundle values, persistence/install locations, and the internal names deferred to F06. No product code, application configuration, existing documentation, installed app, user data, bundled content, or source plan was changed.
 
 ## What to check
 
-- [ ] Confirm the complete exact-search and supplemental tables are useful input for `gds-008`.
-- [ ] Confirm D40–D42/D44 and stable serialized-ID/content exceptions are preserved.
-- [ ] Confirm the one-time data-folder move and old AU cleanup/rescan notes are clear.
-
-Research artifact: `docs/research/gui-002-b03-rename-inventory.md` (latest research commit on this branch).
+- [ ] Confirm the exact-search and supplemental tables are complete and useful input for `gds-008`.
+- [ ] Confirm D40–D42/D44, stable serialized-ID, and bundled-content exceptions are preserved.
+- [ ] Confirm the manual data-folder move explicitly has no automatic migration or fallback.
+- [ ] Confirm the old AU component cleanup and Logic rescan note are clear.
 
 ## Verdicts
 
 | Gate | Verdict | Round | Notes |
 |---|---|---|---|
-| push | pass | 0 | Local delivery preparation passed; latest ledger note `432b25648d18b9020bb96e89bdeba3c6e819d823`. |
+| push | pass | 0 | Local delivery preparation passed at `de4a6a7cb35f7e32961a6e13e67bd063b75c3559`. |
 | risk | pass | 0 | Low risk: no risk signals. |
-| blind-tests | pass | 0 | No blind tests required for this research card. |
+| blind-tests | pass | 2 | No blind tests required for this research card. |
+| premerge-review | fail | 1 | Historical review findings were corrected in the research report; this research card does not run a review stage. |
 | preview | skipped | 0 | Preview is off for this project. |
 
 ## Fixed
 
-- Added the explicit D42 no-migration decision, one-time folder move, and accepted old-data loss.
-- Corrected the JUCE iPhone app ID versus AUv3 extension ID and added the approved Mac AUv2 component ID.
-- Added an explicit F06 handoff list and a statement of the research card's no-change boundary.
+- Made D42's no-migration decision explicit: only a one-time manual `mv` is documented, with no automatic migration, old-folder fallback, or compatibility lookup.
+- Corrected the JUCE iPhone standalone ID versus the AUv3 extension ID and recorded the approved Mac AUv2 component ID.
+- Added a consolidated F06 handoff list and the explicit no-change boundary required by the acceptance criteria.
 
-## Found, not fixed
-
-none
-
-## Conflicts
+## Found, not fixed (with reasons)
 
 none
 
-## Declined
+## Conflicts for you to decide
+
+none
+
+## Declined as out of scope
 
 none
 
 ## Noticed, pre-existing
 
 none
+
+## Soft gates
+
+Preview skipped because preview is off for this project.
 
 ## Blind tests
 
@@ -54,26 +58,27 @@ Break-it: off
 
 ## Verification evidence
 
-Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · coverage 0/10 (informational, not a gate)
+Trust: 50/100 (Low) · gates 40/40 · criteria 0/30 · review 10/20 · coverage 0/10 (informational, not a gate)
 
 ### Checks
 
 | Gate | Kind | Verdict | Round | Note |
 |---|---|---|---|---|
-| push | hard | pass | 0 | 432b25648d18b9020bb96e89bdeba3c6e819d823 |
 | risk (optional) | soft | pass | 0 | low: no risk signals |
-| blind-tests (optional) | hard | pass | 0 |  |
+| premerge-review (optional) | hard | fail | 1 | reviewer=claude sha=913f742ba88f0db2bae981a65250cbcada4f42bd builder=codex mode=ordinary protected=[] findingsVersion=1 |
+| blind-tests (optional) | hard | pass | 2 |  |
+| push | hard | pass | 0 | de4a6a7cb35f7e32961a6e13e67bd063b75c3559 |
 | preview (optional) | soft | skipped | 0 | preview is off |
 
 ### Acceptance criteria
 
 | # | Criterion | Verdict | Proof | Screenshots |
 |---|---|---|---|---|
-| 1 | The report `docs/research/gui-002-b03-rename-inventory.md` contains the required sections `Question`, `Summary`, `Findings`, `Recommendatio… | not-run | — |  |
-| 2 | The report records every tracked match from the exact B03 search command on local `main` (`grep -rn "Guitar Speak\\\|guitarspeak\\\|GuitarSpe… | not-run | — |  |
-| 3 | The report separately inventories app/product settings and approved target values: CMake Mac and iOS bundle IDs, SwiftUI lab bundle ID and … | not-run | — |  |
-| 4 | The report maps persistence and install locations, including Application Support, logs, caches, iPhone container/Files paths, and the old-c… | not-run | — |  |
-| 5 | The report gives `gds-008` an actionable implementation checklist and an explicit F06 handoff list for internal names, while confirming tha… | not-run | — |  |
+| 1 | Required report sections are present. | not-run | — |  |
+| 2 | Exact and supplemental tracked-reference inventories are recorded. | not-run | — |  |
+| 3 | Product settings, bundle IDs, display names, AU codes, and document identifiers are recorded. | not-run | — |  |
+| 4 | Persistence and install locations, cleanup, and no-migration decision are recorded. | not-run | — |  |
+| 5 | The `gds-008` checklist, explicit F06 handoff, and no-change boundary are recorded. | not-run | — |  |
 
 ### Coverage
 
@@ -82,7 +87,7 @@ Changed-line coverage: not measured
 ### Review
 
 - Open findings: blocker 0, major 0, minor 0, nit 0
-- Fixed during review: blocker 0, major 0, minor 0, nit 0
+- Fixed during review: blocker 0, major 3, minor 0, nit 0
 
 ### Gaps
 
