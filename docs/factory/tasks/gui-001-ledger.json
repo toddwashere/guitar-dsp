@@ -76,6 +76,13 @@
       "verdict": "pass",
       "round": 1,
       "at": "2026-12-07T22:53:23.060Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 1,
+      "at": "2026-12-08T00:39:45.424Z"
     }
   ]
 }
