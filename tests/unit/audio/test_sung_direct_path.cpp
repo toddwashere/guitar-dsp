@@ -28,12 +28,22 @@ TEST_CASE("SungDirectPath produces non-silent output after an onset",
     // setGrainsForBank now runs WORLD analysis + pre-render on a
     // background thread. Wait for it to finish before driving audio
     // through process() (the audio thread emits silence while loading).
-    const auto deadline = std::chrono::steady_clock::now()
-                        + std::chrono::seconds(60);
+    const auto start    = std::chrono::steady_clock::now();
+    const auto deadline = start + std::chrono::seconds(60);
+    const auto elapsedSecs = [start] {
+        return std::chrono::duration<double>(
+                   std::chrono::steady_clock::now() - start).count();
+    };
     while (p.loadState() != SungDirectPath::LoadState::Ready) {
-        REQUIRE(std::chrono::steady_clock::now() < deadline);
+        if (std::chrono::steady_clock::now() >= deadline)
+            FAIL("SungDirectPath pre-render setup timed out after "
+                 << elapsedSecs() << " s at " << p.loadProgressPercent()
+                 << "% (state " << static_cast<int>(p.loadState()) << ")");
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
+    const double setupSecs = elapsedSecs();
+    WARN("SungDirectPath setup took " << setupSecs << " s");
+    INFO("setup took " << setupSecs << " s");
 
     // Drain bank-swap, then strike.
     std::vector<float> in(256, 0.0f), out(256, 0.0f);
