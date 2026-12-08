@@ -1,6 +1,6 @@
 # Q06: Manual device checklists
 
-**Status:** Approved
+**Status:** Done
 **Roadmap item:** Q06 · **Size:** S · **App:** Both
 **Depends on:** none (grows as features land) · **Branch:** `Q06-device-checklists`
 
@@ -39,12 +39,12 @@ Modify: `AGENTS.md` (one line: add manual checks to `docs/qa/` checklists), `doc
 
 ## Tasks
 
-- [ ] Write both checklists from the existing plans' manual checks; results template and script; AGENTS.md line.
+- [x] Write both checklists from the existing plans' manual checks; results template and script; AGENTS.md line.
 
 ## Acceptance criteria
 
-- [ ] Script creates a results file with build info (test in `scripts/tests`).
-- [ ] Every Approved plan's manual checks appear in a checklist or are marked as one-time.
+- [x] Script creates a results file with build info (test in `scripts/tests`).
+- [x] Every Approved plan's manual checks appear in a checklist or are marked as one-time.
 - [ ] Second-agent review approves.
 
 ## Manual checks (for Todd)

@@ -64,7 +64,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | G21 | [AUv3 on Mac and iPhone, tested in real hosts](G21-auv3-mac-ios.md) | Approved | F06, F07, B03 | `G21-auv3` | gds-039 |
 | L02 | [Privacy policy and App Store privacy rules](L02-privacy-and-store-rules.md) | Approved | | `L02-privacy` | gds-026 |
 | Q05 | [Crash reports and diagnostics (swappable)](Q05-diagnostics.md) | Approved | F08 | `Q05-diagnostics` | gds-040 |
-| Q06 | [Manual device checklists](Q06-device-checklists.md) | Approved | | `Q06-device-checklists` | gds-027 |
+| Q06 | [Manual device checklists](Q06-device-checklists.md) | Done | | `Q06-device-checklists` | gds-027 |
 | G06 | [Kit library: every kit bundled](G06-kit-library.md) | Approved | F05, F11; G24c for the browser | `G06a-bundle-all-kits`, then `G06b-kit-browser` | gds-041 |
 | Q13 (Q01–Q04, K02) | [Automated QA that runs without Todd](Q13-automated-qa.md) | Approved | per step: F03, F07a/b, F09, Q08a, F11, F05, G24b/c | `Q13a-render-sweep`, then `Q13b`… | gds-042 |
 | F14, G15 | Live/Songs to JUCE; set mode and foot control | Later (after the first beta) | | | |

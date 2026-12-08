@@ -103,6 +103,7 @@ Skip UI snapshot tests, tests of trivial code and coverage targets. Anything tha
 - A second agent has reviewed it.
 - Docs touched by the change are updated (README, plan status, `apps/ios/README.md` if relevant).
 - Manual checks the plan lists are written in the PR for Todd.
+- A plan that adds a user-visible feature adds its manual checks to `docs/qa/smoke.md` or `docs/qa/full.md` (tagged `<PlanID>.<n>`), or to `docs/qa/one-time.md`.
 
 ## 10. Writing style (docs, UI text, PRs)
 
@@ -114,7 +115,7 @@ Short, plain sentences. Specific numbers and file names. UI copy follows the bra
 |---|---|
 | Install | `scripts/dev/init_submodules.sh` |
 | Typecheck | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
-| Lint | `python3 -m unittest scripts.tests.test_agents_commands scripts.tests.test_init_submodules scripts.tests.test_phase0_cleanup` |
+| Lint | `python3 -m unittest discover -s scripts/tests` |
 | Test | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build --output-on-failure --timeout 300 && cmake -B build-asan -S . -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGUITAR_DSP_ASAN=ON -DGUITAR_DSP_UBSAN=ON && cmake --build build-asan --target guitar_dsp_app_Standalone guitar_dsp_tests && ctest --test-dir build-asan --output-on-failure --timeout 300` |
 | Build | `cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF && cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests` |
 | Dev | `true` |

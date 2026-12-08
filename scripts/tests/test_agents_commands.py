@@ -101,6 +101,9 @@ class AgentsCommandsTest(unittest.TestCase):
         for label, cmd in self.commands.items():
             self.assertIsNone(re.search(r"\bp?npm\b", cmd), label)
 
+    def test_lint_row_runs_unittest_discovery(self):
+        self.assertIn("unittest discover -s scripts/tests", self.commands["lint"])
+
     def test_sanitizer_build_dir_is_gitignored(self):
         # Ask git itself, so a broader rule such as build*/ also counts.
         result = subprocess.run(
