@@ -98,8 +98,51 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "59e343f93ca77083ea78fe527ada00317b0f4ecb",
-      "at": "2026-12-08T22:11:06.066Z"
+      "at": "2026-12-08T22:11:06.066Z",
+      "note": "59e343f93ca77083ea78fe527ada00317b0f4ecb"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T22:51:31.126Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T22:51:48.622Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T22:51:48.640Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T22:51:48.659Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "at": "2026-12-08T22:51:48.688Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 2,
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=f4663254c43520af10794fc8171b759c41eb41c1\ntest-reuse: reused result from 26296b0fe24c at 2026-12-08T22:10:48.571Z",
+      "at": "2026-12-08T22:51:48.704Z"
     }
   ]
 }
