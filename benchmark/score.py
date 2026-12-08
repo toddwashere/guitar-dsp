@@ -326,7 +326,9 @@ def render_report(result, targets, baseline=None):
     if baseline is None:
         lines += [f"No saved {result['mode']} baseline yet (`benchmark/baselines/{result['mode']}.json`).", ""]
     else:
-        lines += [f"Baseline from {baseline['date']} at commit `{baseline['gitCommit']}`.", "",
+        same = (baseline["date"], baseline["gitCommit"]) == (result["date"], result["gitCommit"])
+        lines += [("This run is the saved baseline" if same else "Baseline")
+                  + f" from {baseline['date']} at commit `{baseline['gitCommit']}`.", "",
                   "| Target | Detector | Now | Baseline |", "|---|---|---|---|"]
         for target in targets:
             for n in names:
@@ -476,7 +478,10 @@ def main(argv=None):
             return 3
         args.baseline_dir.mkdir(parents=True, exist_ok=True)
         path = args.baseline_dir / f"{result['mode']}.json"
-        path.write_text(json.dumps(baseline_document(result), indent=2) + "\n", encoding="utf-8")
+        document = baseline_document(result)
+        path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+        report = render_report(result, targets, document)  # the saved report compares with the baseline it became
+        (args.out / "report.md").write_text(report, encoding="utf-8")
         if result["mode"] == "full":
             (args.baseline_dir.parent / "report.md").write_text(report, encoding="utf-8")
         print(f"baseline: {path}")

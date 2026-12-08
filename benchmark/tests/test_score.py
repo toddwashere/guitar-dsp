@@ -72,6 +72,26 @@ class ScoreRunTest(unittest.TestCase):
             result = json.loads((tmp / "out" / "scores.json").read_text(encoding="utf-8"))
             self.assertIn("guitar-techs/di", result["detectors"]["fastlane"]["sources"])
 
+    def test_saved_full_baseline_report_includes_the_baseline_comparison(self):
+        # Prevents the committed benchmark/report.md saying "No saved full baseline yet" for the run that is the baseline.
+        with tempfile.TemporaryDirectory() as name:
+            tmp = Path(name)
+            (tmp / "cache" / "audio" / "guitar-techs" / "di").mkdir(parents=True)
+            (tmp / "cache" / "labels" / "guitar-techs" / "di").mkdir(parents=True)
+            write_tone(tmp / "cache" / "audio" / "guitar-techs" / "di" / "P3_01.wav")
+            dump_clip({"schemaVersion": 1, "clip": "P3_01", "source": "guitar-techs/di", "chords": [],
+                       "notes": [{"onset": 0.5, "offset": 2.0, "midi": 57, "string": None}]},
+                      tmp / "cache" / "labels" / "guitar-techs" / "di" / "P3_01.json")
+            stub = {"glnotes": lambda path: score.detectors.DetectorOutput(notes=[(0.5, 57)])}
+            with mock.patch.dict(score.detectors.DETECTORS, stub):
+                code = self.run_score(tmp, "--detector", "all", "--save-baseline")
+            self.assertEqual(code, 0)
+            report = (tmp / "report.md").read_text(encoding="utf-8")
+            self.assertNotIn("No saved full baseline yet", report)
+            self.assertIn("This run is the saved baseline", report)
+            self.assertIn("| `draft_tab.note_onset_50ms_accuracy` | glnotes |", report)
+            self.assertEqual(report, (tmp / "out" / "report.md").read_text(encoding="utf-8"))
+
 
 class ReportTest(unittest.TestCase):
     def test_report_lists_every_target_with_pass_fail_or_na(self):
