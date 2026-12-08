@@ -128,6 +128,22 @@
       "verdict": "pass",
       "round": 2,
       "at": "2026-12-07T22:52:58.427Z"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T00:41:07.102Z",
+      "note": "de4a6a7cb35f7e32961a6e13e67bd063b75c3559"
+    },
+    {
+      "gate": "preview",
+      "kind": "soft",
+      "verdict": "skipped",
+      "round": 0,
+      "note": "preview is off",
+      "at": "2026-12-08T00:41:11.006Z"
     }
   ],
   "premergeFindings": [
