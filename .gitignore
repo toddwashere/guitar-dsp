@@ -99,3 +99,8 @@ probe_out/
 # Unzip "Guitar Speak Kits - Drums.zip" / "- Instruments.zip" here (see tools/kitbuilder/README.md).
 assets/kits/Drums/
 assets/kits/Instruments/
+
+# Detection benchmark (benchmark/README.md): run output and the uv environment. Dataset audio and prepared labels
+# live in ~/.cache/guitar-speech-bench, outside the repo.
+benchmark/out/
+benchmark/.venv/

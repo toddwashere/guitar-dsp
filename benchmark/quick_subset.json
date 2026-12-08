@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "description": "Fixed --quick subset: GuitarSet test clips (comp + solo, chosen for chord labels the majmin vocabulary can compare), one Guitar-TECHS P3 take on both paths, plus every lab take. Total audio including the lab takes must stay at or under maxSeconds.",
+  "maxSeconds": 180,
+  "detector": "fastlane",
+  "clips": [
+    {"source": "guitarset/mic", "clip": "05_Rock2-142-D_comp", "seconds": 27.0},
+    {"source": "guitarset/mic", "clip": "05_Rock1-130-A_solo", "seconds": 22.1},
+    {"source": "guitar-techs/di", "clip": "P3_11", "seconds": 21.1},
+    {"source": "guitar-techs/micamp", "clip": "P3_11", "seconds": 21.1}
+  ]
+}
