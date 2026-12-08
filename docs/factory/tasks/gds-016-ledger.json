@@ -291,6 +291,7 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 0,
+      "at": "2026-12-08T19:25:04.532Z",
       "findings": {
         "blocker": 0,
         "major": 1,
@@ -302,8 +303,50 @@
         "source": "gate",
         "category": "factory bug",
         "signature": "premerge-review: pre-merge review: The report is rendered before the newly saved baseline exists, so the committed full"
-      },
-      "at": "2026-12-08T19:25:04.532Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T19:29:52.830Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T19:45:37.525Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T19:45:37.545Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T19:45:37.576Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-08T19:45:37.595Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "note": "test-selection: requested=full effective=full changed=33 selected=unknown fallback=none head=4476a682cc8854c943b78f41ff24d5eacdcadef6",
+      "at": "2026-12-08T19:45:37.610Z"
     }
   ],
   "premergeFindings": [
