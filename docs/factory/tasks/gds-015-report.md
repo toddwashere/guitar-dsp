@@ -16,7 +16,8 @@ guitar-dsp now includes the shared music theory data as a submodule pinned to co
 - Fresh detached worktree, local install command: all four submodules initialized, theory check 14/14, script tests 43/43.
 - Committed Test command from `AGENTS.md`: passed in two parts. First run: theory check passed, Release 561/562, with the 60-second audio test timing out under heavy load. After waiting for load to drop, that test passed alone (16 s), then the sanitizer run passed 562/562 and the benchmark step exited 0.
 - Benchmark quick score reports several metrics as failing; that step is a non-blocking report, and this card changes no C++.
-- Full self-check: pass (reused the 22:10 result for the same code).
+- Full self-check: pass after the bootstrap documentation commit (1263 s; per-test timings unavailable).
+- Fresh no-recurse clone: the documented command checked out `3cf4429` and the theory check passed 14/14.
 - Blind tests: off
 - Break-it: off
 
@@ -40,19 +41,21 @@ bash scripts/ci/check_music_theory_core.sh
 
 ## Verification evidence
 
-Trust: 60/100 (Medium) · gates 40/40 · criteria 0/30 · review 20/20 · coverage 0/10 (informational, not a gate)
+Trust: 40/100 (Low) · gates 40/40 · criteria 0/30 · review 0/20 · coverage 0/10 (informational, not a gate)
 
 ### Checks
 
 | Gate | Kind | Verdict | Round | Note |
 |---|---|---|---|---|
-| push | hard | pass | 0 | 59e343f93ca77083ea78fe527ada00317b0f4ecb |
-| blind-tests (optional) | hard | pass | 2 |  |
-| test-integrity (optional) | hard | pass | 2 |  |
-| scope (optional) | soft | pass | 2 |  |
-| references (optional) | hard | pass | 2 |  |
-| dependencies (optional) | hard | pass | 2 |  |
-| self-check | hard | pass | 2 | test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=f4663254c43520af10794fc8171b759c41eb41c1 test-reuse: reused result from 26296b0fe24c at 2026-12-08T22:10:48.571Z |
+| risk (optional) | soft | pass | 0 | low: no risk signals |
+| premerge-review (optional) | hard | fail | 0 | reviewer=codex sha=ab380602aac18886af90268409757abe9300904b builder=claude mode=ordinary protected=[] findingsVersion=0 |
+| blind-tests (optional) | hard | pass | 3 |  |
+| test-integrity (optional) | hard | pass | 3 |  |
+| scope (optional) | soft | pass | 3 |  |
+| references (optional) | hard | pass | 3 |  |
+| dependencies (optional) | hard | pass | 3 |  |
+| self-check | hard | pass | 3 | test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=d50cb0d0a624311125a830c8564adeb954a3c002 |
+| push | hard | pass | 0 | b98bdbe010e437723f89fe8f1b1f03b526f67ff3 |
 
 ### Acceptance criteria
 
@@ -71,6 +74,7 @@ Changed-line coverage: not measured
 
 - Open findings: blocker 0, major 0, minor 0, nit 0
 - Fixed during review: blocker 0, major 0, minor 0, nit 0
+- Pre-merge, round 0: fail (blocker 1, major 0, minor 0, nit 0)
 
 ### Gaps
 
