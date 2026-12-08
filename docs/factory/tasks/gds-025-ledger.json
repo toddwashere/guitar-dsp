@@ -4,7 +4,12 @@
   "planSha": "45ef05f528b4",
   "requiredGates": [
     "self-check",
-    "push"
+    "push",
+    "review:craftsman",
+    "review:product",
+    "review:security",
+    "review:crossmodel",
+    "verify"
   ],
   "gates": [
     {
@@ -345,8 +350,16 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "2c4cb10f0a92eab0e1d303fcea6a731694c45e44",
-      "at": "2026-12-08T19:14:27.927Z"
+      "at": "2026-12-08T19:14:27.927Z",
+      "note": "2c4cb10f0a92eab0e1d303fcea6a731694c45e44"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T19:14:35.115Z",
+      "note": "medium: size: 50 lines in 25 files (medium above 500 lines or 20 files)"
     }
   ]
 }
