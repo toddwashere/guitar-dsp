@@ -224,13 +224,62 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 4,
+      "at": "2026-12-08T09:37:36.419Z",
       "note": "lint: python3 -m unittest discover -s scripts/tests\nregression signatures:\nsha256:d40c2fe4cf444e88\n...............................F..\n======================================================================\nFAIL: test_every_plan_manual_check_is_in_a_checklist_or_one_time (test_qa_checklists.QaChecklistsTest)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/Users/user/.fabrica/worktrees/guitar-dsp/gds-027/scripts/tests/test_qa_checklists.py\", line 104, in test_every_plan_manual_check_is_in_a_checklist_or_one_time\n    self.assertEqual(missing, [])\nAssertionError: Lists differ: ['Q13.1'] != []\n\nFirst list contains 1 additional elements.\nFirst extra element 0:\n'Q13.1'\n\n- ['Q13.1']\n+ []\n\n----------------------------------------------------------------------\nRan 34 tests in 4.484s\n\nFAILED (failures=1)\ntest-selection: requested=full effective=full changed=10 selected=unknown fallback=none head=87ebd1436678f9b0c39c4ee34706d89b98d0c99e",
       "cause": {
         "source": "gate",
         "category": "test failure",
         "signature": "self-check: lint: python3 -m unittest discover -s scripts/tests regression signatures: sha256:<ref> ...................."
-      },
-      "at": "2026-12-08T09:37:36.419Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T09:38:00.042Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T09:54:05.414Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 5,
+      "at": "2026-12-08T09:54:05.436Z",
+      "note": "docs/plans/README.md",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/plans/README.md"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T09:54:05.504Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-08T09:54:05.520Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "note": "test-selection: requested=full effective=full changed=10 selected=unknown fallback=none head=7afaee412826dd7f001956913ccf2b9a86255876",
+      "at": "2026-12-08T09:54:05.534Z"
     }
   ]
 }
