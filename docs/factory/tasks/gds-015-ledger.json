@@ -157,6 +157,7 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 0,
+      "at": "2026-12-08T23:24:24.682Z",
       "findings": {
         "blocker": 1,
         "major": 0,
@@ -168,8 +169,50 @@
         "source": "gate",
         "category": "factory bug",
         "signature": "premerge-review: pre-merge review: The committed gitlink points to a SHA that is not reachable from the canonical submod"
-      },
-      "at": "2026-12-08T23:24:24.682Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T23:35:34.122Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T23:58:32.752Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T23:58:32.792Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T23:58:32.826Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T23:58:32.860Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=d50cb0d0a624311125a830c8564adeb954a3c002",
+      "at": "2026-12-08T23:58:32.892Z"
     }
   ],
   "premergeFindings": [
