@@ -159,8 +159,57 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 2,
-      "note": "test-selection: requested=affected effective=full changed=14 selected=unknown fallback=none head=3390301b188600445f5c26dabac72898f61296a1\ntest-reuse: reused result from 72a533e48962 at 2026-12-08T00:46:55.528Z",
-      "at": "2026-12-08T02:17:22.616Z"
+      "at": "2026-12-08T02:17:22.616Z",
+      "note": "test-selection: requested=affected effective=full changed=14 selected=unknown fallback=none head=3390301b188600445f5c26dabac72898f61296a1\ntest-reuse: reused result from 72a533e48962 at 2026-12-08T00:46:55.528Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T02:17:48.019Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T02:40:06.164Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 3,
+      "at": "2026-12-08T02:40:06.185Z",
+      "note": "docs/operator-notes.md\nscripts/tests/test_agents_commands.py",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: docs/operator-notes.md scripts/tests/test_agents_commands.py"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T02:40:06.237Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "at": "2026-12-08T02:40:06.256Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 3,
+      "note": "test-selection: requested=full effective=full changed=14 selected=unknown fallback=none head=1d12e0af2f0f570c2d241dc24ee72cbdd84d4d1a",
+      "at": "2026-12-08T02:40:06.271Z"
     }
   ]
 }
