@@ -1,6 +1,6 @@
 # Detection benchmark report
 
-Mode **full** · split test · 2026-12-08T18:17:58+00:00 · commit `ae26d6ecfbfb4495a6903a89d1e9e214079c73c9` · elapsed 464 s · glnotes threshold 0.82
+Mode **full** · split test · 2026-12-08T19:29:32+00:00 · commit `6c1d6917b40a95c79305a6ce0a1648783e2b3437` · elapsed 231 s · glnotes threshold 0.82
 
 GuitarSet is a studio acoustic recording and Guitar-TECHS is electric DI / mic'd amp: phone-mic results will differ (Q08b adds Todd's own takes).
 
@@ -20,7 +20,24 @@ Each target from `benchmark/targets.json`, judged per detector as pass, fail or 
 
 ## Compared with the saved baseline
 
-No saved full baseline yet (`benchmark/baselines/full.json`).
+This run is the saved baseline from 2026-12-08T19:29:32+00:00 at commit `6c1d6917b40a95c79305a6ce0a1648783e2b3437`.
+
+| Target | Detector | Now | Baseline |
+|---|---|---|---|
+| `tuner.cents_error_median` | fastlane | 3.3 ¢ fail | 3.3 ¢ fail |
+| `tuner.cents_error_median` | glnotes | n/a | n/a |
+| `tuner.cents_error_p95` | fastlane | 33.1 ¢ fail | 33.1 ¢ fail |
+| `tuner.cents_error_p95` | glnotes | n/a | n/a |
+| `single_note.pitch_octave_accuracy` | fastlane | 96.5% fail | 96.5% fail |
+| `single_note.pitch_octave_accuracy` | glnotes | 17.0% fail | 17.0% fail |
+| `chord.time_accuracy` | fastlane | 35.3% fail | 35.3% fail |
+| `chord.time_accuracy` | glnotes | n/a | n/a |
+| `chord.change_latency_s` | fastlane | 0.36 s fail | 0.36 s fail |
+| `chord.change_latency_s` | glnotes | n/a | n/a |
+| `chord.flicker_per_minute` | fastlane | 81.33 fail | 81.33 fail |
+| `chord.flicker_per_minute` | glnotes | n/a | n/a |
+| `draft_tab.note_onset_50ms_accuracy` | fastlane | 31.3% fail | 31.3% fail |
+| `draft_tab.note_onset_50ms_accuracy` | glnotes | 38.1% fail | 38.1% fail |
 
 ## Detector: fastlane
 
