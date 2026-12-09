@@ -311,8 +311,51 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "e2c56cc3cb516841ba4d324c0e57ab112e1f1693\nbuild: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests (51.3s)",
-      "at": "2026-12-09T09:03:15.096Z"
+      "at": "2026-12-09T09:03:15.096Z",
+      "note": "e2c56cc3cb516841ba4d324c0e57ab112e1f1693\nbuild: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests (51.3s)"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-09T09:03:33.763Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-09T09:03:46.706Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-09T09:03:46.728Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-09T09:03:46.752Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "at": "2026-12-09T09:03:46.773Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 5,
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=47e5ed9706737b61b7b1ece11f21e4dbbc6ad00b\ntest-reuse: reused result from 7fe6460f7d33 at 2026-12-09T09:03:14.941Z",
+      "at": "2026-12-09T09:03:46.790Z"
     }
   ],
   "premergeFindings": [
