@@ -502,6 +502,55 @@
       "verdict": "pass",
       "round": 6,
       "at": "2026-12-08T23:42:41.651Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 6,
+      "at": "2026-12-09T08:07:19.435Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 6,
+      "at": "2026-12-09T08:25:39.627Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "fail",
+      "round": 6,
+      "at": "2026-12-09T08:25:39.651Z",
+      "note": "assets/legal/content-licence.md\ntools/kit_builder/main.cpp",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "scope: assets/legal/content-licence.md tools/kit_builder/main.cpp"
+      }
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 6,
+      "at": "2026-12-09T08:25:39.927Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 6,
+      "at": "2026-12-09T08:25:39.946Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 6,
+      "note": "test-selection: requested=full effective=full changed=33 selected=unknown fallback=none head=1d00b9a43a09798ea867cdee28f33fc78a58c76c",
+      "at": "2026-12-09T08:25:39.963Z"
     }
   ]
 }
