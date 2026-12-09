@@ -354,8 +354,16 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 5,
-      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=47e5ed9706737b61b7b1ece11f21e4dbbc6ad00b\ntest-reuse: reused result from 7fe6460f7d33 at 2026-12-09T09:03:14.941Z",
-      "at": "2026-12-09T09:03:46.790Z"
+      "at": "2026-12-09T09:03:46.790Z",
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=47e5ed9706737b61b7b1ece11f21e4dbbc6ad00b\ntest-reuse: reused result from 7fe6460f7d33 at 2026-12-09T09:03:14.941Z"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "77489b56441d965e7548a3424c3e66e5fb7db1d3",
+      "at": "2026-12-09T09:03:47.555Z"
     }
   ],
   "premergeFindings": [
