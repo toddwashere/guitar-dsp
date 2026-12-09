@@ -61,3 +61,12 @@ Conclusion: no machine-specific path or network-dependent config was added.
   documents the same bootstrap. This replaces the "blocks delivery" note above.
 - Lifecycle, Concurrency, Hangs, Stale state: documentation only, n/a. The
   documented command was run in a fresh no-recurse clone of the branch.
+
+### After pre-merge finding r1-1
+
+- Stale state: the earlier conclusion was wrong. The helper ran any checked-out
+  commit. It now fails unless the submodule HEAD equals the indexed gitlink and
+  the submodule has no local changes. The test covers both.
+- Concurrency, Lifecycle, Hangs: the new git calls are local and read-only.
+- Config source: the pin is read from the index, so a staged pin bump is checked
+  against itself before it is committed.

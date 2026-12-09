@@ -28,6 +28,8 @@ guitar-dsp now includes the shared music theory data as a submodule pinned to co
 - The machine-local install command now initializes the submodule from the local repository.
 - Pre-merge finding r0-1 (pin not reachable from the GitHub URL): `AGENTS.md` now documents the local bootstrap. The pin is still unpublished; Todd approved local-only delivery on 2026-12-08.
 
+- Pre-merge finding r1-1: the theory check ran whatever commit was checked out. It now fails on a commit other than the pin, or on local edits in the submodule.
+
 ## Found, not fixed
 
 - Pin `3cf4429` was absent from GitHub when last checked. `.gitmodules` keeps the GitHub URL, so only the local override can fetch it.

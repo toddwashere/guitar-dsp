@@ -50,27 +50,61 @@ class MusicTheorySubmoduleTest(unittest.TestCase):
 
     def test_gate_helper_is_executable_and_fail_closed_for_missing_submodule(self):
         self.assertTrue(os.access(HELPER, os.X_OK))
+        # Without this, git run from a hook would act on the real repository.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory(prefix="music-theory-gate-") as temp:
             temp_helper = Path(temp) / "scripts" / "ci" / HELPER.name
             temp_helper.parent.mkdir(parents=True)
             shutil.copy2(HELPER, temp_helper)
+            theory = Path(temp) / "external" / "music-theory-core"
+            validator = theory / "tools" / "check.sh"
+
+            def git(cwd, *args):
+                return subprocess.run(
+                    ["git", "-c", "user.name=t", "-c", "user.email=t@t",
+                     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null",
+                     *args],
+                    cwd=cwd, env=env, capture_output=True, text=True,
+                    timeout=30, check=True).stdout.strip()
+
+            def commit(script):
+                validator.write_text(script)
+                git(theory, "add", "-A")
+                git(theory, "commit", "-qm", "validator")
+                return git(theory, "rev-parse", "HEAD")
+
+            def pin(sha):
+                git(temp, "update-index", "--add", "--cacheinfo",
+                    f"160000,{sha},external/music-theory-core")
 
             def run():
                 return subprocess.run(
-                    ["bash", str(temp_helper)], cwd=temp,
+                    ["bash", str(temp_helper)], cwd=temp, env=env,
                     capture_output=True, text=True, timeout=30)
 
+            git(temp, "init", "-q")
             missing = run()
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("submodule is missing", missing.stderr)
 
-            validator = (Path(temp) / "external" / "music-theory-core"
-                         / "tools" / "check.sh")
             validator.parent.mkdir(parents=True)
-            validator.write_text("exit 3\n")
+            git(theory, "init", "-q")
+            failing = commit("exit 3\n")
+            pin(failing)
             self.assertEqual(run().returncode, 3)
-            validator.write_text("exit 0\n")
+
+            passing = commit("exit 0\n")
+            moved = run()
+            self.assertNotEqual(moved.returncode, 0)
+            self.assertIn("does not match the pin", moved.stderr)
+
+            pin(passing)
             self.assertEqual(run().returncode, 0)
+
+            (theory / "extra.json").write_text("{}\n")
+            edited = run()
+            self.assertNotEqual(edited.returncode, 0)
+            self.assertIn("local changes", edited.stderr)
 
 
 if __name__ == "__main__":

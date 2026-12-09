@@ -15,4 +15,19 @@ if [[ ! -f "$validator" ]]; then
 fi
 
 cd "$repo_root"
+
+# The data being validated must be the data this repository pins.
+pinned="$(git ls-files -s -- external/music-theory-core | awk '{print $2}')"
+actual="$(git -C "$theory_root" rev-parse HEAD)"
+if [[ "$actual" != "$pinned" ]]; then
+  echo "music-theory-core checkout $actual does not match the pin $pinned" >&2
+  exit 1
+fi
+changes="$(git -C "$theory_root" status --porcelain)"
+if [[ -n "$changes" ]]; then
+  echo "music-theory-core has local changes:" >&2
+  echo "$changes" >&2
+  exit 1
+fi
+
 bash "$validator"

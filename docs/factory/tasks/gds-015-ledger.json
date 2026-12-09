@@ -219,8 +219,35 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 0,
-      "note": "b98bdbe010e437723f89fe8f1b1f03b526f67ff3",
-      "at": "2026-12-08T23:58:43.350Z"
+      "at": "2026-12-08T23:58:43.350Z",
+      "note": "b98bdbe010e437723f89fe8f1b1f03b526f67ff3"
+    },
+    {
+      "gate": "risk",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 0,
+      "at": "2026-12-08T23:58:48.070Z",
+      "note": "low: no risk signals"
+    },
+    {
+      "gate": "premerge-review",
+      "kind": "hard",
+      "verdict": "fail",
+      "round": 1,
+      "findings": {
+        "blocker": 0,
+        "major": 1,
+        "minor": 0,
+        "nit": 0
+      },
+      "note": "reviewer=codex sha=ab94fb8d4585d4128cd5e1034866742e1bad7b1d builder=claude mode=ordinary protected=[] delivery=local findingsVersion=1",
+      "cause": {
+        "source": "gate",
+        "category": "factory bug",
+        "signature": "premerge-review: pre-merge review: The gate validates whichever checkout currently exists in the submodule directory wit"
+      },
+      "at": "2026-12-09T00:00:13.586Z"
     }
   ],
   "premergeFindings": [
@@ -233,8 +260,20 @@
       "line": 12,
       "claim": "The committed gitlink points to a SHA that is not reachable from the canonical submodule URL, so a clean checkout cannot initialize the dependency.",
       "failure_scenario": "Given a fresh clone running the repository's normal submodule initialization, Git fetches https://github.com/toddwashere/music-theory-core but cannot obtain 3cf44290212de9e2e4074a8f50ff474b345c5482; initialization fails before the committed validator or build can run.",
+      "status": "fixed",
+      "fixedRound": 1
+    },
+    {
+      "id": "r1-1",
+      "round": 1,
+      "severity": "major",
+      "category": "correctness",
+      "file": "scripts/ci/check_music_theory_core.sh",
+      "line": 18,
+      "claim": "The gate validates whichever checkout currently exists in the submodule directory without verifying that it matches the committed gitlink.",
+      "failure_scenario": "Given a developer checks external/music-theory-core out at a different valid commit, the helper runs that commit's validator successfully and the build proceeds using theory data different from the pinned dependency.",
       "status": "open"
     }
   ],
-  "premergeVersion": 1
+  "premergeVersion": 2
 }
