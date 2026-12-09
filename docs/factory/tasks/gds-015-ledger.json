@@ -303,8 +303,16 @@
       "kind": "hard",
       "verdict": "pass",
       "round": 4,
-      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=226446cc80261a1a7751aa40ca8e38ca730a319b\nwaited 6m for a test slot",
-      "at": "2026-12-09T08:46:30.517Z"
+      "at": "2026-12-09T08:46:30.517Z",
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=226446cc80261a1a7751aa40ca8e38ca730a319b\nwaited 6m for a test slot"
+    },
+    {
+      "gate": "push",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 0,
+      "note": "e2c56cc3cb516841ba4d324c0e57ab112e1f1693\nbuild: cmake -B build -S . -G Ninja -DCMAKE_BUILD_TYPE=Release -DGUITAR_DSP_ASAN=OFF -DGUITAR_DSP_UBSAN=OFF -DGUITAR_DSP_AUTO_FETCH_ASSETS=OFF -DFETCHCONTENT_SOURCE_DIR_WORLD=/Users/user/GIT/guitar-dsp/build-tests/_deps/world-src && cmake --build build --parallel 4 --target guitar_dsp_app_Standalone guitar_dsp_tests (51.3s)",
+      "at": "2026-12-09T09:03:15.096Z"
     }
   ],
   "premergeFindings": [
