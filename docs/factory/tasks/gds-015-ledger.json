@@ -235,6 +235,7 @@
       "kind": "hard",
       "verdict": "fail",
       "round": 1,
+      "at": "2026-12-09T00:00:13.586Z",
       "findings": {
         "blocker": 0,
         "major": 1,
@@ -246,8 +247,64 @@
         "source": "gate",
         "category": "factory bug",
         "signature": "premerge-review: pre-merge review: The gate validates whichever checkout currently exists in the submodule directory wit"
-      },
-      "at": "2026-12-09T00:00:13.586Z"
+      }
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T00:00:39.101Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:07:13.238Z"
+    },
+    {
+      "gate": "blind-tests",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:17:18.458Z"
+    },
+    {
+      "gate": "test-integrity",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:46:30.434Z"
+    },
+    {
+      "gate": "scope",
+      "kind": "soft",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:46:30.454Z"
+    },
+    {
+      "gate": "references",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:46:30.479Z"
+    },
+    {
+      "gate": "dependencies",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "at": "2026-12-09T08:46:30.499Z"
+    },
+    {
+      "gate": "self-check",
+      "kind": "hard",
+      "verdict": "pass",
+      "round": 4,
+      "note": "test-selection: requested=full effective=full changed=5 selected=unknown fallback=none head=226446cc80261a1a7751aa40ca8e38ca730a319b\nwaited 6m for a test slot",
+      "at": "2026-12-09T08:46:30.517Z"
     }
   ],
   "premergeFindings": [
