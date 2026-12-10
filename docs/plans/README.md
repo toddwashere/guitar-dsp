@@ -42,7 +42,7 @@ The work queue for people and AI agents. Rules for agents: [AGENTS.md](../../AGE
 | F11 | [`.gspeak` format contract](F11-gspeak-format-contract.md) | Approved | F06 | `F11-gspeak-format` | gds-012 |
 | F15 | Per-app switches | Deferred until Fret Bard (D45) | | |  |
 | G24 (+G03) | [iPhone UI fix pass and native feel](G24-iphone-ui-native-feel.md) | Approved (needs Todd's walkthrough list) | F06 | `G24a-ui-walkthrough`, then `G24b`… | gds-013 |
-| G25 | [Onboarding and feedback safety](G25-onboarding-feedback-safety.md) | Approved | F06 (G24b preferred) | `G25-onboarding` | gds-014 |
+| G25 | [Onboarding and feedback safety](G25-onboarding-feedback-safety.md) | Approved | G25a: none (today's layout); G25b: F06 (G24b preferred) | `G25a-feedback-safety`, then `G25b-onboarding` | gds-014 |
 | G02 | Latency measurement | Deferred until the iRig arrives | | |  |
 | T01, T03 | [music-theory-core: shared data and test vectors](T01-T03-theory-kit-data.md) | Approved | | in `~/GIT/music-theory-core`: `T01-data-and-vectors` | mtc-002 |
 | T01b | guitar-dsp adds music-theory-core as a submodule (in the T01 plan) | Approved (after T01) | T01, F01 | `T01b-theory-submodule` | gds-015 |

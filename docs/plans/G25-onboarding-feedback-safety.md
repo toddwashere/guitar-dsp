@@ -2,75 +2,110 @@
 
 **Status:** Ready
 **Roadmap item:** G25 · **Size:** M · **App:** Guitar Speech
-**Depends on:** G24b (components) preferred; can start after F06 · **Branch:** `G25-onboarding`
+**Depends on:** nothing for G25a (built in today's `src/` layout; F06 moves the files later); G24b (components) preferred for G25b · **Branch:** `G25a-feedback-safety`, then `G25b-onboarding`
 
 ## Goal
 
-Opening Guitar Speech on an iPhone never produces a howl of feedback, and a first-time player is told, in the Talking Pick's voice, to plug in headphones or an interface, gets the mic permission explained, and sets a good input level in under a minute.
+Opening Guitar Speech never produces a howl of feedback, on the iPhone or the Mac. When the built-in mic would hear the built-in speaker, the app mutes itself and the Talking Pick says why in a small banner, with a way to play through the speaker anyway. Then (G25b) a first-time player gets the mic permission explained and sets a good input level in under a minute.
+
+## Steps
+
+- **G25a: feedback safety** (route rule, route monitors, banners, Mac parity). Ship first.
+- **G25b: first-launch onboarding** (welcome, mic permission explainer, level check). After G25a.
 
 ## Context
 
-- Today the iPhone app plays live through the built-in speaker while listening on the built-in mic, which feeds back.
-- Brand guide: Talking Pick app states, including **Headphones First (feedback risk)**, **Mic Permission**, **No Input**, **Too Loud (clipping)**; voice rules (short, playful, sound first); pick buddy rules (moments only, tap to dismiss, respects Reduce Motion).
-- Mobile-port design §8: input profiles (built-in mic; 2-input interface; 1-input interface), `routeChangeNotification`, `.playAndRecord` + `.measurement`.
-- Settings (D21.28) already has Output (route, ear-safe limiter, mute on iPhone speaker).
-- D44 (standalone owns audio setup), D46 (UI written once; the container role decides what shows).
+- Designs (approved 2026-12-10, Option A, the targeted banner): [Feedback safety screens](https://claude.ai/artifact/QgePwmMmHQg2rj7pgHY2rr). Artboards A0–A4 are the spec; B1–B3 and M2 (full screen) were considered and not chosen.
+- What already exists and gets built on, not rewritten:
+  - Output mute: `PluginProcessor::isOutputMuted` / `setOutputMuted` and `OutputMuteGuard` in `processBlock` (`src/app/PluginProcessor.cpp`).
+  - The iPhone JUCE standalone starts muted unconditionally (`PluginProcessor.cpp`, `#if JUCE_IOS` block in the constructor). G25a replaces that with the rule.
+  - The volume/mute control in `SimpleView` (header volume button and drop-down).
+  - The Mac standalone uses JUCE's stock "Mute audio input" switch (`juce_StandaloneFilterWindow.h`, `shouldMuteInput`), which mutes all input whatever is plugged in and is saved in settings. G25a replaces it with the rule.
+  - The SwiftUI app (`apps/ios`, internal "GS Lab" per D44) has its own speaker guard (`SpeakView.swift`, `updateRoute()`). Leave it; it is not the shipped app.
+- Brand guide: Talking Pick app states (Headphones First, Muted, Interface Connected); voice rules (short, playful, sound first); pick buddy rules (moments only, respects Reduce Motion).
+- Mobile-port design §8: input profiles, `routeChangeNotification`, `.playAndRecord` + `.measurement`.
+- D44 (standalone owns audio setup), D46 (UI written once; the container role decides what shows), D47 (auto-mute only for built-in speaker + built-in mic).
 
 ## Decisions already made (don't re-decide)
 
-- **Auto-mute only in the feedback case:** output starts muted when audio would go to the built-in speaker while the built-in mic is the input. Headphones (wired or USB), an interface, or any non-speaker output: start live. (Todd, 2026-12-06.)
+- **Auto-mute only in the feedback case:** output mutes when audio would go to the built-in speaker while the built-in mic is the input. Headphones (wired or USB), an interface, or any non-speaker output: live. (Todd, 2026-12-06, D47.)
+- **Banner, not full screen** (Todd, 2026-12-10). A rounded banner under the header, over the main screen, with the Talking Pick on the left. The app stays visible and usable.
+- **Mute by default, the player can override** (Todd, 2026-12-10). "Play through speaker anyway" unmutes. Tapping the muted volume button in the header does the same. The override lasts until the next route change or the next launch, whichever comes first.
+- **Clears itself:** plugging in headphones or an interface removes the banner and restores sound (unless the player muted it themselves). No "Done" button.
+- **Plugin hosts show nothing:** inside Logic, GarageBand, AUM (AU, AUv3) the host owns audio; no route checks, no banners (D46). The limiter and NaN guard stay on everywhere.
+- **The app can't tell whether a guitar is plugged into an interface,** so it doesn't try.
 - A developer setting turns auto-mute off for testing.
-- Onboarding is shared JUCE UI shown only when the container role is "standalone"; never inside a host (D46).
-- Portrait only.
+- Portrait only on iPhone.
 
 ## Scope
 
-**In:** route detection and the feedback rule; the Headphones First state; first-launch onboarding (welcome, mic permission explainer, level check); Bluetooth latency warning; Settings entries; the container-role flag.
-**Out:** latency measurement (G02, deferred), interface channel mapping beyond what exists, account or signup (D31, D43).
+**In (G25a):** route detection and the feedback rule; banners A1–A4; the container-role flag; Mac parity, including replacing JUCE's stock input mute; developer setting.
+**In (G25b):** first-launch onboarding (welcome, mic permission explainer, level check); Settings > Help to re-open it.
+**Out:** latency measurement (G02, deferred), interface channel mapping beyond what exists, account or signup (D31, D43), howl detection from the audio itself.
 
 ## Requirements
 
-1. **Container role:** the editor knows whether it runs as the standalone app (owns audio) or as a plugin in a host; set once at startup by the container (`AudioProcessor::wrapperType` or equivalent). Onboarding and all of this plan's screens show only in the standalone role.
-2. **Feedback rule:** on launch and on every route change, if output is the built-in speaker (or receiver) and input is the built-in mic, mute output and show the Headphones First state. When headphones, an interface or another output appears, unmute automatically (respecting the user's own mute) and dismiss the state.
-3. **Headphones First state:** the Talking Pick (animated, respects Reduce Motion) with one short line, e.g. "Plug in headphones or an interface, then play." and two actions: "Use the speaker anyway" (unmutes with the ear-safe limiter on and output capped low; the warning returns next launch) and a small "Why?" explaining feedback in one sentence.
-4. **Bluetooth:** when output is Bluetooth, show a one-time, dismissible note: Bluetooth lags too much for playing live; wired headphones or an interface are better. Don't block.
-5. **First-launch onboarding** (standalone only, once; re-openable from Settings > Help): (a) welcome card with the Talking Pick; (b) mic permission explainer before the iOS prompt, with a path to Settings if denied (Mic Permission state); (c) level check: "Play a few notes" with the input meter, adjusting input gain to a target range, with Too Loud / No Input states; (d) done, into the main screen. Skippable at every step.
-6. **Developer setting** (hidden in debug builds or under Settings > Advanced): "Auto-mute on speaker" on/off.
-7. Copy follows the brand voice; all strings in one place for later localization.
-8. Works on the Mac standalone too where it makes sense (route rules: built-in speakers + built-in mic -> same warning; no auto-mute needed when an interface is selected).
+1. **Container role:** the editor knows whether it runs as the standalone app (owns audio) or as a plugin in a host; set once at startup (`juce::PluginHostType::getPluginLoadedAs()` / `wrapperType`). All of this plan's UI shows only in the standalone role.
+2. **Feedback rule** (pure, shared, unit-tested): input is a route description (output kind: built-in speaker / receiver / wired headphones / USB / Bluetooth / HDMI-AirPlay / other; input kind: built-in mic / headset mic / USB / other; whether the player overrode; whether the player muted). Output is a decision: live or muted, plus which banner (none, Feedback, Unplugged, Speaker-anyway strip, Bluetooth).
+   - built-in speaker + built-in mic -> muted, Feedback banner (A1);
+   - the same, after the override -> live, Speaker-anyway strip (A2);
+   - headphones were the output and disappear -> muted at once, Unplugged banner (A3);
+   - Bluetooth output -> live, Bluetooth banner (A4), shown once per device, dismissible;
+   - headphones or an interface -> live, no banner (A0);
+   - a mute the player set themselves is never undone by the rule.
+3. **Banners** (copy is final unless Todd changes it; all strings in one place for localization):
+   - **A1 Feedback** (orange): pick covering his ears and wincing. Kicker "Sound is off". Title "Plug in headphones or the room will start screaming." Body "The phone's mic hears its own speaker. Headphones or an interface fixes it, and sound comes straight back." (Mac: "Your Mac's mic hears its own speakers…") Button "Play through speaker anyway".
+   - **A2 Speaker-anyway strip** (slim, orange): speaker icon, "Playing through the speaker. Keep it low.", button "Mute".
+   - **A3 Unplugged** (orange): startled pick with a dangling plug. Kicker "Muted". Title "Headphones out. I muted you so nothing howls." Body "Plug back in and you're live again." Button "Play through speaker anyway".
+   - **A4 Bluetooth** (blue, dismissible with ×): pick with a laggy echo. Kicker "Heads up". Title "Bluetooth is too laggy for live playing." Body "Wired works best. You'll hear every note about a quarter second late."
+   - The header volume button shows the muted icon whenever the rule mutes.
+   - Pick poses are drawn in code from the mockup shapes until final artwork arrives; they respect Reduce Motion.
+4. **Route monitors:** iOS (`AVAudioSession.currentRoute`, `routeChangeNotification`, including old-device-unavailable for unplugging) and Mac (Core Audio default devices and their transport type and data source, so the headphone jack, USB, Bluetooth and HDMI/AirPlay are told apart; device-change listeners). They only describe the route and hand it to the rule.
+5. **Mac parity:** the same rule and banners in the Mac standalone. JUCE's stock "Mute audio input" switch and its yellow notification bar are turned off.
+6. **Developer setting** (Settings > Advanced): "Auto-mute on speaker" on/off.
+7. **G25b onboarding** (standalone only, once; re-openable from Settings > Help): (a) welcome card with the Talking Pick; (b) mic permission explainer before the system prompt, with a path to Settings if denied; (c) level check, "Play a few notes" with the input meter, Too Loud / No Input states; (d) done. Skippable at every step.
 
 ## Interfaces and files
 
-Create: `core/audio/RouteSafety.*` (pure rule: route description in, decision out; unit-tested), `platform/ios/AudioRouteMonitor.*` (AVAudioSession route + notifications -> route description), `platform/mac/AudioRouteMonitor.*`, `ui/juce/onboarding/*`, `ui/juce/states/HeadphonesFirst.*`.
-Modify: editor startup (container role), Settings panel, output mute/limiter control.
+G25a, in today's layout (F06 moves them to `core/`, `platform/`, `ui/`):
+Create: `src/audio/RouteSafety.{h,cpp}` (pure rule; no Apple or JUCE GUI types), `src/app/AudioRouteMonitor.h` with `AudioRouteMonitor_ios.mm` and `AudioRouteMonitor_mac.mm`, `src/app/SafetyBanner.{h,cpp}` (banner component and pick poses), `tests/unit/RouteSafetyTests.cpp`.
+Modify: `PluginProcessor.cpp` (drop the unconditional iOS start-muted; expose the rule's decision), `StandaloneApp.cpp` (container role; turn off JUCE's input mute), `SimpleView.cpp` (host the banner; volume button reflects the rule), Settings (developer setting).
 
 ## Tasks
 
-- [ ] 1. `RouteSafety` rule with unit tests (speaker+built-in mic -> mute; headphones -> live; interface -> live; Bluetooth -> live + warning; user mute respected).
+G25a:
+- [ ] 1. `RouteSafety` rule with unit tests (every case in Requirement 2, plus override cleared by a route change, Bluetooth shown once per device, player mute respected).
 - [ ] 2. Route monitors for iOS and Mac feeding the rule.
-- [ ] 3. Container-role flag; hide onboarding and states in plugin hosts.
-- [ ] 4. Headphones First state and Bluetooth note with the Talking Pick.
-- [ ] 5. Onboarding flow with mic permission and level check.
-- [ ] 6. Developer setting; Settings > Help to re-open onboarding.
-- [ ] 7. Full local CI; iPhone tested by hand (speaker, wired headphones, USB-C headphones, Bluetooth, plugging and unplugging during play).
+- [ ] 3. Container-role flag; nothing shows in plugin hosts; JUCE's stock input mute off in the Mac standalone.
+- [ ] 4. Banners A1–A4 with the Talking Pick poses; volume button reflects the mute.
+- [ ] 5. Developer setting.
+- [ ] 6. Full local CI; iPhone and Mac tested by hand (speaker, wired headphones, USB-C headphones, interface, Bluetooth, plugging and unplugging during play).
+
+G25b:
+- [ ] 7. Onboarding flow with mic permission and level check; Settings > Help to re-open it.
 
 ## Acceptance criteria
 
-- [ ] Launching on the iPhone with no headphones never feeds back.
-- [ ] Plugging in headphones unmutes within a second; unplugging re-mutes and shows the state.
-- [ ] Onboarding appears once on a fresh install, never inside GarageBand/AUM.
+- [ ] Launching on the iPhone or a MacBook with no headphones never feeds back.
+- [ ] Plugging in headphones unmutes within a second and removes the banner; unplugging mutes at once and shows the Unplugged banner.
+- [ ] "Play through speaker anyway" plays; the next plug, unplug or launch brings the protection back.
+- [ ] Nothing from this plan appears inside Logic, GarageBand or AUM.
+- [ ] (G25b) Onboarding appears once on a fresh install, never inside a host.
 - [ ] Rule tests pass; local CI passes.
 
 ## Manual checks (for Todd)
 
-1. Delete and reinstall the app: go through onboarding.
-2. Without headphones: the app is muted with the Talking Pick message; "Use the speaker anyway" plays quietly.
-3. Plug in headphones mid-session: sound comes on; unplug: it mutes.
+1. iPhone, no headphones: app opens muted with the A1 banner; "Play through speaker anyway" plays quietly with the A2 strip.
+2. Plug in headphones mid-session: banner goes, sound comes on. Pull them out while playing: instant mute, A3 banner.
+3. Bluetooth headphones: sound plays, A4 banner once; dismiss it.
+4. MacBook speakers + MacBook mic: same as 1. With an interface selected: no banner.
+5. Logic with the AU: no banners, no muting.
 
 ## Risks and notes
 
 - Some USB-C adapters report as headphones and some as a USB interface; test what you have.
+- The Mac has many output kinds (monitor speakers over HDMI, AirPlay); see the open question.
 
 ## Open questions
 
-(none yet)
+1. **Mac, built-in mic + monitor or AirPlay speakers:** treat as the feedback case too (mute and show A1)? D47 says only the built-in speaker. Recommended: yes on the Mac, since it is the same howl from further away.
