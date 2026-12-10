@@ -20,6 +20,7 @@
 #include "WaveformView.h"
 #include "WordReadout.h"
 #include "SimpleView.h"
+#include "SafetyBanner.h"
 
 namespace guitar_dsp {
 
@@ -76,6 +77,9 @@ private:
 
     // Simple one-screen UI (default) vs the original full screen.
     std::unique_ptr<app::SimpleView>   simple_;
+    // Feedback safety banner for the Classic view (the Simple view has its own).
+    app::SafetyBanner                  classicSafety_;
+    void refreshClassicSafety_();
 #if JUCE_IOS
     struct PhoneViewport : juce::Viewport {
         std::function<void(juce::Rectangle<int>)> onVisibleAreaChanged;

@@ -3,6 +3,9 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_events/juce_events.h>
 
+#include <functional>
+#include <memory>
+
 #include "audio/RouteSafety.h"
 
 namespace guitar_dsp {
@@ -16,10 +19,12 @@ namespace guitar_dsp::app {
 // few times a second, runs the RouteSafety rule, applies its mute to the
 // processor's safety mute and keeps the banner state for the UI. Created by
 // the standalone shell only; a plugin host never has one (D46).
-// Message thread only.
+// Message thread only. The processor is looked up on every check, because
+// the Mac standalone's "Reset to default state" replaces it.
 class FeedbackSafety : private juce::Timer {
 public:
-    FeedbackSafety(PluginProcessor& processor, juce::AudioDeviceManager& devices, ai::AppPreferences& prefs);
+    using ProcessorLookup = std::function<PluginProcessor*()>;
+    FeedbackSafety(ProcessorLookup currentProcessor, juce::AudioDeviceManager& devices);
     ~FeedbackSafety() override;
 
     audio::SafetyDecision decision() const noexcept { return rule_.current(); }
@@ -37,10 +42,12 @@ public:
 private:
     void timerCallback() override { refreshNow(); }
     void apply_(audio::SafetyDecision d);
+    PluginProcessor* attach_();   // binds to the current processor; null if none
 
-    PluginProcessor& processor_;
+    ProcessorLookup currentProcessor_;
+    PluginProcessor* attached_ = nullptr;
     juce::AudioDeviceManager& devices_;
-    ai::AppPreferences& prefs_;
+    std::unique_ptr<class RouteChangeListener> listener_;
     audio::RouteSafety rule_;
     audio::Route route_;
     bool applied_ = false;

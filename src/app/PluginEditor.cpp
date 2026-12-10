@@ -195,6 +195,7 @@ PluginEditor::~PluginEditor() {
 }
 
 void PluginEditor::timerCallback() {
+    refreshClassicSafety_();
 #if JUCE_IOS
     if (processor_.isOutputSilenced() != soundButtonShowsMuted_) updateSoundButton_();   // feedback safety can change it
 #endif
@@ -302,6 +303,10 @@ void PluginEditor::resized() {
         return;
     }
     simpleScreenBtn_.setBounds(getWidth() - 128, 4, 120, 24);
+    {
+        const int w = std::min(getWidth() - 24, 440);
+        classicSafety_.setBounds((getWidth() - w) / 2, 34, w, classicSafety_.preferredHeight(w));
+    }
     auto bounds = getLocalBounds();
 
     // --- Per-scene + view-toggle visibility decisions --------------------
@@ -472,6 +477,27 @@ bool PluginEditor::keyPressed(const juce::KeyPress& key, juce::Component*) {
         default: break;
     }
     return false;
+}
+
+void PluginEditor::refreshClassicSafety_() {
+    auto* fs = processor_.feedbackSafety();
+    const auto banner = (fs != nullptr && !simpleMode_) ? fs->decision().banner : audio::Banner::None;
+#if JUCE_MAC
+    constexpr bool mac = true;
+#else
+    constexpr bool mac = false;
+#endif
+    if (banner != classicSafety_.banner()) {
+        if (classicSafety_.getParentComponent() == nullptr) {
+            addChildComponent(classicSafety_);
+            classicSafety_.onOverride = [this] { if (auto* f = processor_.feedbackSafety()) f->overrideSpeaker(); refreshClassicSafety_(); };
+            classicSafety_.onMute = [this] { if (auto* f = processor_.feedbackSafety()) f->endOverride(); refreshClassicSafety_(); };
+            classicSafety_.onDismiss = [this] { if (auto* f = processor_.feedbackSafety()) f->dismissBanner(); refreshClassicSafety_(); };
+        }
+        classicSafety_.show(banner, mac);
+        resized();
+    }
+    if (banner != audio::Banner::None) classicSafety_.toFront(false);
 }
 
 void PluginEditor::updateSoundButton_() {

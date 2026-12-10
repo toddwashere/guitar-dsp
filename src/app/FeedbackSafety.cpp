@@ -36,23 +36,43 @@ const char* name(audio::Banner b) {
 }
 }  // namespace
 
-FeedbackSafety::FeedbackSafety(PluginProcessor& processor, juce::AudioDeviceManager& devices, ai::AppPreferences& prefs)
-    : processor_(processor), devices_(devices), prefs_(prefs) {
-    rule_.setAutoMuteEnabled(prefs_.feedbackAutoMute());
-    std::set<std::string> seen;
-    for (const auto& id : prefs_.bluetoothNoteSeen()) seen.insert(id.toStdString());
-    rule_.setDismissedBluetooth(std::move(seen));
-    processor_.setFeedbackSafety(this);
+FeedbackSafety::FeedbackSafety(ProcessorLookup currentProcessor, juce::AudioDeviceManager& devices)
+    : currentProcessor_(std::move(currentProcessor)), devices_(devices) {
+    // Route changes refresh at once; the timer is the backstop for changes
+    // with no notification (a data-source switch on older Macs).
+    listener_ = std::make_unique<RouteChangeListener>([this] { refreshNow(); });
     refreshNow();
     startTimer(250);
 }
 
 FeedbackSafety::~FeedbackSafety() {
     stopTimer();
-    processor_.setFeedbackSafety(nullptr);
+    listener_ = nullptr;
+    if (auto* p = currentProcessor_ ? currentProcessor_() : nullptr; p != nullptr && p == attached_)
+        p->setFeedbackSafety(nullptr);
+}
+
+PluginProcessor* FeedbackSafety::attach_() {
+    auto* p = currentProcessor_ ? currentProcessor_() : nullptr;
+    if (p != attached_) {
+        // New processor (first run or after "Reset to default state"): it
+        // starts safety-muted, so re-apply the decision and re-read its prefs.
+        attached_ = p;
+        applied_ = false;
+        if (p != nullptr) {
+            p->setFeedbackSafety(this);
+            auto& prefs = p->appPreferences();
+            rule_.setAutoMuteEnabled(prefs.feedbackAutoMute());
+            std::set<std::string> seen;
+            for (const auto& id : prefs.bluetoothNoteSeen()) seen.insert(id.toStdString());
+            rule_.setDismissedBluetooth(std::move(seen));
+        }
+    }
+    return p;
 }
 
 void FeedbackSafety::refreshNow() {
+    if (attach_() == nullptr) return;
     const auto setup = devices_.getAudioDeviceSetup();
     const auto* device = devices_.getCurrentAudioDevice();
     const bool inputOpen = device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0;
@@ -67,15 +87,15 @@ void FeedbackSafety::endOverride() { apply_(rule_.endOverride()); }
 void FeedbackSafety::dismissBanner() {
     const bool bluetooth = rule_.current().banner == audio::Banner::Bluetooth;
     apply_(rule_.dismissBanner());
-    if (bluetooth) {
+    if (auto* p = attach_(); bluetooth && p != nullptr) {
         juce::StringArray ids;
         for (const auto& id : rule_.dismissedBluetooth()) ids.add(juce::String(id));
-        prefs_.setBluetoothNoteSeen(ids);
+        p->appPreferences().setBluetoothNoteSeen(ids);
     }
 }
 
 void FeedbackSafety::setAutoMuteEnabled(bool enabled) {
-    prefs_.setFeedbackAutoMute(enabled);
+    if (auto* p = attach_()) p->appPreferences().setFeedbackAutoMute(enabled);
     rule_.setAutoMuteEnabled(enabled);
     apply_(rule_.current());
 }
@@ -83,10 +103,11 @@ void FeedbackSafety::setAutoMuteEnabled(bool enabled) {
 // Only a change in the decision touches the mute, so a dev demo that clears
 // the safety mute on purpose keeps it cleared until the route changes.
 void FeedbackSafety::apply_(audio::SafetyDecision d) {
-    if (applied_ && d == appliedDecision_) return;
+    auto* p = attach_();
+    if (p == nullptr || (applied_ && d == appliedDecision_)) return;
     applied_ = true;
     appliedDecision_ = d;
-    processor_.setSafetyMuted(d.mute);
+    p->setSafetyMuted(d.mute);
     log::info(juce::String("Feedback safety: ") + name(route_.output) + " + " + name(route_.input)
               + (d.mute ? " -> muted" : " -> live") + ", banner " + name(d.banner));
 }

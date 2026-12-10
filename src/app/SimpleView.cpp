@@ -395,12 +395,13 @@ public:
         setViewportIgnoreDragFlag(true);
     }
     void setLevel(float meter01, float peak01) {
-        if (std::abs(meter01 - level_) > 0.004f || std::abs(peak01 - peak_) > 0.004f) {
-            level_ = meter01; peak_ = peak01; repaint();
+        if (std::abs(meter01 - level_) > 0.004f || std::abs(peak01 - peak_) > 0.004f || p_.isOutputSilenced() != mutedShown_) {
+            level_ = meter01; peak_ = peak01; mutedShown_ = p_.isOutputSilenced(); repaint();
         }
     }
     void paint(juce::Graphics& g) override {
         const bool muted = p_.isOutputSilenced();
+        mutedShown_ = muted;
         auto r = getLocalBounds();
         g.setColour(P::surface()); g.fillRoundedRectangle(r.toFloat(), r.getHeight() * 0.5f);
         g.setColour(P::border2()); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
@@ -466,6 +467,7 @@ private:
     static void drawSpeaker(juce::Graphics& g, juce::Rectangle<float> r, bool muted) { drawSpeakerIcon(g, r, muted); }
     PluginProcessor& p_;
     float level_ = 0.0f, peak_ = 0.0f;
+    bool mutedShown_ = false;
     bool dragging_ = false;
     juce::Rectangle<int> bar_;
 };

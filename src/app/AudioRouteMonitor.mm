@@ -10,6 +10,8 @@
 #include <vector>
 #endif
 
+#include <memory>
+
 namespace guitar_dsp::app {
 
 using audio::InputKind;
@@ -150,6 +152,86 @@ audio::Route readAudioRoute(const juce::String& outputDeviceName, const juce::St
         r.outputId = (stringProp(out, kAudioDevicePropertyDeviceUID) + "#" + juce::String(dataSourceOf(out, true))).toStdString();
     if (inputOpen) r.input = classifyInput(deviceNamed(inputDeviceName, false));
     return r;
+}
+
+#endif
+
+// ---------------------------------------------------------------------------
+// RouteChangeListener
+
+#if __has_feature(objc_arc)
+ #define GS_RETAIN(x) (x)
+ #define GS_RELEASE(x) ((void) 0)
+#else
+ #define GS_RETAIN(x) [(x) copy]
+ #define GS_RELEASE(x) [(x) release]
+#endif
+
+#if TARGET_OS_IPHONE
+
+struct RouteChangeListener::Impl {
+    id observer = nil;
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+};
+
+RouteChangeListener::RouteChangeListener(std::function<void()> onChange) : impl_(new Impl) {
+    auto alive = impl_->alive;
+    auto cb = std::make_shared<std::function<void()>>(std::move(onChange));
+    id obs = [[NSNotificationCenter defaultCenter]
+        addObserverForName:AVAudioSessionRouteChangeNotification
+                    object:nil
+                     queue:[NSOperationQueue mainQueue]
+                usingBlock:^(NSNotification*) { if (*alive && *cb) (*cb)(); }];
+#if !__has_feature(objc_arc)
+    [obs retain];
+#endif
+    impl_->observer = obs;
+}
+
+RouteChangeListener::~RouteChangeListener() {
+    *impl_->alive = false;
+    [[NSNotificationCenter defaultCenter] removeObserver:impl_->observer];
+    GS_RELEASE(impl_->observer);
+    delete impl_;
+}
+
+#else  // macOS
+
+struct RouteChangeListener::Impl {
+    AudioObjectPropertyListenerBlock block = nil;
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+};
+
+namespace {
+constexpr AudioObjectPropertySelector kWatched[] = {
+    kAudioHardwarePropertyDefaultOutputDevice,
+    kAudioHardwarePropertyDefaultInputDevice,
+    kAudioHardwarePropertyDevices,
+};
+}
+
+RouteChangeListener::RouteChangeListener(std::function<void()> onChange) : impl_(new Impl) {
+    auto alive = impl_->alive;
+    auto cb = std::make_shared<std::function<void()>>(std::move(onChange));
+    AudioObjectPropertyListenerBlock block = ^(UInt32, const AudioObjectPropertyAddress*) {
+        // Already on the main queue; the shell may be tearing down.
+        if (*alive && *cb) (*cb)();
+    };
+    impl_->block = GS_RETAIN(block);
+    for (auto sel : kWatched) {
+        const AudioObjectPropertyAddress a { sel, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+        AudioObjectAddPropertyListenerBlock(kAudioObjectSystemObject, &a, dispatch_get_main_queue(), impl_->block);
+    }
+}
+
+RouteChangeListener::~RouteChangeListener() {
+    *impl_->alive = false;
+    for (auto sel : kWatched) {
+        const AudioObjectPropertyAddress a { sel, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+        AudioObjectRemovePropertyListenerBlock(kAudioObjectSystemObject, &a, dispatch_get_main_queue(), impl_->block);
+    }
+    GS_RELEASE(impl_->block);
+    delete impl_;
 }
 
 #endif

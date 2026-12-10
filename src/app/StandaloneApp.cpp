@@ -119,9 +119,9 @@ private:
         auto* holder = window_ != nullptr ? window_->pluginHolder.get() : pluginHolder_.get();
         if (holder == nullptr) return;
         holder->getMuteInputValue().setValue(false);
-        auto* proc = dynamic_cast<PluginProcessor*>(holder->processor.get());
-        if (proc == nullptr) return;
-        feedbackSafety_ = std::make_unique<FeedbackSafety>(*proc, holder->deviceManager, proc->appPreferences());
+        // Looked up each time: "Reset to default state" replaces the processor.
+        feedbackSafety_ = std::make_unique<FeedbackSafety>(
+            [holder] { return dynamic_cast<PluginProcessor*>(holder->processor.get()); }, holder->deviceManager);
     }
 
     // Developer check (TalkDemo.h): GUITAR_SPEAK_TALK_DEMO=<folder>.
