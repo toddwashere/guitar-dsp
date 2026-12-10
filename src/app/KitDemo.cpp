@@ -26,6 +26,7 @@ KitDemo::KitDemo(PluginProcessor& p, juce::Component& window, juce::File outDir,
     savedVolumeDb_ = p_.outputVolumeDb();
     p_.setOutputMuted(false);
     p_.setOutputVolumeDb(-30.0f);   // quiet: this plays through the speakers
+    p_.setSafetyMuted(false);       // dev check: play even on the speaker (G25a)
     startTimer(100);
 }
 

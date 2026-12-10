@@ -45,6 +45,7 @@
 
 namespace guitar_dsp {
 
+namespace app { class FeedbackSafety; }
 class TtsStatusBar;
 class SayPanel;
 
@@ -59,10 +60,20 @@ public:
     void processBlock(juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     // Output mute (the "Sound" button). Silences what the plugin sends out but
-    // keeps listening, so meters and note detection still work. The iPhone
-    // standalone app starts muted: its built-in mic + speaker feed back.
+    // keeps listening, so meters and note detection still work.
     bool isOutputMuted() const noexcept { return outputMuted_.load(std::memory_order_relaxed); }
     void setOutputMuted(bool muted) noexcept { outputMuted_.store(muted, std::memory_order_relaxed); }
+
+    // Feedback safety (plan G25a): the standalone app's route rule mutes here,
+    // apart from the player's own mute, which it never touches. The standalone
+    // starts safety-muted until the first route is read; plugin hosts never
+    // set it (D46). isOutputSilenced() is what actually reaches the output.
+    bool isSafetyMuted() const noexcept { return safetyMuted_.load(std::memory_order_relaxed); }
+    void setSafetyMuted(bool muted) noexcept { safetyMuted_.store(muted, std::memory_order_relaxed); }
+    bool isOutputSilenced() const noexcept { return isOutputMuted() || isSafetyMuted(); }
+    // Owned by the standalone app; null in a plugin host. Message thread only.
+    app::FeedbackSafety* feedbackSafety() const noexcept { return feedbackSafety_; }
+    void setFeedbackSafety(app::FeedbackSafety* f) noexcept { feedbackSafety_ = f; }
 
     // Override only to log — Logic may renegotiate channels or layouts under
     // the plugin (e.g. after a project load, sample-rate change, or sidechain
@@ -594,6 +605,8 @@ private:
     std::vector<float> monoScratch_;
 
     std::atomic<bool>  outputMuted_ {false};
+    std::atomic<bool>  safetyMuted_ {false};
+    app::FeedbackSafety* feedbackSafety_ = nullptr;
 
     // Kit preview (Sounds list ▶︎). Buffers stay alive in a small ring; the
     // audio thread only reads the pointer it was handed.

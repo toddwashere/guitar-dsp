@@ -10,6 +10,7 @@
 #include <juce_audio_plugin_client/juce_audio_plugin_client.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
+#include "FeedbackSafety.h"
 #include "KitInbox.h"
 #include "PluginProcessor.h"
 #include "TalkDemo.h"
@@ -83,11 +84,13 @@ public:
         } else {
             pluginHolder_ = createPluginHolder();
         }
+        startFeedbackSafety_();
         KitInbox::postFromCommandLine(commandLine);
         startTalkDemoIfAsked_();
     }
 
     void shutdown() override {
+        feedbackSafety_ = nullptr;
         talkDemo_ = nullptr;
         kitDemo_ = nullptr;
         aiDemo_ = nullptr;
@@ -109,6 +112,18 @@ public:
     }
 
 private:
+    // Feedback safety (plan G25a): the route rule owns muting in the
+    // standalone app. It replaces JUCE's stock "Audio input is muted to avoid
+    // feedback loop", which silenced every setup, interfaces included.
+    void startFeedbackSafety_() {
+        auto* holder = window_ != nullptr ? window_->pluginHolder.get() : pluginHolder_.get();
+        if (holder == nullptr) return;
+        holder->getMuteInputValue().setValue(false);
+        auto* proc = dynamic_cast<PluginProcessor*>(holder->processor.get());
+        if (proc == nullptr) return;
+        feedbackSafety_ = std::make_unique<FeedbackSafety>(*proc, holder->deviceManager, proc->appPreferences());
+    }
+
     // Developer check (TalkDemo.h): GUITAR_SPEAK_TALK_DEMO=<folder>.
     void startTalkDemoIfAsked_() {
         // Speak Kits v2 check (KitDemo.h): GUITAR_SPEAK_KIT_DEMO=<folder>.
@@ -166,6 +181,9 @@ private:
 #else
         constexpr bool autoOpenMidi = false;
 #endif
+        // JUCE reads its saved input mute while opening the device; G25a's
+        // route rule replaces it, so it's always off.
+        appProperties_.getUserSettings()->setValue("shouldMuteInput", false);
         return std::make_unique<juce::StandalonePluginHolder>(appProperties_.getUserSettings(), false, juce::String{},
                                                               nullptr, channelConfig, autoOpenMidi);
     }
@@ -173,6 +191,7 @@ private:
     juce::ApplicationProperties appProperties_;
     std::unique_ptr<juce::StandaloneFilterWindow> window_;
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder_;
+    std::unique_ptr<FeedbackSafety> feedbackSafety_;
     std::unique_ptr<TalkDemo> talkDemo_;
     std::unique_ptr<KitDemo> kitDemo_;
     std::unique_ptr<AiDemo> aiDemo_;

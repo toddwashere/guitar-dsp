@@ -136,3 +136,20 @@ TEST_CASE("AppPreferences: recent sounds, newest first, no repeats, at most 5",
     REQUIRE(p2.recentSounds()[0] == "c");
     tmp.deleteFile();
 }
+
+TEST_CASE("AppPreferences: feedback auto-mute defaults on; Bluetooth note list persists",
+          "[ai][prefs][route_safety]") {
+    auto tmp = tempPrefsPath("prefs_feedback_safety.xml");
+    tmp.deleteFile();
+    {
+        AppPreferences p{tmp};
+        CHECK(p.feedbackAutoMute());
+        CHECK(p.bluetoothNoteSeen().isEmpty());
+        p.setFeedbackAutoMute(false);
+        p.setBluetoothNoteSeen(juce::StringArray{"airpods-uid", "speaker-uid"});
+    }
+    AppPreferences p2{tmp};
+    CHECK_FALSE(p2.feedbackAutoMute());
+    CHECK(p2.bluetoothNoteSeen() == juce::StringArray{"airpods-uid", "speaker-uid"});
+    tmp.deleteFile();
+}

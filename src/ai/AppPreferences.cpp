@@ -105,6 +105,21 @@ juce::StringArray AppPreferences::favouriteSounds() const {
 void AppPreferences::setFavouriteSounds(const juce::StringArray& keys) {
     xml_.setAttribute("favourite_sounds", keys.joinIntoString("\n")); save();
 }
+bool AppPreferences::feedbackAutoMute() const {
+    return xml_.getBoolAttribute("feedback_auto_mute", true);
+}
+void AppPreferences::setFeedbackAutoMute(bool b) {
+    xml_.setAttribute("feedback_auto_mute", b);
+    save();
+}
+juce::StringArray AppPreferences::bluetoothNoteSeen() const {
+    return juce::StringArray::fromTokens(xml_.getStringAttribute("bluetooth_note_seen"), "\n", {});
+}
+void AppPreferences::setBluetoothNoteSeen(const juce::StringArray& ids) {
+    xml_.setAttribute("bluetooth_note_seen", ids.joinIntoString("\n"));
+    save();
+}
+
 juce::StringArray AppPreferences::recentSounds() const {
     return juce::StringArray::fromTokens(xml_.getStringAttribute("recent_sounds"), "\n", {});
 }

@@ -111,6 +111,8 @@ private:
     static constexpr const char* kFavTypeWords = "action/type_words";
     std::vector<SoundEntry> soundEntries_();
     void refreshSounds_();
+    void refreshSafety_();   // feedback-safety banner (G25a)
+    void overrideSafety_();
     juce::StringArray favouriteKeys_(const std::vector<SoundEntry>& entries) const;
     bool toggleFavourite_(const juce::String& key);
     juce::String currentSoundKey_();
@@ -181,6 +183,7 @@ private:
     std::unique_ptr<BypassPill> bypass_;
     std::unique_ptr<VolumeButton> volumeBtn_;
     std::unique_ptr<VolumeDrop> volumeDrop_;
+    std::unique_ptr<class SafetyBanner> safetyBanner_;
     std::unique_ptr<KitBrowser> kitBrowser_;
     std::unique_ptr<class KitPreview> kitPreview_;   // ▶︎ in the Sounds list
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;

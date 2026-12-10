@@ -41,6 +41,14 @@ SafetyDecision RouteSafety::overrideSpeaker() {
     return decision_;
 }
 
+SafetyDecision RouteSafety::endOverride() {
+    if (overridden_) {
+        overridden_ = false;
+        decision_ = decide_();
+    }
+    return decision_;
+}
+
 SafetyDecision RouteSafety::dismissBanner() {
     if (decision_.banner == Banner::Bluetooth) dismissedBluetooth_.insert(route_.outputId);
     else if (decision_.banner == Banner::SpeakerAnyway) stripDismissed_ = true;

@@ -6,6 +6,8 @@
 #include "SfzImport.h"
 #include "AssetLocator.h"
 #include "KitPreview.h"
+#include "FeedbackSafety.h"
+#include "SafetyBanner.h"
 #include "TalkComposerLayout.h"
 
 #include <algorithm>
@@ -323,12 +325,12 @@ public:
         const auto now = juce::Time::getMillisecondCounter();
         if (juce::Decibels::gainToDecibels(peakGain, -100.0f) > -1.0f) clipUntil_ = now + 1000;
         const bool clip = now < clipUntil_;
-        if (std::abs(meter01 - level_) > 0.004f || clip != clipShown_ || p_.isOutputMuted() != mutedShown_) {
+        if (std::abs(meter01 - level_) > 0.004f || clip != clipShown_ || p_.isOutputSilenced() != mutedShown_) {
             level_ = meter01; clipShown_ = clip; repaint();
         }
     }
     void paint(juce::Graphics& g) override {
-        mutedShown_ = p_.isOutputMuted();
+        mutedShown_ = p_.isOutputSilenced();
         const auto r = getLocalBounds().toFloat().reduced(0.5f);
         g.setColour(P::surface()); g.fillEllipse(r);
         g.setColour(P::border2()); g.drawEllipse(r, 1.0f);
@@ -398,7 +400,7 @@ public:
         }
     }
     void paint(juce::Graphics& g) override {
-        const bool muted = p_.isOutputMuted();
+        const bool muted = p_.isOutputSilenced();
         auto r = getLocalBounds();
         g.setColour(P::surface()); g.fillRoundedRectangle(r.toFloat(), r.getHeight() * 0.5f);
         g.setColour(P::border2()); g.drawRoundedRectangle(r.toFloat().reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
@@ -437,7 +439,12 @@ public:
         }
     }
     void mouseDown(const juce::MouseEvent& e) override {
-        if (e.x < getHeight()) { p_.setOutputMuted(!p_.isOutputMuted()); repaint(); return; }
+        if (e.x < getHeight()) {
+            // Muted by feedback safety: tapping the speaker plays through it anyway (G25a).
+            if (p_.isSafetyMuted() && !p_.isOutputMuted() && p_.feedbackSafety() != nullptr) p_.feedbackSafety()->overrideSpeaker();
+            else p_.setOutputMuted(!p_.isOutputMuted());
+            repaint(); return;
+        }
         dragging_ = true; setFromX(e.x);
     }
     void mouseDrag(const juce::MouseEvent& e) override { if (dragging_) setFromX(e.x); }
@@ -1073,10 +1080,26 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addChildComponent(*volumeDrop_);
     volumeBtn_ = std::make_unique<VolumeButton>(processor_);
     volumeBtn_->onTap = [this] {
+        // Muted by feedback safety: the muted button is the override (G25a).
+        if (processor_.isSafetyMuted() && !processor_.isOutputMuted() && processor_.feedbackSafety() != nullptr) {
+            overrideSafety_();
+            return;
+        }
         volumeDrop_->setVisible(!volumeDrop_->isVisible());
         if (volumeDrop_->isVisible()) volumeDrop_->toFront(false);
     };
     addAndMakeVisible(*volumeBtn_);
+    safetyBanner_ = std::make_unique<SafetyBanner>();
+    safetyBanner_->onOverride = [this] { overrideSafety_(); };
+    safetyBanner_->onMute = [this] {
+        if (auto* fs = processor_.feedbackSafety()) fs->endOverride();
+        refreshSafety_();
+    };
+    safetyBanner_->onDismiss = [this] {
+        if (auto* fs = processor_.feedbackSafety()) fs->dismissBanner();
+        refreshSafety_();
+    };
+    addChildComponent(*safetyBanner_);
     bypass_ = std::make_unique<BypassPill>(processor_);
     addAndMakeVisible(*bypass_);
     kitBrowser_ = std::make_unique<KitBrowser>();
@@ -1298,6 +1321,7 @@ void SimpleView::timerCallback() {
         KitInbox::doneWith(f);
     }
     if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
+    refreshSafety_();
     // Kit changed (or none now): the per-fret labels need a different height.
     {
         const bool kitShown = currentMode() == Mode::Talk && kitScene();
@@ -1462,6 +1486,26 @@ void SimpleView::dismissComposerKeyboard() {
 #endif
 }
 
+void SimpleView::overrideSafety_() {
+    if (auto* fs = processor_.feedbackSafety()) fs->overrideSpeaker();
+    refreshSafety_();
+}
+
+void SimpleView::refreshSafety_() {
+    const auto* fs = processor_.feedbackSafety();
+    const auto banner = fs != nullptr ? fs->decision().banner : audio::Banner::None;
+#if JUCE_MAC
+    constexpr bool mac = true;
+#else
+    constexpr bool mac = false;
+#endif
+    if (banner == safetyBanner_->banner()) return;
+    safetyBanner_->show(banner, mac);
+    resized();
+    if (banner != audio::Banner::None) safetyBanner_->toFront(false);
+    volumeBtn_->repaint();
+}
+
 void SimpleView::resized() {
     const auto all = getLocalBounds();
     auto visible = all;
@@ -1493,6 +1537,14 @@ void SimpleView::resized() {
         const int w = std::min(300, content_.getWidth());
         const int right = volumeBtn_->getRight();
         volumeDrop_->place({right - w, header_.getBottom() + 8, w, 64});
+    }
+    // Feedback-safety banner: over the content just under the header, kept
+    // on screen when the phone view is scrolled (mockups A1-A4).
+    {
+        const int w = std::min(content_.getWidth() + 8, all.getWidth() - 24);
+        const int h = safetyBanner_->preferredHeight(w);
+        const int y = std::max(header_.getBottom() + 12, visible.getY() + 12);
+        safetyBanner_->setBounds(all.getCentreX() - w / 2, y, w, h);
     }
     r.removeFromTop(12);
     modeSwitch_ = r.removeFromTop(cw < 408 ? 112 : 52);

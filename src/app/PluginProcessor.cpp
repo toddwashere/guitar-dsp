@@ -744,10 +744,11 @@ PluginProcessor::PluginProcessor()
     silenceWatchdog_ = std::make_unique<SilenceWatchdog>(*this);
 
     // Host-visible parameters (scene, voice, vowels, sensitivity) and their sync.
-#if JUCE_IOS
+    // Feedback safety (G25a): the standalone stays silent until its route rule
+    // has read the route (FeedbackSafety). Replaces the iPhone's blanket
+    // start-muted; plugin hosts are never touched (D46).
     if (juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone)
-        setOutputMuted(true);
-#endif
+        setSafetyMuted(true);
     createHostParameters_();
     appliedScene_ = sceneParam_->get();
     appliedVoice_ = voiceParam_->get();
@@ -1612,7 +1613,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
     struct OutputMuteGuard {
         juce::AudioBuffer<float>& b; const bool muted;
         ~OutputMuteGuard() { if (muted) b.clear(); }
-    } outputMuteGuard { buffer, isOutputMuted() };
+    } outputMuteGuard { buffer, isOutputSilenced() };
 
     // Plugin host MIDI -> pending scene (applied on the message thread by
     // HostMidiPoller). Lock-free; safe on the audio thread.

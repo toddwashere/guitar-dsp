@@ -168,3 +168,18 @@ TEST_CASE("RouteSafety: before any route is known nothing is muted", "[route_saf
     CHECK_FALSE(s.current().mute);
     CHECK(s.current().banner == Banner::None);
 }
+
+TEST_CASE("RouteSafety: the strip's Mute ends the override and mutes again", "[route_safety]") {
+    RouteSafety s;
+    s.onRoute(kSpeakerMic);
+    s.overrideSpeaker();
+    const auto d = s.endOverride();
+    CHECK(d.mute);
+    CHECK(d.banner == Banner::Feedback);
+}
+
+TEST_CASE("RouteSafety: endOverride without an override changes nothing", "[route_safety]") {
+    RouteSafety s;
+    s.onRoute(kHeadphones);
+    CHECK(s.endOverride() == SafetyDecision{});
+}

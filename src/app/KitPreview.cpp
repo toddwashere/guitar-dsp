@@ -15,7 +15,7 @@ KitPreview::~KitPreview() {
 
 void KitPreview::play(const juce::File& kit, const juce::String& key) {
     stop();
-    if (p_.isOutputMuted() || !kit.existsAsFile()) return;
+    if (p_.isOutputSilenced() || !kit.existsAsFile()) return;
     key_ = key;
     loading_ = true;
     const int gen = ++*generation_;
@@ -28,7 +28,7 @@ void KitPreview::play(const juce::File& kit, const juce::String& key) {
             auto g = alive.lock();
             if (g == nullptr || *g != gen) return;   // gone, or another preview was asked for since
             loading_ = false;
-            if (pcm == nullptr || p_.isOutputMuted()) { key_.clear(); return; }
+            if (pcm == nullptr || p_.isOutputSilenced()) { key_.clear(); return; }
             p_.playKitPreview(pcm);
             startsAtPlay_ = p_.kitPreviewStarts();
         });
@@ -45,7 +45,7 @@ void KitPreview::stop() {
 
 juce::String KitPreview::activeKey() {
     if (key_.isEmpty() || loading_) return key_;
-    if (p_.isOutputMuted()) { stop(); return {}; }
+    if (p_.isOutputSilenced()) { stop(); return {}; }
     // Ours finished (or was stopped by the guitar) once the processor says
     // nothing plays and no newer preview replaced it.
     if (!p_.kitPreviewPlaying() || p_.kitPreviewStarts() != startsAtPlay_) { key_.clear(); startsAtPlay_ = -1; }

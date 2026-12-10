@@ -142,6 +142,7 @@ void TalkDemo::timerCallback() {
         case Step::Start:
             p_.setOutputMuted(false);
             p_.setOutputVolumeDb(-30.0f);   // quiet: the demo really plays
+            p_.setSafetyMuted(false);       // dev check: play even on the speaker (G25a)
             p_.setSceneFromUi(PluginProcessor::kSceneTalk);
             go(Step::WaitScene);
             break;

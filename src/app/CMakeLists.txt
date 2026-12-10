@@ -79,6 +79,9 @@ target_sources(guitar_dsp_app PRIVATE
     KitInbox.cpp
     CaptureBar.cpp
     StandaloneApp.cpp
+    FeedbackSafety.cpp
+    SafetyBanner.cpp
+    AudioRouteMonitor.mm
     TalkDemo.cpp
     KitDemo.cpp
     EditSlicesView.cpp

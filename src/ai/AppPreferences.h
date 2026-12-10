@@ -68,6 +68,13 @@ public:
     juce::StringArray recentSounds() const;        // newest first, at most 5
     void              noteRecentSound(const juce::String& key);
 
+    // Feedback safety (G25a): auto-mute on a room speaker (developer setting,
+    // default on), and the Bluetooth outputs whose latency note was dismissed.
+    bool              feedbackAutoMute() const;
+    void              setFeedbackAutoMute(bool);
+    juce::StringArray bluetoothNoteSeen() const;
+    void              setBluetoothNoteSeen(const juce::StringArray&);
+
     static juce::File defaultPath();    // ~/Library/.../settings.xml
 
 private:

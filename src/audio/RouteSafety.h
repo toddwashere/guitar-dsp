@@ -62,6 +62,9 @@ public:
     // Only has an effect while the feedback rule is muting.
     SafetyDecision overrideSpeaker();
 
+    // The speaker strip's "Mute": back to the rule's mute.
+    SafetyDecision endOverride();
+
     // The banner's dismiss button (Bluetooth note, speaker strip). Feedback
     // and Unplugged banners can't be dismissed; they go when the route is safe.
     SafetyDecision dismissBanner();

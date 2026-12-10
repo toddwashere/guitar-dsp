@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "FeedbackSafety.h"
 #include <cstdio>
 
 namespace guitar_dsp {
@@ -78,7 +79,10 @@ PluginEditor::PluginEditor(PluginProcessor& p)
 #if JUCE_IOS
     addAndMakeVisible(soundButton_);
     soundButton_.onClick = [this] {
-        processor_.setOutputMuted(!processor_.isOutputMuted());
+        if (processor_.isSafetyMuted() && !processor_.isOutputMuted() && processor_.feedbackSafety() != nullptr)
+            processor_.feedbackSafety()->overrideSpeaker();   // G25a: muted for feedback, play anyway
+        else
+            processor_.setOutputMuted(!processor_.isOutputMuted());
         updateSoundButton_();
     };
     updateSoundButton_();
@@ -191,6 +195,9 @@ PluginEditor::~PluginEditor() {
 }
 
 void PluginEditor::timerCallback() {
+#if JUCE_IOS
+    if (processor_.isOutputSilenced() != soundButtonShowsMuted_) updateSoundButton_();   // feedback safety can change it
+#endif
 #if JUCE_IOS
     if (simpleMode_) layoutPhoneView();
 #endif
@@ -468,7 +475,8 @@ bool PluginEditor::keyPressed(const juce::KeyPress& key, juce::Component*) {
 }
 
 void PluginEditor::updateSoundButton_() {
-    const bool muted = processor_.isOutputMuted();
+    const bool muted = processor_.isOutputSilenced();
+    soundButtonShowsMuted_ = muted;
     soundButton_.setButtonText(muted ? "Sound off - tap for on" : "Sound on - tap to mute");
     soundButton_.setColour(juce::TextButton::buttonColourId,
                            muted ? juce::Colour(0xff3a3f4a) : juce::Colour(0xffb3261e));
