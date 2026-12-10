@@ -106,6 +106,28 @@ G25b:
 - Some USB-C adapters report as headphones and some as a USB interface; test what you have.
 - Bluetooth can't be told apart from a Bluetooth speaker, so it stays live; a Bluetooth speaker plus the built-in mic can still feed back, slowly. The override and the volume control are the answer there.
 
+## G25a status (2026-12-10)
+
+Built on branch `G25a-feedback-safety`; not merged. What landed, and where it differs from the file list above:
+
+- `src/audio/RouteSafety.{h,cpp}`: the pure rule, plus `endOverride()` for the strip's "Mute". Tests: `tests/unit/audio/test_route_safety.cpp` (22 cases).
+- `src/app/AudioRouteMonitor.{h,mm}`: one Objective-C++ file with an iPhone and a Mac branch (not two files). It reads the route and hosts `RouteChangeListener`, which listens for AVAudioSession route changes and for Core Audio default-device and device-list changes.
+- `src/app/FeedbackSafety.{h,cpp}`: the standalone controller. It looks up the processor on every check, because "Reset to default state" replaces it. It refreshes as soon as a change is reported, and a 250 ms poll catches the rest, such as data-source switches on older Macs.
+- `PluginProcessor`: a separate `safetyMuted_` flag, and `isOutputSilenced()` feeds the output guard. The standalone starts safety-muted until the first route is read, replacing the iPhone's blanket start-muted. Plugin hosts are never touched.
+- `StandaloneApp.cpp`: JUCE's stock input mute and its yellow bar are turned off.
+- `src/app/SafetyBanner.{h,cpp}`:
+  - draws A1–A4 with the mockups' pick artwork;
+  - appears in both the Simple and the Classic view;
+  - the muted volume button (and the classic iPhone sound button) plays through anyway.
+  - Tests: `tests/unit/app/test_safety_banner.cpp`. Setting `SAFETY_BANNER_PNG=<folder>` writes PNGs of each banner.
+- Settings › Advanced has "Auto-mute on speaker", standalone only. The preference is stored in `AppPreferences`, together with the list of Bluetooth devices whose note was dismissed.
+- Dev demos (`TalkDemo`, `KitDemo`) clear the safety mute so they still play through the speakers at -30 dB.
+
+Known limits:
+- A Bluetooth speaker is treated like AirPods, so it stays live.
+- A user-made aggregate device counts as an interface, so it also stays live.
+- Leaving an interface for the speaker shows the "Headphones out" wording.
+
 ## Proposed decision update (for Todd to apply to DECISIONS.md)
 
 D47, widened 2026-12-10: "Auto-mute when the input is the built-in mic and the output is a speaker in the room (built-in, display or HDMI, AirPlay). Headphones, interfaces and Bluetooth stay live; Bluetooth shows the latency note. The player can override until the next route change or launch. A developer setting turns auto-mute off."
