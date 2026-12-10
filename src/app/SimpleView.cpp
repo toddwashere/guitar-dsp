@@ -481,6 +481,10 @@ public:
                   [this](bool on) { p_.setLimiterEnabled(on); });
         addToggle(midi_, "Use a MIDI foot controller (after restart)", p_.appPreferences().midiEnabled(),
                   [this](bool on) { p_.appPreferences().setMidiEnabled(on); });
+        // Feedback safety (G25a), developer setting: standalone app only.
+        addToggle(autoMute_, "Auto-mute on speaker (when the mic can hear it)", true, [this](bool on) {
+            if (auto* fs = p_.feedbackSafety()) fs->setAutoMuteEnabled(on);
+        });
         addToggle(syllables_, "Split words into syllables", p_.appPreferences().talkSyllables(),
                   [this](bool on) { p_.appPreferences().setTalkSyllables(on); });
         addToggle(oneWord_, "Speak one word at a time", p_.appPreferences().talkOneWordAtATime(),
@@ -553,6 +557,10 @@ public:
     // Each time Settings opens: fresh status, installed Ollama models.
     void visibilityChanged() override {
         if (!isVisible()) return;
+        const auto* fs = p_.feedbackSafety();
+        autoMute_.setVisible(fs != nullptr);
+        if (fs != nullptr) autoMute_.setToggleState(fs->autoMuteEnabled(), juce::dontSendNotification);
+        resized();
         refreshOllamaModels();
         refreshStatus();
     }
@@ -601,6 +609,7 @@ public:
         if (piper_.isVisible()) piper_.setBounds(r.removeFromTop(44));
         r.removeFromTop(18);
         advancedLabel_ = r.removeFromTop(20);
+        if (autoMute_.isVisible()) autoMute_.setBounds(r.removeFromTop(44));
         classic_.setBounds(r.removeFromTop(44));
         classicNote_ = r.removeFromTop(34).withTrimmedTop(4);
         aboutLabel_ = r.removeFromTop(24);
@@ -683,7 +692,7 @@ private:
     std::function<void()> openClassic_, close_;
     juce::Viewport viewport_;
     Content content_;
-    juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_;
+    juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_, autoMute_;
     juce::ToggleButton useApple_, useClaude_, useOllama_;
     juce::ComboBox first_, claudeModel_, ollamaModel_;
     juce::TextEditor claudeKey_;
