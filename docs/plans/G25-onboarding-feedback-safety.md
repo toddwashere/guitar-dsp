@@ -28,7 +28,7 @@ Opening Guitar Speech never produces a howl of feedback, on the iPhone or the Ma
 
 ## Decisions already made (don't re-decide)
 
-- **Auto-mute only in the feedback case:** output mutes when audio would go to the built-in speaker while the built-in mic is the input. Headphones (wired or USB), an interface, or any non-speaker output: live. (Todd, 2026-12-06, D47.)
+- **Auto-mute in the feedback case:** output mutes when the built-in mic is the input and the output is a speaker in the room: the built-in speaker (or receiver), a display or HDMI output, or AirPlay. Same rule on iPhone and Mac. Headphones (wired or USB), an interface, or Bluetooth: live (Bluetooth shows the latency note). (Todd, 2026-12-06, D47; widened to room speakers 2026-12-10.)
 - **Banner, not full screen** (Todd, 2026-12-10). A rounded banner under the header, over the main screen, with the Talking Pick on the left. The app stays visible and usable.
 - **Mute by default, the player can override** (Todd, 2026-12-10). "Play through speaker anyway" unmutes. Tapping the muted volume button in the header does the same. The override lasts until the next route change or the next launch, whichever comes first.
 - **Clears itself:** plugging in headphones or an interface removes the banner and restores sound (unless the player muted it themselves). No "Done" button.
@@ -47,7 +47,7 @@ Opening Guitar Speech never produces a howl of feedback, on the iPhone or the Ma
 
 1. **Container role:** the editor knows whether it runs as the standalone app (owns audio) or as a plugin in a host; set once at startup (`juce::PluginHostType::getPluginLoadedAs()` / `wrapperType`). All of this plan's UI shows only in the standalone role.
 2. **Feedback rule** (pure, shared, unit-tested): input is a route description (output kind: built-in speaker / receiver / wired headphones / USB / Bluetooth / HDMI-AirPlay / other; input kind: built-in mic / headset mic / USB / other; whether the player overrode; whether the player muted). Output is a decision: live or muted, plus which banner (none, Feedback, Unplugged, Speaker-anyway strip, Bluetooth).
-   - built-in speaker + built-in mic -> muted, Feedback banner (A1);
+   - built-in mic + a room speaker (built-in speaker or receiver, display/HDMI, AirPlay) -> muted, Feedback banner (A1);
    - the same, after the override -> live, Speaker-anyway strip (A2);
    - headphones were the output and disappear -> muted at once, Unplugged banner (A3);
    - Bluetooth output -> live, Bluetooth banner (A4), shown once per device, dismissible;
@@ -104,8 +104,12 @@ G25b:
 ## Risks and notes
 
 - Some USB-C adapters report as headphones and some as a USB interface; test what you have.
-- The Mac has many output kinds (monitor speakers over HDMI, AirPlay); see the open question.
+- Bluetooth can't be told apart from a Bluetooth speaker, so it stays live; a Bluetooth speaker plus the built-in mic can still feed back, slowly. The override and the volume control are the answer there.
+
+## Proposed decision update (for Todd to apply to DECISIONS.md)
+
+D47, widened 2026-12-10: "Auto-mute when the input is the built-in mic and the output is a speaker in the room (built-in, display or HDMI, AirPlay). Headphones, interfaces and Bluetooth stay live; Bluetooth shows the latency note. The player can override until the next route change or launch. A developer setting turns auto-mute off."
 
 ## Open questions
 
-1. **Mac, built-in mic + monitor or AirPlay speakers:** treat as the feedback case too (mute and show A1)? D47 says only the built-in speaker. Recommended: yes on the Mac, since it is the same howl from further away.
+(none)
