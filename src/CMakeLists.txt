@@ -48,6 +48,7 @@ add_library(guitar_dsp_audio STATIC
     audio/Formant.cpp
     audio/FormantModulator.cpp
     audio/OnsetDetector.cpp
+    audio/RouteSafety.cpp
     audio/WordAligner.cpp
     audio/EngineAligner.cpp
     audio/WordClips.cpp
