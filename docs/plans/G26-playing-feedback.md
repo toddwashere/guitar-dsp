@@ -103,3 +103,26 @@ All built and checked (pitch within a few cents, clean loop seams, `kit_check` o
 - Known limits: the horn's recordings stop at C4 and the ocarina's start at A4, so notes far outside those are
   stretched samples; the sax is a straight (non-vibrato) recording and may sound stiff note by note.
 - Naming rule: public-domain titles are fine; no trademarks (game, film or band names).
+
+## Batch 5: beta essentials (Todd, 2026-12-11)
+
+Agreed with Todd; in this order:
+
+1. **Mac mic permission without a hang.** Dev builds are ad-hoc signed, so every rebuild looks like a new app to macOS
+   and the microphone prompt comes back; the audio device start blocks the window until it's answered. Fix: sign Mac
+   dev builds with the team's Apple Development identity (macOS then remembers the answer), and open the window
+   first, ask for the mic asynchronously, and open the input only once it's granted. Update the stale permission text
+   ("conversational-AI feature") to say it listens to the guitar.
+2. **Favourites become a heart; the star becomes a 1–5 rating** with a private note per kit (ratings phase 1, local).
+   **Export** as one file through the share sheet (Messages, Mail, AirDrop), so remote testers can send it back; on
+   the Mac, Save. Phase 2 (Todd's grades order a "Start here" section) follows; phase 3 (sent ratings) after the
+   external beta.
+3. **Remove the "(test)" trigger entries** once Todd picks the trigger level.
+4. **A preview clip and a one-line hint for every kit.** Render a short phrase through each kit offline and ship it
+   in the .gspeak (the ▶ in the Sounds list already plays previews); add a "Try:" line (a few fret numbers).
+5. **G12a vowel talk box**, then **G12b mic talk box** (both, per the G12 plan).
+6. **G25b onboarding, cut to the bone:** at most three short cards (headphones in, plug in, pluck), no extra text.
+7. **Share a recording** from the recorder dock (same share sheet as kits).
+
+Still open, not in this batch: B03 (rename to Guitar Speech, Fabrica card gds-008) is not done; G25a is done,
+G25b is item 6.
