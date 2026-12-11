@@ -56,6 +56,8 @@ public:
         float releaseMs = 150.0f;   // fade when a looping sound is released (strings muted / quiet)
         bool  oneShot = false;      // drum kits: every hit rings out to its end (a crash under the
                                     // next kick); only choke groups and the voice limit cut sounds
+        std::vector<int> riff;      // G26 "riff" kits: each pluck plays the next of these notes
+                                    // (MIDI), whatever was played; wraps at the end
     };
 
     KeyedPlayer() = default;
@@ -114,6 +116,14 @@ private:
     // readings; a pitch-following kit (theremin) would squeal up to them.
     float steadyGlideHz_(float hz, std::size_t n) noexcept;
     double glideHz_ = 0.0, pendingHz_ = 0.0;
+    std::size_t riffPos_ = 0;
+    long long riffLastStart_ = -1;
+    std::atomic<int> riffStep_ {0};   // UI: which riff note plays next
+public:
+    int  riffStep() const noexcept { return riffStep_.load(std::memory_order_relaxed); }
+    void restartRiff() noexcept { riffRestart_.store(true, std::memory_order_relaxed); }
+private:
+    std::atomic<bool> riffRestart_ {false};
     std::size_t pendingSamples_ = 0;
     OnsetDetector onset_;
 

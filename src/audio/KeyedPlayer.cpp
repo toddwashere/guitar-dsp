@@ -230,6 +230,8 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
     if (want != active_) {
         active_ = want;
         for (auto& v : voices_) v = Voice{};   // old sounds may belong to the old map
+        riffPos_ = 0;
+        riffStep_.store(0, std::memory_order_relaxed);
         inUse_.store(active_, std::memory_order_release);
         guitarTarget_ = (active_ == nullptr || active_->unmapped == Unmapped::Guitar) ? 1.0f : 0.0f;
     }
@@ -245,7 +247,9 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
     const bool  toneOn = active_->tone < 0.98f;
     const float gTone = std::tan(pi * std::min(toneHz, sr * 0.45f) / sr);
     const float wahAmt = std::clamp(active_->wah, 0.0f, 1.0f);
-    const bool  glide = active_->glide && !active_->letRing && detectedHz > 30.0f;
+    const bool  riffKit = !active_->riff.empty();
+    if (riffRestart_.exchange(false, std::memory_order_relaxed)) { riffPos_ = 0; riffStep_.store(0, std::memory_order_relaxed); }
+    const bool  glide = active_->glide && !active_->letRing && !riffKit && detectedHz > 30.0f;
     const double gCoef = std::exp(-1.0 / (sampleRate_ * std::clamp(static_cast<double>(active_->glideMs), 1.0, 500.0) / 1000.0));
     // Looping sounds fade over the kit's release time when let go.
     const float relStep = 1.0f / static_cast<float>(sampleRate_ * std::clamp(static_cast<double>(active_->releaseMs), 10.0, 3000.0) / 1000.0);
@@ -271,7 +275,17 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
 #else
         const bool attack = attackOnset_(x) | lowOnset_(x);
 #endif
-        if (ring) {
+        if (riffKit) {
+            // Riff kit (G26): any pluck plays the riff's next note. One pluck can
+            // trip both detectors, so starts closer than 70 ms are one pluck.
+            if ((absOnset || attack) && (riffLastStart_ < 0 || clock_ - riffLastStart_ > static_cast<long long>(sampleRate_ * 0.07))) {
+                riffLastStart_ = clock_;
+                const int note = active_->riff[riffPos_ % active_->riff.size()];
+                riffPos_ = (riffPos_ + 1) % active_->riff.size();
+                riffStep_.store(static_cast<int>(riffPos_), std::memory_order_relaxed);
+                start_(note);
+            }
+        } else if (ring) {
             newNote_.push(x);
             // Strings muted: let everything fade (notes ring only while you let them).
             quietSamples_ = fastEnv_ < 0.0025f ? quietSamples_ + 1 : 0;
@@ -308,7 +322,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             }
 #endif
         }
-        if (!ring && (absOnset || attack) && pendingOnsetSamples_ < 0) {
+        if (!ring && !riffKit && (absOnset || attack) && pendingOnsetSamples_ < 0) {
             pendingOnsetSamples_ = 0;
             // What the tracker says right now is (mostly) the old note.
             staleNote_ = prevBlockMidi_ >= 0 ? prevBlockMidi_ : currentMidi_;
@@ -322,7 +336,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             else if (pendingOnsetSamples_ >= maxWaitSamples_)
                 note = stableNote_ >= 0 ? stableNote_ : (detectedMidi >= 0 ? detectedMidi : currentMidi_);
             if (note != -2) { start_(note); pendingOnsetSamples_ = -1; }
-        } else if (!ring && !active_->glide && !active_->oneShot && currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
+        } else if (!ring && !riffKit && !active_->glide && !active_->oneShot && currentMidi_ >= 0 && stableNote_ >= 0 && stableNote_ != currentMidi_
                    && stableSamples_ >= changeNeed_ && fastEnv_ > 0.004f
                    && !startedWithin_(stableNote_, sampleRate_ * 1.5)) {
             changeNote_(stableNote_);

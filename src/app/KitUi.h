@@ -157,6 +157,9 @@ inline audio::KeyedPlayer::Map toKeyedMap(const Pack& p) {
     m.sustainHold = p.sustainHold();
     m.releaseMs = p.releaseMs();
     m.oneShot = p.kitType() == "drums";   // drums ring out (D25 follow-up, 2026-12-05)
+    if (auto* riff = p.extra.getProperty("riff", {}).getArray())   // riff kits (G26): MIDI notes
+        for (const auto& v : *riff)
+            if (v.isInt() || v.isDouble()) m.riff.push_back(juce::jlimit(24, 108, static_cast<int>(v)));
     const auto chokes = p.chokeGroups();
     // Zones that share a recording share one clip.
     std::vector<std::pair<const void*, audio::TTSClipPtr>> clips;

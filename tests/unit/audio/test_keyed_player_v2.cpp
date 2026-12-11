@@ -271,3 +271,28 @@ TEST_CASE("KeyedPlayer v2: a glide kit ignores a tap's junk high pitch (theremin
     CHECK(run(3000.0f) <= steady * 1.1);   // above the guitar's range: ignored
     CHECK(run(1200.0f) <= steady * 1.1);   // in range but a brief jump: not believed
 }
+
+TEST_CASE("KeyedPlayer: a riff kit plays the riff's next note on every pluck, whatever was played (G26)", "[keyed][riff]") {
+    auto m = loopMap(false);
+    m.sounds[0].lo = 40; m.sounds[0].hi = 90;
+    m.riff = {64, 67, 69};
+    KeyedPlayer p; p.prepare(kSr, 256); p.setOnsetSensitivityDb(-32.0f); p.setMap(m);
+    const auto n = static_cast<std::size_t>(kSr * 2.2);
+    std::vector<float> in(n, 0.0f), out(n, 0.0f);
+    // Four plucks of the same open A string, 0.5 s apart.
+    for (int k = 0; k < 4; ++k) {
+        const auto s0 = static_cast<std::size_t>(kSr * (0.1 + 0.5 * k));
+        for (std::size_t i = s0; i < std::min(n, s0 + static_cast<std::size_t>(kSr * 0.35)); ++i) {
+            const double t = static_cast<double>(i - s0) / kSr;
+            in[i] = static_cast<float>(0.5 * std::sin(2.0 * 3.141592653589793 * 110.0 * t) * std::exp(-t / 0.1));
+        }
+    }
+    std::vector<int> played;
+    int last = p.startCount();
+    for (std::size_t i = 0; i < n; i += 256) {
+        p.process(in.data() + i, 45, out.data() + i, std::min<std::size_t>(256, n - i), 110.0f);
+        if (p.startCount() != last) { last = p.startCount(); played.push_back(p.lastNoteMidi()); }
+    }
+    REQUIRE(played == std::vector<int>{64, 67, 69, 64});   // the riff, wrapping, not the A played
+    CHECK(p.riffStep() == 1);
+}

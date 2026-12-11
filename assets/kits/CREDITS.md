@@ -20,6 +20,7 @@ dedication). No attribution is legally required, but we credit them gladly.
 | Horror Stingers | VCSL bowed cymbal, gong scrape, glockenspiel, crash; VSCO 2 CE upright piano; drones, heartbeat, creak, wind and shriek synthesised | https://github.com/sgossner/VCSL |
 | Music Box | VCSL glockenspiel | https://github.com/sgossner/VCSL |
 | Kalimba | VCSL Kenyan kalimba (mbira) | https://github.com/sgossner/VCSL |
+| Kalimba Riff | VCSL Kenyan kalimba (mbira), same samples; the riff is original | https://github.com/sgossner/VCSL |
 | Sports Arena | VSCO 2 CE organ (sampled by Simon Dalzell of Ivy Audio; redistribution granted by Versilian Studios); VCSL claps, drums and ball whistle; BigSoundBank #2479 applause; air horn and buzzer synthesised. "Charge!" is a traditional US Army bugle call (public domain). | https://github.com/sgossner/VSCO-2-CE |
 | Slide Whistle | Synthesised by Guitar Speak | (ours) |
 | Sci-Fi Zaps | Versilian Studios, VSCO 2 CE (Miscellania: zaps, alien, bubbles, siren, glass) | https://github.com/sgossner/VSCO-2-CE |
