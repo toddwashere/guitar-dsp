@@ -1245,16 +1245,10 @@ private:
         g.setColour(e.current ? e.colour : P::border());
         g.drawRoundedRectangle(r.toFloat().reduced(0.5f), 12.0f, 1.0f);
         r.reduce(12, 0);
-        // Badge.
-        auto badge = r.removeFromLeft(78).withSizeKeepingCentre(78, 22);
+        // Family icon alone (the subtitle names the type), so long names get the room.
+        auto badge = r.removeFromLeft(28).withSizeKeepingCentre(28, 28);
         if (e.kind.isNotEmpty()) {
-            g.setColour(e.colour.withAlpha(0.18f)); g.fillRoundedRectangle(badge.toFloat(), 11.0f);
-            auto inner = badge.reduced(7, 0);
-            drawFamilyIcon(g, inner.removeFromLeft(11).toFloat(), e.group, e.colour);
-            inner.removeFromLeft(4);
-            g.setColour(e.colour); g.setFont(font(10.5f, true));
-            g.drawFittedText((e.badge.isNotEmpty() ? e.badge : e.kind).toUpperCase(), inner,
-                             juce::Justification::centred, 1, 0.8f);
+            drawFamilyIcon(g, badge.toFloat().withSizeKeepingCentre(20.0f, 20.0f), e.group, e.colour);
         } else {
             g.setColour(P::muted()); g.setFont(font(20.0f));
             g.drawText("+", badge, juce::Justification::centred);
