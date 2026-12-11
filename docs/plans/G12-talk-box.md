@@ -39,7 +39,13 @@ Modify: input setup (channel selection), feedback rule (G25) for mic inputs.
 
 ## Tasks
 
-- [ ] G12a. Vowel block, XY pad, pedal mapping, auto mode; renders and spectrum test. Deliver.
+- [x] G12a. Vowel block, XY pad, pedal mapping, auto mode; renders and spectrum test. Deliver.
+  Built 2026-12-11 without the G08 rig (not built yet) as the synth's fifth sound, "Talk box": the guitar
+  alone (no oscillator, no 900 Hz pre-filter) through EE–EH–AH–OH–OO formants plus a mouth-closing low-pass.
+  The pad replaces the synth scope (across = vowel, up = open; touching takes over, "Auto" hands it back to
+  picking). FCB1010 pedal A (CC 27) works the mouth while the Talk box sound is on. Host parameters
+  talkVowel / talkMouth / talkManual let Logic automate it. Tests: `[talkbox]` (formant peaks within 10%,
+  25 ms glide, bounded sweeps, auto opens on picking). Move it into a rig block when G08a lands.
 - [ ] G12b. Mic input routing and channel picker; mic-driven vocoder voicing; gate; feedback rule for mic input; tests with recorded guitar + voice pairs. Deliver.
 
 ## Acceptance criteria

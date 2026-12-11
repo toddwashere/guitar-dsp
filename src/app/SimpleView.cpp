@@ -1000,6 +1000,81 @@ std::vector<Pack> builtInKits() {
 }
 } // namespace
 
+// Talk box mouth pad (G12a): across = vowel (EE EH AH OH OO), up = mouth open.
+// Touching it takes the mouth over (manual); "Auto" hands it back to picking.
+// Its own component so a drag here moves the mouth, never the iPhone page.
+class SimpleView::TalkPad : public juce::Component, private juce::Timer {
+public:
+    explicit TalkPad(PluginProcessor& p) : p_(p) {
+        setViewportIgnoreDragFlag(true);
+        setTitle("Talk box mouth");
+        setDescription("Drag across for the vowel, up to open the mouth");
+    }
+    void visibilityChanged() override { if (isVisible()) startTimerHz(30); else stopTimer(); }
+    void paint(juce::Graphics& g) override {
+        auto r = getLocalBounds().toFloat();
+        g.setColour(juce::Colour(0xff15171c)); g.fillRoundedRectangle(r, 10.0f);
+        g.setColour(P::border()); g.drawRoundedRectangle(r.reduced(0.5f), 10.0f, 1.0f);
+        const auto pad = padArea_();
+        static const char* vowels[5] = {"EE", "EH", "AH", "OH", "OO"};
+        g.setFont(font(11.0f));
+        for (int i = 0; i < 5; ++i) {
+            const float x = pad.getX() + pad.getWidth() * static_cast<float>(i) / 4.0f;
+            g.setColour(juce::Colour(0xff2a2e37));
+            g.drawVerticalLine(juce::roundToInt(x), pad.getY(), pad.getBottom());
+            g.setColour(P::muted());
+            g.drawText(vowels[i], juce::Rectangle<float>(x - 16.0f, pad.getBottom() + 2.0f, 32.0f, 14.0f), juce::Justification::centred);
+        }
+        g.setColour(P::dim());
+        g.drawText("open", juce::Rectangle<float>(pad.getX() + 4.0f, pad.getY(), 60.0f, 14.0f), juce::Justification::centredLeft);
+        g.drawText("closed", juce::Rectangle<float>(pad.getX() + 4.0f, pad.getBottom() - 14.0f, 60.0f, 14.0f), juce::Justification::centredLeft);
+        // Auto chip.
+        const bool autoOn = !p_.talkMouthManual();
+        const auto chip = autoChip_();
+        g.setColour(autoOn ? P::synth() : P::surface()); g.fillRoundedRectangle(chip, 8.0f);
+        g.setColour(autoOn ? P::synth() : P::border2()); g.drawRoundedRectangle(chip, 8.0f, 1.2f);
+        g.setColour(autoOn ? P::bg() : P::text2()); g.setFont(font(12.0f, autoOn));
+        g.drawText(autoOn ? "Auto: picking" : "Auto", chip, juce::Justification::centred);
+        // The mouth now.
+        const float v = p_.talkVowelNow(), o = p_.talkOpenNow();
+        const juce::Point<float> c(pad.getX() + pad.getWidth() * v, pad.getBottom() - pad.getHeight() * o);
+        g.setColour(P::synth().withAlpha(0.25f)); g.fillEllipse(juce::Rectangle<float>(28.0f, 28.0f).withCentre(c));
+        g.setColour(P::synth()); g.fillEllipse(juce::Rectangle<float>(14.0f, 14.0f).withCentre(c));
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        onChip_ = autoChip_().expanded(4.0f).contains(e.position);
+        if (!onChip_) move_(e.position);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override { if (!onChip_) move_(e.position); }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (onChip_ && tap::isTap(e) && autoChip_().expanded(4.0f).contains(e.position))
+            p_.setTalkMouth(p_.talkVowelNow(), p_.talkOpenNow(), false);
+        onChip_ = false;
+        repaint();
+    }
+private:
+    juce::Rectangle<float> padArea_() const { return getLocalBounds().toFloat().reduced(14.0f, 10.0f).withTrimmedBottom(14.0f); }
+    juce::Rectangle<float> autoChip_() const {
+        const auto b = getLocalBounds().toFloat();
+        return { b.getRight() - 118.0f, b.getY() + 8.0f, 110.0f, 24.0f };
+    }
+    void move_(juce::Point<float> pt) {
+        const auto pad = padArea_();
+        const float v = juce::jlimit(0.0f, 1.0f, (pt.x - pad.getX()) / std::max(1.0f, pad.getWidth()));
+        const float o = juce::jlimit(0.0f, 1.0f, (pad.getBottom() - pt.y) / std::max(1.0f, pad.getHeight()));
+        p_.setTalkMouth(v, o, true);
+        repaint();
+    }
+    void timerCallback() override { repaint(); }
+    PluginProcessor& p_;
+    bool onChip_ = false;
+};
+
+bool SimpleView::talkBoxShown_() const {
+    return currentMode() == Mode::Synth
+        && processor_.synthSettingsFromParams().sound == audio::GuitarSynth::Sound::TalkBox;
+}
+
 // Rate the current sound (G26 batch 5, ratings phase 1): five stars and a
 // private note, saved on this device. Tap a star to set it, the same star
 // again to clear; Done or a tap outside saves and closes.
@@ -1485,6 +1560,8 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     // traversal. Typing controls request focus themselves when selected.
     setMouseClickGrabsKeyboardFocus(false);
     lnf_ = std::make_unique<SliderLook>();
+    talkPad_ = std::make_unique<TalkPad>(p);
+    addChildComponent(*talkPad_);
 
     volume_ = std::make_unique<VolumePill>(processor_);
     volumeDrop_ = std::make_unique<VolumeDrop>(*volume_);
@@ -1716,7 +1793,8 @@ void SimpleView::setMode(Mode m) {
 
 void SimpleView::updateModeVisibility() {
     const Mode m = currentMode();
-    for (auto& s : synthSliders_) s->setVisible(m == Mode::Synth);
+    for (std::size_t i = 0; i < synthSliders_.size(); ++i)   // talk box: no Glide / Sub-octave (see resized)
+        synthSliders_[i]->setVisible(m == Mode::Synth && !(talkBoxShown_() && (i == 2 || i == 6)));
     const bool kit = kitScene();
     const bool words = m == Mode::Talk && !kit;
     sayText_.setVisible(words && !askTab_);
@@ -1745,6 +1823,10 @@ void SimpleView::timerCallback() {
         KitInbox::doneWith(f);
     }
     if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
+    {   // The synth sound changed (tap, pack, host): the talk box pad comes or goes.
+        const int ss = static_cast<int>(processor_.synthSettingsFromParams().sound);
+        if (ss != lastSynthSound_) { lastSynthSound_ = ss; resized(); }
+    }
     refreshSafety_();
 #if JUCE_IOS
     {   // An overlay opened or closed: re-lay out, so the pinned dock steps aside or comes back (G26).
@@ -1893,7 +1975,7 @@ int SimpleView::preferredPhoneHeight(int width) const {
     switch (currentMode()) {
         case Mode::Sing: return chrome + 288 + footer;
         case Mode::Talk: return chrome + (kitScene() ? 408 : 468) + footer;
-        case Mode::Synth: return chrome + 420 + footer;
+        case Mode::Synth: return chrome + 420 + (talkBoxShown_() ? 104 : 0) + footer;
         case Mode::Other: return chrome + 160 + footer;
     }
     return chrome + footer;
@@ -2072,7 +2154,12 @@ void SimpleView::resized() {
         : juce::jlimit(80, std::max(80, kitNeed), r.getHeight() - (16 + 10 + 64 + 10 + 36 + 6 + 28) - (12 + 44 + 12 + 44 + 10 + 40));
     if (m == Mode::Sing)  cardH += 36 + 6 + 56 + 6 + 40;
     if (m == Mode::Talk)  cardH += 36 + 6 + (kitScene() ? kitH : 74);
-    if (m == Mode::Synth) cardH += 36 + 6 + 56;
+    // The talk box pad wants room for a finger, but never pushes the synth
+    // controls (sound row + 4 slider rows) under the recorder when the window can't grow.
+    const int synthWaveH = talkBoxShown_()
+        ? juce::jlimit(56, 160, r.getHeight() - (16 + 10 + 64 + 10 + 36 + 6 + 28) - 12 - (44 + 10 + 3 * 48))
+        : 56;
+    if (m == Mode::Synth) cardH += 36 + 6 + synthWaveH;
     card_ = r.removeFromTop(std::min(cardH + 28, r.getHeight()));
     {
         auto c = card_.reduced(16, 14);
@@ -2084,7 +2171,11 @@ void SimpleView::resized() {
         replayBtn_ = (m == Mode::Synth) ? top.removeFromLeft(120) : juce::Rectangle<int>();
         replayToggle_ = (m == Mode::Synth) ? top.withTrimmedLeft(8) : juce::Rectangle<int>();
         c.removeFromTop(6);
-        wave_ = c.removeFromTop(m == Mode::Talk ? (kitScene() ? kitH : 74) : 56);
+        wave_ = c.removeFromTop(m == Mode::Talk ? (kitScene() ? kitH : 74) : m == Mode::Synth ? synthWaveH : 56);
+        if (talkPad_ != nullptr) {
+            talkPad_->setVisible(talkBoxShown_());
+            talkPad_->setBounds(wave_);
+        }
         vowelRow_ = (m == Mode::Sing) ? c.withTrimmedTop(6).removeFromTop(40) : juce::Rectangle<int>();
     }
     r.removeFromTop(12);
@@ -2117,9 +2208,16 @@ void SimpleView::resized() {
         synthSounds_ = t.removeFromTop(44);
         t.removeFromTop(10);
         const int colW = (t.getWidth() - 16) / 2;
+        // Talk box: no oscillator, so Glide (2) and Sub-octave (6) do nothing; hide them.
+        const bool tb = talkBoxShown_();
+        int slot = 0;
         for (std::size_t i = 0; i < synthSliders_.size(); ++i) {
-            const int row = static_cast<int>(i) / 2, col = static_cast<int>(i) % 2;
+            const bool show = !(tb && (i == 2 || i == 6));
+            synthSliders_[i]->setVisible(show);
+            if (!show) continue;
+            const int row = slot / 2, col = slot % 2;
             synthSliders_[i]->setBounds(t.getX() + col * (colW + 16), t.getY() + row * 48, colW, 44);
+            ++slot;
         }
     }
 #if JUCE_IOS
@@ -2210,16 +2308,17 @@ void SimpleView::paint(juce::Graphics& g) {
             g.drawFittedText(text, askStatus_, juce::Justification::topLeft, 3, 0.9f);
         }
     } else if (m == Mode::Synth) {
-        static const char* sounds[4] = {"Saw", "Square", "Soft", "Vocal"};
+        static const char* sounds[audio::GuitarSynth::kSoundCount] = {"Saw", "Square", "Soft", "Vocal", "Talk box"};
         const int cur = static_cast<int>(processor_.synthSettingsFromParams().sound);
         auto row = synthSounds_;
-        const int w = (row.getWidth() - 18) / 4;
-        for (int i = 0; i < 4; ++i) {
+        constexpr int n = audio::GuitarSynth::kSoundCount;
+        const int w = (row.getWidth() - 6 * (n - 1)) / n;
+        for (int i = 0; i < n; ++i) {
             auto b = row.removeFromLeft(w); row.removeFromLeft(6);
             const bool on = i == cur;
             roundedPanel(g, b, 12.0f, on ? juce::Colour(0xff2b1d10) : P::surface(), on ? P::synth() : P::border());
-            g.setFont(font(15.0f, on)); g.setColour(on ? P::text() : P::text2());
-            g.drawText(sounds[i], b, juce::Justification::centred);
+            g.setFont(font(w < 70 ? 13.0f : 15.0f, on)); g.setColour(on ? P::text() : P::text2());
+            g.drawFittedText(sounds[i], b.reduced(3, 0), juce::Justification::centred, 1, 0.8f);
         }
     } else if (m == Mode::Other) {
         g.setFont(font(14.0f)); g.setColour(P::muted());
@@ -2430,7 +2529,7 @@ void SimpleView::paintCard(juce::Graphics& g) {
         }
         g.setFont(font(13.0f)); g.setColour(P::text2());
         g.drawText("Replay on change", t.withTrimmedRight(6), juce::Justification::centredRight);
-        paintSynthScope(g, wave_);
+        if (!talkBoxShown_()) paintSynthScope(g, wave_);
     }
 }
 
@@ -3016,8 +3115,8 @@ juce::String SimpleView::outputText() const {
             return juce::String::fromUTF8("\xe2\x80\x93");
         }
         case Mode::Synth: {
-            static const char* sounds[4] = {"Saw", "Square", "Soft", "Vocal"};
-            return sounds[static_cast<int>(processor_.synthSettingsFromParams().sound) & 3];
+            static const char* sounds[audio::GuitarSynth::kSoundCount] = {"Saw", "Square", "Soft", "Vocal", "Talk box"};
+            return sounds[juce::jlimit(0, audio::GuitarSynth::kSoundCount - 1, static_cast<int>(processor_.synthSettingsFromParams().sound))];
         }
         default: return juce::String::fromUTF8("\xe2\x80\x93");
     }
@@ -3096,9 +3195,10 @@ void SimpleView::tapAt_(const juce::MouseEvent& e) {
         return;
     }
     if (m == Mode::Synth && synthSounds_.contains(pt)) {
-        const int i = (pt.x - synthSounds_.getX()) * 4 / std::max(1, synthSounds_.getWidth());
+        constexpr int n = audio::GuitarSynth::kSoundCount;
+        const int i = (pt.x - synthSounds_.getX()) * n / std::max(1, synthSounds_.getWidth());
         auto s = processor_.synthSettingsFromParams();
-        s.sound = static_cast<audio::GuitarSynth::Sound>(juce::jlimit(0, 3, i));
+        s.sound = static_cast<audio::GuitarSynth::Sound>(juce::jlimit(0, n - 1, i));
         processor_.setSynthSettings(s);
         if (replayOnChange_) processor_.requestReplay();
         repaint();

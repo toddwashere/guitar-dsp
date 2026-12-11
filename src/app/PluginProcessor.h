@@ -587,6 +587,11 @@ public:
     float sensitivityDbParam() const noexcept { return sensitivityParam_ ? sensitivityParam_->get() : -32.0f; }
     void  setSceneFromUi(int id) { if (sceneParam_) sceneParam_->setValueNotifyingHost(sceneParam_->convertTo0to1((float) id)); }
     audio::GuitarSynth::Settings synthSettingsFromParams() const;
+    // Talk box mouth (G12a). Message thread; also host-automatable.
+    void setTalkMouth(float vowel, float open, bool manual);
+    bool talkMouthManual() const noexcept { return talkManualParam_ != nullptr && talkManualParam_->get(); }
+    float talkVowelNow() const noexcept { return graph_.guitarSynth().mouthVowelNow(); }
+    float talkOpenNow() const noexcept { return graph_.guitarSynth().mouthOpenNow(); }
 
     // Replay the last note played (or a plucked E2 before any note) through the
     // current settings. Only sounds once the guitar has been quiet ~0.5 s and
@@ -764,6 +769,9 @@ private:
     juce::AudioParameterFloat* mixParam_         = nullptr;   // 0..1 wet, per pack; reset to the scene's on scene change
     juce::AudioParameterChoice* synthSoundParam_ = nullptr;
     std::array<juce::AudioParameterFloat*, 7> synthParams_ {};  // tone, drive, glide, space, wah, talk, sub
+    juce::AudioParameterFloat* talkVowelParam_  = nullptr;   // talk box (G12a): 0 EE .. 1 OO
+    juce::AudioParameterFloat* talkMouthParam_  = nullptr;   // 0 closed .. 1 open
+    juce::AudioParameterBool*  talkManualParam_ = nullptr;   // pad / pedal drive the mouth (else picking)
     float lastVolumeGain_ = 1.0f;
     std::vector<float> rawScratch_;   // input before the graph, for bypass
     float bypassMix_ = 0.0f;          // 0 processed .. 1 raw input (audio thread)

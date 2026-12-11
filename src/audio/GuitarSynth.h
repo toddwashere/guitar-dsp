@@ -23,7 +23,11 @@ namespace guitar_dsp::audio {
 // ("Space"). Pure C++, no allocation or locks in process().
 class GuitarSynth {
 public:
-    enum class Sound : int { Saw = 0, Square = 1, Soft = 2, Vocal = 3 };
+    // TalkBox (G12a): the guitar itself (no oscillator) through a five-vowel
+    // mouth (EE EH AH OH OO) that the player moves: XY pad / pedal (manual), or
+    // picking opens it (auto).
+    enum class Sound : int { Saw = 0, Square = 1, Soft = 2, Vocal = 3, TalkBox = 4 };
+    static constexpr int kSoundCount = 5;
 
     // All controls are 0..1 unless noted. Settable from any thread.
     struct Settings {
@@ -49,6 +53,24 @@ public:
     // (0 = none). Writes numSamples to wetOut (may not alias guitarIn).
     void process(const float* guitarIn, float detectedHz, float* wetOut,
                  std::size_t numSamples) noexcept;
+
+    // Talk-box mouth (TalkBox sound). vowel 0..1 = EE, EH, AH, OH, OO;
+    // open 0..1 = closed ("mm") .. wide open. Manual: these drive the mouth,
+    // smoothed (~25 ms) so pad and pedal moves never zipper. Auto: picking
+    // opens the mouth and sweeps OO -> OH -> AH. Any thread.
+    void setMouth(float vowel, float open) noexcept {
+        mouthVowel_.store(vowel < 0.0f ? 0.0f : vowel > 1.0f ? 1.0f : vowel, std::memory_order_relaxed);
+        mouthOpen_.store(open < 0.0f ? 0.0f : open > 1.0f ? 1.0f : open, std::memory_order_relaxed);
+    }
+    void setMouthManual(bool manual) noexcept { mouthManual_.store(manual, std::memory_order_relaxed); }
+    bool mouthManual() const noexcept { return mouthManual_.load(std::memory_order_relaxed); }
+    // Where the mouth is now (after smoothing / auto), for the pad's dot.
+    float mouthVowelNow() const noexcept { return vowelNow_.load(std::memory_order_relaxed); }
+    float mouthOpenNow() const noexcept { return openNow_.load(std::memory_order_relaxed); }
+
+    // Formant peaks (Hz) for a vowel position 0..1 (EE EH AH OH OO), for tests.
+    struct Vowel3 { float f1, f2, f3; };
+    static Vowel3 vowelAt(float pos) noexcept;
 
     // Last envelope value (0..~1), for meters.
     float envelope() const noexcept { return envOut_.load(std::memory_order_relaxed); }
@@ -121,6 +143,12 @@ private:
     float  freq_ = 0.0f;        // smoothed (glided) frequency
     float  heldHz_ = 0.0f;
     float  softLp_ = 0.0f;
+
+    // Talk-box mouth.
+    std::atomic<float> mouthVowel_ {0.5f}, mouthOpen_ {1.0f};
+    std::atomic<bool>  mouthManual_ {false};
+    std::atomic<float> vowelNow_ {0.5f}, openNow_ {1.0f};
+    float vowelSmooth_ = 0.5f, openSmooth_ = 1.0f, mouthLp_ = 0.0f;
 
     // Filters.
     Svf main_;

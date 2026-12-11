@@ -108,6 +108,7 @@ public:
     class KitBrowser;
     class SettingsOverlay;
     class RateOverlay;
+    class TalkPad;
     void showRate_();                  // rate the current sound (more menu)
 
 private:
@@ -227,6 +228,9 @@ private:
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;
     std::unique_ptr<RateOverlay> rate_;
+    std::unique_ptr<TalkPad> talkPad_;          // talk box mouth (G12a), in the card's wave area
+    bool talkBoxShown_() const;                 // Synth mode with the Talk Box sound
+    int lastSynthSound_ = -1;                   // re-lay out when the synth sound changes
     std::unique_ptr<EditSlicesView> editSlices_;
 
     bool replayOnChange_ = true;

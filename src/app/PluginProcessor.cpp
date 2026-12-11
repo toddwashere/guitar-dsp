@@ -149,7 +149,7 @@ void PluginProcessor::createHostParameters_() {
         juce::NormalisableRange<float>(0.0f, 1.0f, 0.01f), 0.6f));
     addParameter(synthSoundParam_ = new juce::AudioParameterChoice(
         juce::ParameterID{"synthSound", 1}, "Synth sound",
-        juce::StringArray{"Saw", "Square", "Soft", "Vocal"}, 0));
+        juce::StringArray{"Saw", "Square", "Soft", "Vocal", "Talk Box"}, 0));
     static const char* const ids[7]   = {"synthTone", "synthDrive", "synthGlide", "synthSpace", "synthWah", "synthTalk", "synthSub"};
     static const char* const names[7] = {"Synth tone", "Synth drive", "Synth glide", "Synth space", "Synth wah", "Synth talk", "Synth sub-octave"};
     const audio::GuitarSynth::Settings d;
@@ -162,6 +162,15 @@ void PluginProcessor::createHostParameters_() {
     // host's own bypass (getBypassParameter), so both stay in sync.
     addParameter(bypassParam_ = new juce::AudioParameterBool(
         juce::ParameterID{"bypass", 1}, "Bypass", false));
+    // Talk box mouth (G12a), after bypass so earlier indices stay put.
+    addParameter(talkVowelParam_ = new juce::AudioParameterFloat(
+        juce::ParameterID{"talkVowel", 1}, "Talk box vowel",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 0.5f));
+    addParameter(talkMouthParam_ = new juce::AudioParameterFloat(
+        juce::ParameterID{"talkMouth", 1}, "Talk box mouth",
+        juce::NormalisableRange<float>(0.0f, 1.0f, 0.001f), 1.0f));
+    addParameter(talkManualParam_ = new juce::AudioParameterBool(
+        juce::ParameterID{"talkManual", 1}, "Talk box manual", false));
 }
 
 void PluginProcessor::playKitPreview(std::shared_ptr<const std::vector<float>> samples) {
@@ -569,8 +578,21 @@ void PluginProcessor::setSynthSettings(const audio::GuitarSynth::Settings& s) {
     graph_.guitarSynth().setSettings(s);
 }
 
+void PluginProcessor::setTalkMouth(float vowel, float open, bool manual) {
+    if (talkVowelParam_ == nullptr) return;
+    talkVowelParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, vowel));
+    talkMouthParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, open));
+    talkManualParam_->setValueNotifyingHost(manual ? 1.0f : 0.0f);
+    graph_.guitarSynth().setMouth(vowel, open);
+    graph_.guitarSynth().setMouthManual(manual);
+}
+
 void PluginProcessor::syncHostParameters_() {
     graph_.guitarSynth().setSettings(synthSettingsFromParams());
+    if (talkVowelParam_ != nullptr) {
+        graph_.guitarSynth().setMouth(talkVowelParam_->get(), talkMouthParam_->get());
+        graph_.guitarSynth().setMouthManual(talkManualParam_->get());
+    }
 
     // Scene. A parameter change since the last sync = the host asked; otherwise
     // mirror whatever the plugin is doing (UI click, MIDI, restored state).
@@ -709,9 +731,14 @@ PluginProcessor::PluginProcessor()
                     log::info("pitch-singing toggle (direct MIDI)");
                     graph_.setPitchSinging(!graph_.pitchSinging());
                 }
-                // SetWetDry / SetMasterGain are recognized but no-op in
-                // Phase 2; expression-pedal continuous control wires
-                // through in Phase 3.
+                else if (cmd->type == midi::SceneCommandType::SetWetDry
+                         && synthSettingsFromParams().sound == audio::GuitarSynth::Sound::TalkBox) {
+                    // Pedal A works the talk box mouth: heel = closed "oo", toe = open "ah".
+                    const float t = juce::jlimit(0, 127, cmd->payload) / 127.0f;
+                    setTalkMouth(1.0f - 0.5f * t, 0.1f + 0.9f * t, true);
+                }
+                // Otherwise SetWetDry / SetMasterGain are recognized but no-op;
+                // expression-pedal continuous control wires through later.
             }
 
             // AI pedal dispatch — runs after scene-change handling so a pedal can

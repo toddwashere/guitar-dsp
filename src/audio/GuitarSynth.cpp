@@ -39,6 +39,7 @@ const std::vector<GuitarSynth::Preset>& GuitarSynth::presets() {
         {"Square Lead",  {Sound::Square, 0.60f, 0.25f, 0.25f, 0.25f, 0.35f, 0.00f, 0.15f}},
         {"Soft Glow",    {Sound::Soft,   0.40f, 0.10f, 0.40f, 0.45f, 0.25f, 0.00f, 0.20f}},
         {"Talking Wah",  {Sound::Vocal,  0.50f, 0.30f, 0.10f, 0.15f, 0.55f, 0.85f, 0.25f}},
+        {"Talk Box",     {Sound::TalkBox, 0.85f, 0.45f, 0.00f, 0.12f, 0.25f, 0.90f, 0.00f}},
         {"Sub Bass",     {Sound::Saw,    0.25f, 0.20f, 0.05f, 0.05f, 0.20f, 0.00f, 0.90f}},
     };
     return p;
@@ -69,6 +70,9 @@ void GuitarSynth::reset() {
     phase_ = 0.0; freq_ = 0.0f; heldHz_ = 0.0f; softLp_ = 0.0f;
     main_.reset();
     for (auto& f : formants_) f.reset();
+    vowelSmooth_ = mouthVowel_.load(std::memory_order_relaxed);
+    openSmooth_ = mouthOpen_.load(std::memory_order_relaxed);
+    mouthLp_ = 0.0f;
     cutoffSmooth_ = 800.0f;
     for (auto& c : combs_) { std::fill(c.buf.begin(), c.buf.end(), 0.0f); c.idx = 0; c.store = 0.0f; }
     for (auto& a : allpasses_) { std::fill(a.buf.begin(), a.buf.end(), 0.0f); a.idx = 0; }
@@ -118,7 +122,14 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
         case Sound::Soft:   shapeK = 1.2f; asym = 0.10f; mixA = 0.25f; mixB = 0.60f; break;
         case Sound::Vocal:  shapeK = 2.5f; asym = 0.20f; mixA = 0.60f; mixB = 0.35f;
                             talk = std::max(talk, 0.6f); break;
+        case Sound::TalkBox: shapeK = 1.6f; asym = 0.10f; mixA = 1.0f; mixB = 0.0f;
+                             talk = std::max(talk, 0.85f); break;
     }
+    const bool talkBox = s.sound == Sound::TalkBox;
+    const bool manual  = mouthManual_.load(std::memory_order_relaxed);
+    const float vowelTarget = mouthVowel_.load(std::memory_order_relaxed);
+    const float openTarget  = mouthOpen_.load(std::memory_order_relaxed);
+    const float mouthA = onePoleCoeff(sampleRate_, 25.0f);   // pad / pedal smoothing
     const float shapeNorm = 1.0f / std::tanh(shapeK);
 
     // Filter settings.
@@ -161,7 +172,8 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
 
         // ---- A: squared guitar + sub-octave ------------------------------
         preLp_ += preLpA_ * (x - preLp_);
-        const float xn = preLp_ / std::max(env_ * 1.4f, 1e-4f);     // ~±1 regardless of level
+        // The talk box keeps the guitar's top end: vowels need a bright carrier.
+        const float xn = (talkBox ? x : preLp_) / std::max(env_ * 1.4f, 1e-4f);     // ~±1 regardless of level
         const float shaped = std::tanh(shapeK * (xn + asym * xn * xn)) * shapeNorm;
         const float a = shaped * amp;
 
@@ -172,7 +184,7 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
         if (!lastPositive_ && sn > 0.2f)      { lastPositive_ = true; subState_ = !subState_; }
         else if (lastPositive_ && sn < -0.2f) { lastPositive_ = false; }
         subSmooth_ += 0.35f * ((subState_ ? 1.0f : -1.0f) - subSmooth_);
-        const float sub = subSmooth_ * amp * s.sub * 0.6f;
+        const float sub = talkBox ? 0.0f : subSmooth_ * amp * s.sub * 0.6f;   // the talk box is the guitar alone
 
         // ---- B: tracked oscillator -------------------------------------
         float b = 0.0f;
@@ -209,7 +221,25 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
         y = main_.process(y, gFor(cutoffSmooth_), k);
 
         // ---- vowel filter ("Talk") -------------------------------------
-        if (talk > 0.001f) {
+        if (talkBox) {
+            // Manual: follow the pad / pedal. Auto: picking opens the mouth
+            // (OO -> OH -> AH), the same "wah-wow" as Vocal.
+            const float vt = manual ? vowelTarget : 1.0f - 0.5f * envNorm;
+            const float ot = manual ? openTarget : 0.25f + 0.75f * envNorm;
+            vowelSmooth_ = mouthA * vowelSmooth_ + (1.0f - mouthA) * vt;
+            openSmooth_  = mouthA * openSmooth_  + (1.0f - mouthA) * ot;
+            const Vowel3 v = vowelAt(vowelSmooth_);
+            float bp1 = 0.0f, bp2 = 0.0f, bp3 = 0.0f;
+            formants_[0].process(y, gFor(v.f1), 0.14f, &bp1);
+            formants_[1].process(y, gFor(v.f2), 0.12f, &bp2);
+            formants_[2].process(y, gFor(v.f3), 0.10f, &bp3);
+            float f = (bp1 + 0.6f * bp2 + 0.35f * bp3) * 1.6f;
+            // A closing mouth muffles ("mm"): low-pass 250 Hz .. 8 kHz, and quieter.
+            const float lpHz = 250.0f * std::pow(2.0f, openSmooth_ * 5.0f);
+            mouthLp_ += (1.0f - std::exp(-2.0f * kPi * lpHz / sr)) * (f - mouthLp_);
+            f = mouthLp_ * (0.3f + 0.7f * openSmooth_);
+            y = (1.0f - talk) * y * openSmooth_ + talk * f;
+        } else if (talk > 0.001f) {
             const float m = envNorm;   // closed "oo" when soft, open "ah" at the bloom
             const Vowel v = m < 0.5f ? lerpVowel(kOo, kOh, m * 2.0f)
                                      : lerpVowel(kOh, kAh, (m - 0.5f) * 2.0f);
@@ -239,6 +269,27 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
         out[i] = std::tanh(o * 0.9f);
     }
     envOut_.store(envOutLast, std::memory_order_relaxed);
+    if (talkBox) {
+        vowelNow_.store(vowelSmooth_, std::memory_order_relaxed);
+        openNow_.store(openSmooth_, std::memory_order_relaxed);
+    }
+}
+
+GuitarSynth::Vowel3 GuitarSynth::vowelAt(float pos) noexcept {
+    // Same anchors as audio::Formant (Peterson & Barney-style adult values).
+    static constexpr Vowel3 a[5] = {
+        { 270.0f, 2300.0f, 3000.0f },   // EE
+        { 530.0f, 1840.0f, 2480.0f },   // EH
+        { 700.0f, 1220.0f, 2600.0f },   // AH
+        { 500.0f, 1000.0f, 2400.0f },   // OH
+        { 300.0f,  870.0f, 2240.0f },   // OO
+    };
+    const float p = std::clamp(pos, 0.0f, 1.0f) * 4.0f;
+    const int i = std::min(3, static_cast<int>(p));
+    const float t = p - static_cast<float>(i);
+    // Interpolate in log frequency so the sweep sounds even.
+    auto lg = [t](float x, float y) { return std::exp((1.0f - t) * std::log(x) + t * std::log(y)); };
+    return { lg(a[i].f1, a[i + 1].f1), lg(a[i].f2, a[i + 1].f2), lg(a[i].f3, a[i + 1].f3) };
 }
 
 } // namespace guitar_dsp::audio
