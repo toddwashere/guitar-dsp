@@ -251,6 +251,31 @@ def felt_piano(m):   # soft, muffled upright with felt on the hammers
     y = modal(f, 2.6, parts, strike_ms=6)
     return onepole_lp(y, 2400), None, None
 
+def analog_arp(m):   # 1980s analog synth pluck: saw through a low-pass that snaps shut
+    f = hz(m)
+    n = int(1.3 * SR)
+    tab = table_for(f, lambda k: 1 / k)
+    sub = table_for(f / 2, lambda k: 1.0 if k == 1 else 0.0)
+    y = render_table(tab, f, n); ys = render_table(sub, f / 2, n)
+    out, s1, s2 = [0.0] * n, 0.0, 0.0
+    for i in range(n):
+        t = i / SR
+        fc = 350 + 5200 * math.exp(-t / 0.12)             # filter envelope
+        a = math.exp(-2 * math.pi * min(fc, f * 12 + 400) / SR)
+        x = y[i] + 0.35 * ys[i]
+        s1 = (1 - a) * x + a * s1; s2 = (1 - a) * s1 + a * s2   # 12 dB/oct
+        out[i] = s2 * math.exp(-t / 0.5) * min(1.0, i / (0.002 * SR))
+    return out, None, None
+
+def poly_lead(m):   # bright 1980s polysynth lead: saw plus a hollow square an octave up
+    f0 = hz(m)
+    return sustained(f0, lambda k: (1 / k) * (1.0 if k * f0 < 6000 else 6000 / (k * f0))
+                     + (0.5 / k if k % 4 == 2 else 0.0), attack_s=0.008, body_s=1.6)
+
+def whistle(m):   # a person whistling: almost a pure tone, a breath of air; an octave above the guitar
+    f0 = hz(m + 12)
+    return sustained(f0, lambda k: {1: 1.0, 2: 0.04, 3: 0.015}.get(k, 0.0), attack_s=0.04, body_s=1.6, breath=0.02)
+
 KITS = [
     # name, builder, description, releaseMs, tone
     ("1-Up Pulse", nes, "Console chip lead: 25% pulse on the top strings, the stepped triangle bass on the low ones. Try 1980s platformer themes.", 60, 1.0),
@@ -265,6 +290,9 @@ KITS = [
     ("Calliope", calliope, "Steam calliope whistles: carnival, circus, carousel.", 150, 0.9),
     ("Synth Brass '84", brass, "1980s polysynth brass stabs. Try arena-rock and synth-pop riffs.", 180, 0.8),
     ("Cozy Felt Piano", felt_piano, "Soft felt piano, gentle and muffled. Try calm game and film themes.", 300, 1.0),
+    ("Spooky Analog Arp", analog_arp, "Analog synth pluck with a snapping filter. Play quick repeating arpeggios for 1980s sci-fi horror.", 150, 1.0),
+    ("Polysynth Lead '85", poly_lead, "Bright 1980s synth-pop lead. Try the big synth hooks of the era.", 150, 0.9),
+    ("Western Whistle", whistle, "A lone whistler, an octave above the guitar. Try spaghetti-western themes.", 150, 1.0),
 ]
 
 def build(out_dir, only=None):

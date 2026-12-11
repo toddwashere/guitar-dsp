@@ -34,5 +34,25 @@ name + 12) and `tools/kit_builder` (writes the .gspeak through PackStore).
 
 Synthesised from scratch by `scripts/starter_kits/song_kits.py` (no samples; ours, CC0 in spirit): 1-Up Pulse,
 Korobeiniki Pocket Pulse, Toccata Pipe Organ, Bach Harpsichord, Mountain King Pizzicato, Steel Drum, Sitar, Banjo,
-Accordion, Calliope, Synth Brass '84, Cozy Felt Piano. Names that mention a piece refer only to public-domain
+Accordion, Calliope, Synth Brass '84, Cozy Felt Piano, and (2026-12-11) Spooky Analog Arp, Polysynth Lead '85,
+Western Whistle. Names that mention a piece refer only to public-domain
 works (Bach, Grieg, the folk song Korobeiniki); no melodies are included.
+
+## Sampled song-flavour kits (G26, 2026-12-11)
+
+Built by `scripts/starter_kits/sampled_kits.py` from CC0 recordings: each file is pitch-measured (median of
+several windows), retuned to its exact note, and sustained instruments get a crossfaded loop.
+
+| Kit | Source | Library |
+|---|---|---|
+| Mountain King Bassoon | VSCO 2 CE bassoon sustains | https://github.com/sgossner/VSCO-2-CE |
+| Heroic French Horn | VSCO 2 CE French horn sustains (loudest layer) | https://github.com/sgossner/VSCO-2-CE |
+| Shark Cellos | VSCO 2 CE cello section spiccato | https://github.com/sgossner/VSCO-2-CE |
+| Bumblebee Solo Violin | VSCO 2 CE solo violin, arco with vibrato | https://github.com/sgossner/VSCO-2-CE |
+| Ragtime Honky-Tonk Piano | VSCO 2 CE upright piano, doubled 7 cents flat and sharp | https://github.com/sgossner/VSCO-2-CE |
+| Ocarina | VCSL ocarina (typical), sustains | https://github.com/sgossner/VCSL |
+| Sneaky Tenor Sax | VCSL tenor saxophone, non-vibrato | https://github.com/sgossner/VCSL |
+| FM Piano '89 | VCSL Yamaha TX81Z "FM Piano" | https://github.com/sgossner/VCSL |
+
+Names mention only public-domain works (Grieg, Rimsky-Korsakov, Joplin) or generic descriptions; no melodies
+are included.
