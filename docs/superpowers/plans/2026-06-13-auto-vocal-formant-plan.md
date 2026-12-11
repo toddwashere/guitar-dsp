@@ -1299,7 +1299,7 @@ Run: `cmake --build build --target guitar_dsp_app_Standalone`
 - [ ] **Step 2: Launch + switch to Scene 4**
 
 ```
-open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speak.app"
+open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speech.app"
 ```
 
 In the app, switch to Scene 4 ("Auto-Vocal — weedly").

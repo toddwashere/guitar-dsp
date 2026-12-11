@@ -126,7 +126,7 @@ class PackStore {
 public:
     explicit PackStore(juce::File folder = defaultFolder());
 
-    static juce::File defaultFolder();   // Mac: ~/Library/Application Support/Guitar Speak/Sounds
+    static juce::File defaultFolder();   // Mac: ~/Library/Application Support/Guitar Speech/Sounds
                                          // iPhone: Documents/Sounds (visible in the Files app)
     const juce::File& folder() const noexcept { return folder_; }
 

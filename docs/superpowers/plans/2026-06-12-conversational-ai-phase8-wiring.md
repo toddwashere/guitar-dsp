@@ -172,7 +172,7 @@ Both succeed.
 ```bash
 ./build/.../GuitarSpeak.app/Contents/MacOS/Guitar\ Speak &
 sleep 2
-killall "Guitar Speak"
+killall "Guitar Speech"
 ```
 
 App launches, ConversationPanel visible at the bottom, no crash.

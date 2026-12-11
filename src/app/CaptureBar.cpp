@@ -1,4 +1,5 @@
 #include "CaptureBar.h"
+#include "util/ProductName.h"
 #include "TapGuard.h"
 #include "AssetLocator.h"
 
@@ -176,10 +177,10 @@ private:
 };
 
 juce::File CaptureBar::recordingsFolder() {
-    // Mac: ~/Documents/Guitar Speak/Recordings. iPhone: the app's Documents
+    // Mac: ~/Documents/Guitar Speech/Recordings. iPhone: the app's Documents
     // (visible in the Files app).
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-        .getChildFile("Guitar Speak").getChildFile("Recordings");
+        .getChildFile(guitar_dsp::kProductName).getChildFile("Recordings");
 }
 
 CaptureBar::CaptureBar(PluginProcessor& p) : processor_(p) {
@@ -618,7 +619,7 @@ void CaptureBar::openRecording() {
         auto mono = readMono(f, sr);
         if (mono.empty()) {
             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open " + f.getFileName(),
-                                                   "That doesn't look like an audio file Guitar Speak can read.");
+                                                   "That doesn't look like an audio file Guitar Speech can read.");
             return;
         }
         safe->processor_.captureLoad(std::move(mono), {}, sr);

@@ -236,7 +236,7 @@ juce_add_plugin(GuitarSpeak
     ...
     MICROPHONE_PERMISSION_ENABLED TRUE
     MICROPHONE_PERMISSION_TEXT
-      "Guitar Speak listens to your voice to power the conversational-AI feature."
+      "Guitar Speech listens to your voice to power the conversational-AI feature."
 )
 ```
 

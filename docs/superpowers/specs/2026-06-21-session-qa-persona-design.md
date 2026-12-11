@@ -180,7 +180,7 @@ the LLM at retrieval time. Initial sections:
 
 - **What this app is** — one-paragraph elevator pitch.
 - **The stack** — JUCE/C++, Whisper for STT, Ollama+Llama for the LLM,
-  three TTS sources and why, AUv2 packaged as "Guitar Speak".
+  three TTS sources and why, AUv2 packaged as "Guitar Speech".
 - **Why these choices** — JUCE (cross-platform plugin host), local LLM
   (no internet on stage, no data leaving the room), vocoder
   (intelligible pitched speech that follows the guitar), FCB1010

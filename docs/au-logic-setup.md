@@ -1,6 +1,6 @@
 # AU plugin in Logic Pro — setup
 
-This is a guide for using the **Guitar Speak** AU plugin (`com.toddbfisher.guitarspeak`) inside Logic Pro 11.
+This is a guide for using the **Guitar Speech** AU plugin (`com.toddbfisher.guitarspeech.component`) inside Logic Pro 11.
 
 ## Install
 
@@ -9,7 +9,7 @@ This is a guide for using the **Guitar Speak** AU plugin (`com.toddbfisher.guita
    cmake --build build --target guitar_dsp_app_AU
    ```
 2. The build step installs the bundle to
-   `~/Library/Audio/Plug-Ins/Components/Guitar Speak.component` automatically.
+   `~/Library/Audio/Plug-Ins/Components/Guitar Speech.component` automatically.
 3. Open Logic Pro. If the AU doesn't appear, rebuild the AU cache:
    ```
    killall -9 AudioComponentRegistrar
@@ -19,7 +19,7 @@ This is a guide for using the **Guitar Speak** AU plugin (`com.toddbfisher.guita
 ## Insert on a guitar track
 
 - Create or open an audio track that takes your guitar interface input.
-- *Audio Units → Todd B Fisher → Guitar Speak* — insert the plugin.
+- *Audio Units → Todd B Fisher → Guitar Speech* — insert the plugin.
 - Play — the existing scene system (PC-message-mapped FCB1010 pedals) drives speaking/vocoder modes the same as the standalone app.
 
 ## Conversational-AI setup (sidechain mic routing)
@@ -32,10 +32,10 @@ Per-project, one-time:
    - Audio track, input = the mic channel on your interface (e.g. Scarlett input 4).
    - **Monitor OFF** — you don't want to hear the mic in the room.
 
-2. **On your guitar track**, insert *Audio Units → Todd B Fisher → Guitar Speak* (if not already).
+2. **On your guitar track**, insert *Audio Units → Todd B Fisher → Guitar Speech* (if not already).
 
 3. **Route the mic to the plugin's sidechain.**
-   - In the Guitar Speak plugin window header, click the **Side Chain** dropdown → pick your mic input track. Logic shows "Audio 1" (or whatever you named the track).
+   - In the Guitar Speech plugin window header, click the **Side Chain** dropdown → pick your mic input track. Logic shows "Audio 1" (or whatever you named the track).
 
 4. **Confirm the plugin shows `Mic: receiving signal`** in its status pill while you talk into the mic.
 
@@ -45,17 +45,17 @@ That's it for per-project routing. AI Settings (model, persona, API key) are glo
 
 ## One-time global setup
 
-- **Anthropic API key:** In Guitar Speak → ⚙ AI Settings, paste your API key and click *Test Anthropic*. The key is stored in
-  `~/Library/Application Support/Todd B Fisher/Guitar Speak/settings.xml`
+- **Anthropic API key:** In Guitar Speech → ⚙ AI Settings, paste your API key and click *Test Anthropic*. The key is stored in
+  `~/Library/Application Support/Todd B Fisher/Guitar Speech/settings.xml`
   (never in the project file, never in the repo).
-- **Local model (optional):** Install Ollama (`brew install ollama` then `ollama serve` in a terminal) and `ollama pull llama3.2:3b` for a local model. Guitar Speak detects running Ollama automatically — click *Refresh Ollama* in AI Settings to rescan.
+- **Local model (optional):** Install Ollama (`brew install ollama` then `ollama serve` in a terminal) and `ollama pull llama3.2:3b` for a local model. Guitar Speech detects running Ollama automatically — click *Refresh Ollama* in AI Settings to rescan.
 
 ## Whisper STT model
 
 The bundle ships with `ggml-base.en.bin` (~150 MB) for speech-to-text.
 
 If you want smaller or larger models, drop `.bin` files into
-`Guitar Speak.component/Contents/Resources/whisper/` (AU) or the equivalent inside the standalone bundle, then select them from AI Settings → STT model.
+`Guitar Speech.component/Contents/Resources/whisper/` (AU) or the equivalent inside the standalone bundle, then select them from AI Settings → STT model.
 
 ## FCB1010 AI pedal bindings
 

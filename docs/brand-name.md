@@ -1,7 +1,7 @@
 # Guitar Speech
 
-**Guitar Speech** is the current product name. The name changed from Guitar Speak because Todd owns
-`guitarspeech.com`, and “Guitar Speak” has other uses online.
+**Guitar Speech** is the current product name. The name changed from the earlier "Speak" form because Todd owns
+`guitarspeech.com`, and the earlier name has other uses online.
 
 Two names remain intentionally unchanged:
 

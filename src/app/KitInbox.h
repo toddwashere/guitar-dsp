@@ -9,7 +9,7 @@ namespace guitar_dsp::app {
 // Kit files the system asked us to open (design doc D23.2, Stage 0):
 //  - Mac: double-click / "Open With" on a .gspeak (the standalone app's
 //    anotherInstanceStarted, see StandaloneApp.cpp)
-//  - iPhone: "Open in Guitar Speak" from AirDrop, Messages, Mail or Files.
+//  - iPhone: "Open in Guitar Speech" from AirDrop, Messages, Mail or Files.
 //    iOS copies the file into Documents/Inbox before opening the app.
 //  - drag-and-drop onto the plugin window (any platform, any host)
 // The screen picks them up on its timer and imports them.

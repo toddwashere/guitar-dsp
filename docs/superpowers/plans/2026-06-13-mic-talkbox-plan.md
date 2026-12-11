@@ -1078,7 +1078,7 @@ Run: `cmake --build build --target guitar_dsp_app_Standalone`
 
 Launch:
 ```
-open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speak.app"
+open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speech.app"
 ```
 
 Switch to Scene 3 ("Mic Talkbox"). With your guitar plugged into the default input:
@@ -1098,8 +1098,8 @@ cmake --build build --target guitar_dsp_app_AU
 In Logic:
 1. Add a track for guitar (your usual setup).
 2. Add a separate audio track for a mic input.
-3. Insert "Guitar Speak" AU on the guitar track.
-4. In the Guitar Speak plugin window, expose the sidechain (the host's standard sidechain UI) and set the mic track as the sidechain source.
+3. Insert "Guitar Speech" AU on the guitar track.
+4. In the Guitar Speech plugin window, expose the sidechain (the host's standard sidechain UI) and set the mic track as the sidechain source.
 5. Activate Scene 3 in the plugin.
 6. Speak / hum "weeee" into the mic while picking the guitar.
 7. Expected: the guitar's spectrum tracks your vowels in real time. Sustain a note and shift "weee → ahhh → ohhh" — the guitar's tone changes accordingly.

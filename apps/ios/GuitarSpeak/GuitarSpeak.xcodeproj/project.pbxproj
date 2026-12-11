@@ -188,9 +188,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Guitar Speak";
+				INFOPLIST_KEY_CFBundleDisplayName = "GS Lab";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Guitar Speak listens to your guitar and voice to detect key, tempo and other musical features on your iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Guitar Speech listens to your guitar and voice to detect key, tempo and other musical features on your iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -202,7 +202,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.toddbfisher.guitarspeak.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = com.toddbfisher.guitarspeech.lab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -220,9 +220,9 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "Guitar Speak";
+				INFOPLIST_KEY_CFBundleDisplayName = "GS Lab";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Guitar Speak listens to your guitar and voice to detect key, tempo and other musical features on your iPhone.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Guitar Speech listens to your guitar and voice to detect key, tempo and other musical features on your iPhone.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
@@ -234,7 +234,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.toddbfisher.guitarspeak.ios;
+				PRODUCT_BUNDLE_IDENTIFIER = com.toddbfisher.guitarspeech.lab;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

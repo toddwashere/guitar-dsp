@@ -16,7 +16,7 @@ Run before any tagged release. All boxes must be checked.
 
 ## AU in Logic Pro
 
-- [ ] Insert Guitar Speak on a guitar track in a fresh project → Side Chain dropdown is available in the plugin header.
+- [ ] Insert Guitar Speech on a guitar track in a fresh project → Side Chain dropdown is available in the plugin header.
 - [ ] Create a mic input track; pick it from the Side Chain dropdown → pill shows `Mic: receiving signal` with mic open.
 - [ ] Do a complete turn via the FCB PTT pedal → reply plays through the guitar track output (same as scene-voiced TTS).
 - [ ] Save project, close, reopen → persona + model selection restored; transcript is empty (history not persisted by design).

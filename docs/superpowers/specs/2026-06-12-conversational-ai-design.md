@@ -399,7 +399,7 @@ against an old `9734848` fixture.
 
 ### Tier 2: `PropertiesFile` (per-user, machine-global)
 
-Path: `~/Library/Application Support/Todd B Fisher/Guitar Speak/settings.xml`.
+Path: `~/Library/Application Support/Todd B Fisher/Guitar Speech/settings.xml`.
 
 ```
 anthropic_api_key            (string)
@@ -589,7 +589,7 @@ Documented in `docs/au-logic-setup.md` (extends existing). Steps:
 
 1. Create a mic input track. Audio track, input = mic channel on interface.
    Monitor off.
-2. On guitar track, insert **Guitar Speak**.
+2. On guitar track, insert **Guitar Speech**.
 3. In the plugin window header, click **Side Chain** dropdown → pick mic track.
 4. Confirm pill shows `Mic: receiving signal`.
 5. Save project.
@@ -628,7 +628,7 @@ auto mic    = getBusBuffer(buffer, /*isInput=*/true, /*busIdx=*/1);
 Standalone Info.plist:
 ```xml
 <key>NSMicrophoneUsageDescription</key>
-<string>Guitar Speak listens to your voice to power the conversational-AI feature.</string>
+<string>Guitar Speech listens to your voice to power the conversational-AI feature.</string>
 ```
 
 ### Whisper model location

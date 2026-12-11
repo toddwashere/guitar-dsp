@@ -1,4 +1,4 @@
-# Guitar Speak for iOS
+# Guitar Speech for iOS
 
 The SwiftUI app for iPhone (decision D2 in `docs/superpowers/specs/2026-12-01-mobile-port-design.md`).
 
@@ -18,7 +18,7 @@ Requirements: Xcode 27 (macOS Tahoe 26.6+ or macOS 27), and an iPhone on iOS 27 
 2. Click the **GuitarSpeak** project in the sidebar, then the **GuitarSpeak** target, then **Signing & Capabilities**.
    - Leave **Automatically manage signing** on.
    - **Team:** pick your *Personal Team* (your Apple ID).
-   - If Xcode says the bundle ID is taken, change `com.toddbfisher.guitarspeak.ios` to something unique, e.g. add `.dev`.
+   - If Xcode says the bundle ID is taken, change `com.toddbfisher.guitarspeech.lab` to something unique, e.g. add `.dev`.
 3. Plug in the iPhone, unlock it, and pick it as the run destination in the toolbar.
 4. Press **Run** (⌘R).
 5. The first time only, the iPhone will refuse to open the app. On the phone, go to **Settings → General → VPN & Device Management**, tap your Apple ID, then **Trust**. Run again.
@@ -85,7 +85,7 @@ The project uses a **synchronized folder**: any `.swift` file added under `Guita
 ## Using the app
 - **Live:** tap *Start listening*. Tap the big chord (or a trail chip) for its diagram. The eraser clears the history (chords, timeline, key) to start a new song; the gear opens Settings (the M0 lab is in there).
 - **Songs:** tap *Record a take*, play, then *Stop & save take*. The take opens with Tab and Chart views and playback. Turn the phone sideways while recording for a full-screen tab. Swipe left on a take to delete it. On a take's page: play, scrub, *New take*, rename (pencil), and ⋯ → share audio or delete. Takes are also in Files → GuitarSpeak → Takes.
-- **Speak:** placeholder for the Guitar Speak voices.
+- **Speak:** placeholder for the Guitar Speech voices.
 
 ## Next
 - Songwriter mode: lyrics from SpeechAnalyzer under the chords in the Chart view, ChordPro export.

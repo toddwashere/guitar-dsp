@@ -4,9 +4,9 @@ This file is for any AI agent (Claude Code, Codex/ChatGPT, others) and any human
 
 ## 1. What this repo is
 
-Guitar Speech (formerly Guitar Speak): a JUCE/C++ instrument that makes a guitar talk, sing and become other instruments. It ships today as a Mac standalone app, a Mac AU plugin (Logic), and an iPhone build. A second app, Fret Bard (songwriting, practice, games), will share the same code later.
+Guitar Speech: a JUCE/C++ instrument that makes a guitar talk, sing and become other instruments. It ships today as a Mac standalone app, a Mac AU plugin (Logic), and an iPhone build. A second app, Fret Bard (songwriting, practice, games), will share the same code later.
 
-- Product and architecture direction: `docs/plans/DECISIONS.md` and the Guitar Speak project docs.
+- Product and architecture direction: `docs/plans/DECISIONS.md` and the Guitar Speech project docs.
 - What to build next: `docs/plans/README.md` (the plan index). The roadmap and priorities live in the "Guitar Speech and Fret Bard roadmap" Sheet; the index links to it.
 - History: `docs/superpowers/specs/` and `docs/superpowers/plans/` hold earlier designs and plans. Read the relevant ones; don't rewrite them.
 

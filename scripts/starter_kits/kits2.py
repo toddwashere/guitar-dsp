@@ -82,7 +82,7 @@ def pitched(kitname,items,lo,hi,src,gain=0.8,label=None):
         k['_sounds'].append(dict(name=nm,y=norm(y,fade=0.1),lo=a,hi=b,root=r,follow=True,source=src,gain=gain))
 
 # ---------------- 8-bit Arcade ----------------
-kit('8-bit Arcade','Guitar Speak (synthesised)','')
+kit('8-bit Arcade','Guitar Speech (synthesised)','')
 A='8-bit Arcade'
 fx(A,'Coin', mix([(0,osc(hz(81),0.07)*0.6,1),(0.07,osc(hz(88),0.5)*env(0.5,0.001,0.05,7)*0.6,1)],0.6))
 fx(A,'Jump', osc(np.linspace(hz(62),hz(79),int(0.18*SR)),0.18,'square',0.25)*env(0.18,0.002,0.03))
@@ -100,7 +100,7 @@ lead=osc(hz(69)*vib,3.0,'square',0.25)*env(3.0,0.004,0.06)*(0.85+0.15*np.exp(-le
 pitched(A,[(69-12,lead)],50,88,'synthesised pulse wave',gain=0.55,label='Chip lead')   # root labelled an octave down: plays an octave above the guitar
 
 # ---------------- Sci-Fi / UFO ----------------
-kit('Sci-Fi UFO','Guitar Speak (synthesised)','')
+kit('Sci-Fi UFO','Guitar Speech (synthesised)','')
 S='Sci-Fi UFO'
 t=T(2.5); fx(S,'UFO warble', room(np.sin(2*np.pi*np.cumsum(600+250*np.sin(2*np.pi*7*t)+120*np.sin(2*np.pi*0.7*t))/SR)*env(2.5,0.2,0.4)))
 t=T(2.2); f=np.geomspace(200,2400,len(t)); sh=sum(np.sin(2*np.pi*np.cumsum(f*k)/SR)/k for k in (1,1.5,2.01))
@@ -121,7 +121,7 @@ fx(S,'Landing', room(land*env(2.8,0.05,0.6)+0.6*lp(noise(2.8),150)*np.clip((t-1.
 t=T(1.6); fx(S,'Alarm', np.sign(np.sin(2*np.pi*np.cumsum(700+300*(np.sin(2*np.pi*2.5*t)>0))/SR))*0.6*env(1.6,0.01,0.05))
 
 # ---------------- Cartoon Foley ----------------
-kit('Cartoon Foley','Guitar Speak; VCSL (Versilian)','https://github.com/sgossner/VCSL')
+kit('Cartoon Foley','Guitar Speech; VCSL (Versilian)','https://github.com/sgossner/VCSL')
 C='Cartoon Foley'; VC='Idiophones/Struck Idiophones/'
 t=T(0.9); f=220*(1+0.6*np.exp(-t*6)*np.sin(2*np.pi*14*t))*(1+0.8*np.exp(-t*12)); ph=2*np.pi*np.cumsum(f)/SR
 fx(C,'Boing',(np.sin(ph)+0.3*np.sin(2*ph))*np.exp(-t*3.5)*np.minimum(1,t/0.004))
@@ -142,7 +142,7 @@ fx(C,'Run away', mix(runs+[(0.85,np.sin(2*np.pi*np.cumsum(700*(3)**(T(0.6)/0.6))
 fx(C,'Wobble', fetch('vcsl',VC+'Flexatone/flexatone_fast.wav'), 'VCSL flexatone', maxs=1.8)
 
 # ---------------- Horror Stingers ----------------
-kit('Horror Stingers','Guitar Speak; VCSL and VSCO 2 CE (Versilian)','https://github.com/sgossner/VCSL')
+kit('Horror Stingers','Guitar Speech; VCSL and VSCO 2 CE (Versilian)','https://github.com/sgossner/VCSL')
 H='Horror Stingers'
 fx(H,'Bowed cymbal', fetch('vcsl',VC+'Suspended Cymbal 1/susCymb1_bow_17.wav'), 'VCSL bowed cymbal', maxs=4.0, fade=0.6)
 fx(H,'Gong scrape', fetch('vcsl',VC+'Gong 1/gong_scrape_mf.wav'), 'VCSL gong scrape', maxs=4.0, fade=0.6)
@@ -194,7 +194,7 @@ items=[(m,fetch('vcsl',n)[:int(2.5*SR)]) for m,n in sorted(seen.items())]
 pitched('Kalimba',items,40,88,'VCSL kalimba')
 
 # ---------------- Sports Arena ----------------
-kit('Sports Arena','Guitar Speak; VSCO 2 CE organ (Simon Dalzell / Versilian); VCSL; BigSoundBank','https://github.com/sgossner/VSCO-2-CE')
+kit('Sports Arena','Guitar Speech; VSCO 2 CE organ (Simon Dalzell / Versilian); VCSL; BigSoundBank','https://github.com/sgossner/VSCO-2-CE')
 P='Sports Arena'
 org={}
 for n in ls('vsco','Keys/Organ/Loud'):

@@ -1,4 +1,4 @@
-# Guitar Speak kit builder and kit format v2
+# Guitar Speech kit builder and kit format v2
 
 Builds the bundled Speak Kits (`.gspeak`) from our own synthesis and CC0 sample
 libraries, checks them, and renders a demo of each.

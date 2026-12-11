@@ -1,13 +1,13 @@
 # Product (display) name — used for the bundle name AND the installed-component
 # asset path below, so they can never desync.
-set(GUITAR_DSP_PRODUCT_NAME "Guitar Speak")
+set(GUITAR_DSP_PRODUCT_NAME "Guitar Speech")   # same as src/util/ProductName.h
 
 # Mac: Standalone app + AU (Logic). iPhone: the same plugin as an AUv3 inside a
 # small iOS app (the JUCE standalone, which also hosts it), so other iOS hosts
 # (and the GuitarSpeak SwiftUI app) can load it.
 if(GUITAR_DSP_IOS)
     set(GUITAR_DSP_FORMATS AUv3 Standalone)
-    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak.plugin)
+    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeech)   # D66: the app; its AUv3 gets .auv3 below
     # iOS masks the corners itself, so the icon is a full-bleed square.
     set(GUITAR_DSP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/brand/app-icon/app-icon-ios.png")
     set(GUITAR_DSP_IOS_OPTIONS
@@ -21,13 +21,13 @@ if(GUITAR_DSP_IOS)
         BACKGROUND_AUDIO_ENABLED TRUE)
 else()
     set(GUITAR_DSP_FORMATS Standalone AU)
-    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak)
+    set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeech)   # D66: the app; the AU gets .component below
     # macOS shape (rounded square, margin, shadow) is baked into the artwork.
     set(GUITAR_DSP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/../../assets/brand/app-icon/app-icon-macos.png")
     set(GUITAR_DSP_IOS_OPTIONS)
 endif()
 
-# .gspeak Speak Kits open with Guitar Speak from Finder / AirDrop / Files (design doc D23.2).
+# .gspeak Speak Kits open with Guitar Speech from Finder / AirDrop / Files (design doc D23.2).
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/GSpeakDocumentType.plist" GUITAR_DSP_DOC_PLIST)
 if(GUITAR_DSP_IOS)
     # iPhone: copy opened files into Documents/Inbox (KitInbox picks them up).
@@ -64,10 +64,19 @@ juce_add_plugin(guitar_dsp_app
     # module links against the relevant frameworks, and TCC crashes any
     # app on launch that links them without a usage description.
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Guitar Speak listens to your guitar (and, in talk-box mode, your voice) through your audio input."
+    MICROPHONE_PERMISSION_TEXT "Guitar Speech listens to your guitar (and, in talk-box mode, your voice) through your audio input."
     BLUETOOTH_PERMISSION_ENABLED TRUE
-    BLUETOOTH_PERMISSION_TEXT "Guitar Speak needs Bluetooth access only if you want to connect a Bluetooth MIDI foot controller."
+    BLUETOOTH_PERMISSION_TEXT "Guitar Speech needs Bluetooth access only if you want to connect a Bluetooth MIDI foot controller."
 )
+
+# D66 bundle IDs for the plugin bundles (JUCE would derive ".guitarspeechAUv3").
+if(TARGET guitar_dsp_app_AUv3)
+    set_target_properties(guitar_dsp_app_AUv3 PROPERTIES
+        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER com.toddbfisher.guitarspeech.auv3)
+endif()
+if(TARGET guitar_dsp_app_AU)
+    set_target_properties(guitar_dsp_app_AU PROPERTIES JUCE_BUNDLE_ID com.toddbfisher.guitarspeech.component)
+endif()
 
 juce_generate_juce_header(guitar_dsp_app)
 

@@ -23,10 +23,10 @@ Per-project, one-time setup to enable the AI feature in Logic Pro.
 1. **Create a mic input track.**
    - Audio track, input = your mic channel on your interface (e.g. Scarlett input 4).
    - **Monitor OFF** — you don't want to hear the mic in the room.
-2. **On your guitar track,** insert *Audio Units → Todd B Fisher → Guitar Speak*
+2. **On your guitar track,** insert *Audio Units → Todd B Fisher → Guitar Speech*
    (if not already inserted).
 3. **Route the mic to the plugin's sidechain.**
-   - In the Guitar Speak plugin window header, click the **Side Chain**
+   - In the Guitar Speech plugin window header, click the **Side Chain**
      dropdown → pick your mic input track. Logic shows "Audio 1" (or whatever
      you named the track).
 4. **Confirm the plugin shows `Mic: receiving signal`** in its status pill while
@@ -38,19 +38,19 @@ global — set once, applies everywhere.
 
 ### One-time global setup
 
-- **API key:** In Guitar Speak → ⚙ AI Settings, paste your Anthropic API key
+- **API key:** In Guitar Speech → ⚙ AI Settings, paste your Anthropic API key
   and click **Test Anthropic**. Stored in
-  `~/Library/Application Support/Todd B Fisher/Guitar Speak/settings.xml`
+  `~/Library/Application Support/Todd B Fisher/Guitar Speech/settings.xml`
   (never in your project).
 - **Local model (optional):** Install Ollama (`brew install ollama` then
   `ollama serve` to start) and `ollama pull llama3.2:3b` for a local model.
-  Guitar Speak detects running Ollama automatically.
+  Guitar Speech detects running Ollama automatically.
 
 ### Whisper STT model
 
 The bundle ships with `ggml-base.en.bin` (~150 MB). If you want smaller or
 larger models, drop `.bin` files into
-`Guitar Speak.component/Contents/Resources/whisper/` (AU) or the equivalent
+`Guitar Speech.component/Contents/Resources/whisper/` (AU) or the equivalent
 inside the standalone bundle, then select them from AI Settings → STT model.
 ```
 
@@ -100,7 +100,7 @@ Run before any tagged release. All boxes must be checked.
 
 ## AU in Logic Pro
 
-- [ ] Insert Guitar Speak on a guitar track in a fresh project → Side Chain
+- [ ] Insert Guitar Speech on a guitar track in a fresh project → Side Chain
       dropdown is available in the plugin header.
 - [ ] Create a mic input track; pick it from the Side Chain dropdown → pill
       shows "Mic: receiving signal" with mic open.

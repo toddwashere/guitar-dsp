@@ -175,7 +175,7 @@ extension MusicReport {
     /// Plain-text summary to paste back into the chat.
     var shareableSummary: String {
         var lines: [String] = []
-        lines.append("Guitar Speak M0 — \(sourceName)" + (keyOnly ? " [key only]" : ""))
+        lines.append("Guitar Speech M0 — \(sourceName)" + (keyOnly ? " [key only]" : ""))
         lines.append(String(format: "Audio %.1f s · analysis %.2f s", audioSeconds, analysisSeconds)
                      + " · boost " + (appliedGainDB.map { String(format: "+%.1f dB", $0) } ?? "off")
                      + (originalPeakDB.map { String(format: " (orig peak %.1f dB)", $0) } ?? ""))

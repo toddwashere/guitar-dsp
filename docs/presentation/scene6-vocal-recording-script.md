@@ -57,7 +57,7 @@ is a guide; trim to taste.
 
 1. Record one clip
 2. Drop into the folder
-3. Launch Guitar Speak, switch to Scene 6 ("Moves like Jack Black")
+3. Launch Guitar Speech, switch to Scene 6 ("Moves like Jack Black")
 4. Pick a note — hear that clip modulate the guitar
 5. If it works, move to the next clip. If not, retake.
 

@@ -17,7 +17,7 @@ final class InputRecorder {
         var errorDescription: String? {
             switch self {
             case .permissionDenied:
-                return "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone → Guitar Speak."
+                return "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone → Guitar Speech."
             case .couldNotStart:
                 return "The recorder couldn't start. Check that no other app is using the input."
             }

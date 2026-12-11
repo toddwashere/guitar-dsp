@@ -1,8 +1,8 @@
-# Guitar Speak: mobile port design (iOS first, Android later)
+# Guitar Speech: mobile port design (iOS first, Android later)
 
 **Status:** Draft, living document · **Started:** 2026-12-01 · **Updated:** 2026-12-04 · **Owner:** Todd B Fisher
 
-This is where we keep the context for taking the Guitar Speak JUCE plugin and standalone app (the *While My Guitar Gently Speaks* instrument) to iPhone, and later to Android, while sharing as much code as possible with the Mac standalone and AU plugin. Update it as decisions change.
+This is where we keep the context for taking the Guitar Speech JUCE plugin and standalone app (the *While My Guitar Gently Speaks* instrument) to iPhone, and later to Android, while sharing as much code as possible with the Mac standalone and AU plugin. Update it as decisions change.
 
 ---
 
@@ -13,7 +13,7 @@ One codebase, several products:
 | Product | Status | Notes |
 |---|---|---|
 | macOS Standalone app | Exists | JUCE, CMake |
-| macOS AU (Logic Pro) | Exists | AUv2 `aufx`, "Todd B Fisher > Guitar Speak" |
+| macOS AU (Logic Pro) | Exists | AUv2 `aufx`, "Todd B Fisher > Guitar Speech" |
 | **iOS app** | **Next** | The same JUCE UI as the Mac (D23.1), hosted in the iOS app |
 | iOS / macOS AUv3 | Later | Lets it run inside GarageBand, AUM, Logic |
 | Android app | A few months out | Not a priority yet, but the code structure has to allow it from day one |
@@ -164,7 +164,7 @@ src/
 - Powered by 2 × AA batteries, USB bus power, or an optional PSU. Prefer batteries or the PSU on a phone to avoid draining it and causing dropouts.
 - Comes with a USB-C cable for iPhone.
 
-Planned signal flow: guitar → input 1, vocal mic → input 2, iPhone (Guitar Speak) → TRS out → guitar amp. The FCB1010 could connect to the Duo's MIDI in, so no separate MIDI interface is needed.
+Planned signal flow: guitar → input 1, vocal mic → input 2, iPhone (Guitar Speech) → TRS out → guitar amp. The FCB1010 could connect to the Duo's MIDI in, so no separate MIDI interface is needed.
 
 **Input profiles the app supports:**
 
@@ -431,7 +431,7 @@ The first live build re-analyzed the last 10 s every 2.5 s and voted across wind
 **Tabs:**
 - **Live:** compact jam companion. Big chord (tap for the diagram) with recent chords and, when a single note is picked, the note and a tuner. One row of key · tempo (beat dots) · energy. Instruments, then a 60-second chord timeline. The listen button stays pinned at the bottom. The eraser clears the history (chords, timeline, key) for a new song.
 - **Songs:** record panel with the live tab strip; turning the phone sideways while recording makes the tab full screen. Below it, the list of saved takes (title, length, key, BPM, chords). Swipe to delete.
-- **Speak:** placeholder listing the Guitar Speak features coming from the plugin.
+- **Speak:** placeholder listing the Guitar Speech features coming from the plugin.
 - **Settings** (4th tab, the only settings area): keep screen on, flats, chord shapes in tab, even out take volume, input info, the M0 Lab. A Settings tab fits Apple's guidance: tab bars are for top-level sections, and settings is one of the symbols Apple calls universally recognised.
 - **Take page:** play, scrub bar, *New take*, rename (pencil), ⋯ → share audio / delete (with confirmation). Rotating no longer swaps the page for the recorder; the full-screen tab only appears while recording sideways.
 
@@ -502,12 +502,12 @@ The first live build re-analyzed the last 10 s every 2.5 s and voted across wind
 
 ## 20. Bringing the plugin to the iPhone: AUv3 inside the app (plan, 2026-12-02)
 
-**Goal:** the same Guitar Speak plugin that runs in Logic on the Mac, running on the iPhone with as close to the same behaviour as possible. First target: **Scene 12 "Sung Direct"** (each guitar note triggers a real singer's vowel, ah/eh/ee/oh/oo, re-pitched to the note with WORLD; voices Male 1, Mighty Man, Female 2, Female 8 from VocalSet), with **Scene 11 "Sung Vowels"** (the same vowels through the vocoder) nearly free alongside it.
+**Goal:** the same Guitar Speech plugin that runs in Logic on the Mac, running on the iPhone with as close to the same behaviour as possible. First target: **Scene 12 "Sung Direct"** (each guitar note triggers a real singer's vowel, ah/eh/ee/oh/oo, re-pitched to the note with WORLD; voices Male 1, Mighty Man, Female 2, Female 8 from VocalSet), with **Scene 11 "Sung Vowels"** (the same vowels through the vocoder) nearly free alongside it.
 
 **How "the plugin inside the app" works on iOS: AUv3.**
 - iOS doesn't load the Mac's AU (`.component`, AUv2). Its plugin format is **AUv3**, an app extension that ships *inside* a container app. The GuitarSpeak iPhone app is that container.
 - JUCE builds AUv3 from the **same plugin source** (`FORMATS AUv3 Standalone` for iOS). Same processor, same scenes JSON, same DSP.
-- **Our app hosts it** with `AVAudioUnit.instantiate(with:)`: mic or iRig → Guitar Speak AU → speakers/amp. On iOS the extension runs in its own process (a little extra overhead; measure latency).
+- **Our app hosts it** with `AVAudioUnit.instantiate(with:)`: mic or iRig → Guitar Speech AU → speakers/amp. On iOS the extension runs in its own process (a little extra overhead; measure latency).
 - **Talking to it:** scene, voice pack, mix and so on are exposed as **AU parameters** (`AUParameterTree`), which SwiftUI reads and sets; presets travel as the AU's `fullState`. The plugin's own JUCE editor can also be shown (`requestViewController`), but on iPhone our own compact SwiftUI "Speak" screen bound to those parameters is the better UI; the JUCE editor stays for iPad and other hosts.
 - **Bonus:** other iOS hosts see it too: GarageBand, AUM, Loopy Pro, Logic Pro for iPad. Logic on the Mac also loads AUv3, so in time one format could cover both (keep AUv2 meanwhile).
 - **Versus linking the C++ engine straight into Swift (§7):** AUv3 is the quickest way to get the plugin's exact behaviour and works in other apps; the `GuitarSpeakEngine` refactor (Phase 1) can come later and wouldn't conflict (the AUv3 is just another wrapper around the same processor).
@@ -538,7 +538,7 @@ The first live build re-analyzed the last 10 s every 2.5 s and voted across wind
 
 ## 21. Streamlined plugin: one screen, three modes, packs (decisions 2026-12-02)
 
-Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, Talk typed, Talk AI, Synth).
+Mockup: "Guitar Speech – single phone screen" (claude.ai Design canvas: Sing, Talk typed, Talk AI, Synth).
 
 **Decisions**
 - D21.1 One simple screen for Mac and iPhone (same layout, wider on Mac). Today's full screen with all 15 scenes moves behind an **Advanced** button (kept for the presentation).
@@ -600,7 +600,7 @@ Mockup: "Guitar Speak – single phone screen" (claude.ai Design canvas: Sing, T
 - D21.28 **Settings** (sliders button, top right) replaces the old "Advanced" button: Performance (Stage lock, Replay on change, Keep screen on), Input (source, guitar/voice channels, lowest string), Output (route, ear-safe limiter, mute on iPhone speaker), Talk and AI (AI service, speaking voice, default slicing), Foot pedal (MIDI on/off, button mapping), Sounds (folder, free up space), Advanced (**Full plugin screen** with all 15 scenes, diagnostics, about).
 - Open: Sing colour (pink not liked); options board shows violet, teal, gold, coral beside Talk blue and Synth orange.
 
-**Built (2026-12-02, late):** simple screen (`src/app/SimpleView`) on Mac; GuitarSynth + scene 15; volume/mix/synth host parameters; replay last note; packs (`src/app/PackStore`, settings-only `.gspeak` packs in Application Support/Guitar Speak/Sounds, tested by `tools/pack_test`); cut-based Edit slices for Talk (`src/app/EditSlicesView`, installs via installEditedPhonemeClip/V1Clip, previews via PluginProcessor::previewSamples). RAVE/ONNX now opt-in (`-DGUITAR_DSP_RAVE=ON`). Still to do: audio packs (recorded voice / edited slices saved into the pack), slicer accuracy test vs hand-tuned bundles, the simple screen on iPhone.
+**Built (2026-12-02, late):** simple screen (`src/app/SimpleView`) on Mac; GuitarSynth + scene 15; volume/mix/synth host parameters; replay last note; packs (`src/app/PackStore`, settings-only `.gspeak` packs in Application Support/Guitar Speech/Sounds, tested by `tools/pack_test`); cut-based Edit slices for Talk (`src/app/EditSlicesView`, installs via installEditedPhonemeClip/V1Clip, previews via PluginProcessor::previewSamples). RAVE/ONNX now opt-in (`-DGUITAR_DSP_RAVE=ON`). Still to do: audio packs (recorded voice / edited slices saved into the pack), slicer accuracy test vs hand-tuned bundles, the simple screen on iPhone.
 
 ## 22. Speak Kits: your own sounds on any note (decisions 2026-12-03)
 

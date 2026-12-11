@@ -11,7 +11,7 @@ Every brand reference in the repo says Guitar Speech, and the wordmark assets re
 ## Context
 
 - D26: the name is Guitar Speech; the file type stays `.gspeak`; "Speak Kit" stays. Domain: guitarspeech.com (owned by Todd).
-- Brand guide: the Guitar Speak project doc `claude/brand-guide.md` (outside the repo) and brand assets in `assets/brand/` (app icon sources, README, Icon Composer layers).
+- Brand guide: the Guitar Speech project doc `claude/brand-guide.md` (outside the repo) and brand assets in `assets/brand/` (app icon sources, README, Icon Composer layers).
 - The app icon is the Talking Pick (no text), so it does not change. Header logo in the app: "T07 Tilted Talker" beside the title.
 
 ## Decisions already made (don't re-decide)
@@ -29,7 +29,7 @@ Every brand reference in the repo says Guitar Speech, and the wordmark assets re
 
 1. `assets/brand/README.md` and any brand docs in the repo use "Guitar Speech" and mention the rename and the domain.
 2. Wordmark files (SVG master plus the PNG sizes the app uses, if any) are regenerated with the text "Guitar Speech" in Bricolage Grotesque ExtraBold, -2% tracking, in the brand colours. If the app draws the title as text instead of an image, note that for B03.
-3. `docs/brand-name.md` (short): the name, why it changed (domain owned; "Guitar Speak" has other uses online), what keeps the old word (`.gspeak`, Speak Kit), and the taglines.
+3. `docs/brand-name.md` (short): the name, why it changed (domain owned; the earlier name has other uses online), what keeps the old word (`.gspeak`, Speak Kit), and the taglines.
 4. The project brand guide (`claude/brand-guide.md`, edited in the Claude project, not in the repo) gets the same change; the PR says this was done or that it needs doing.
 
 ## Interfaces and files
@@ -45,7 +45,7 @@ Modify: `assets/brand/**` (docs, wordmark SVG/PNGs). Create: `docs/brand-name.md
 
 ## Acceptance criteria
 
-- [ ] No current brand doc or wordmark in `assets/brand/` says "Guitar Speak" (historical docs excepted).
+- [ ] No current brand doc or wordmark in `assets/brand/` uses the earlier name (historical docs excepted).
 - [ ] Wordmark renders correctly on Stage Black and on Bone backgrounds (PNG previews in the PR).
 
 ## Manual checks (for Todd)

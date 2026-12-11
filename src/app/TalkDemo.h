@@ -11,7 +11,7 @@ namespace guitar_dsp::app {
 class SimpleView;
 
 // Developer check for Talk slicing, run inside the real Mac standalone app.
-// Start it with:   GUITAR_SPEAK_TALK_DEMO=/some/folder open -W "Guitar Speak.app"
+// Start it with:   GUITAR_SPEAK_TALK_DEMO=/some/folder open -W "Guitar Speech.app"
 // (or run the binary with that variable set).
 //
 // For each test sentence and each slicing setting (words, syllables, one word

@@ -8,7 +8,7 @@ namespace guitar_dsp { class PluginProcessor; }
 namespace guitar_dsp::app {
 
 // Developer check for Speak Kits v2, run inside the real Mac standalone app:
-//   GUITAR_SPEAK_KIT_DEMO=/some/folder "Guitar Speak.app/Contents/MacOS/Guitar Speak"
+//   GUITAR_SPEAK_KIT_DEMO=/some/folder "Guitar Speech.app/Contents/MacOS/Guitar Speech"
 // Lists the kits the Sounds list shows, decodes every kit's preview, opens the
 // Sounds list (all / a search / drums) with screenshots, plays a preview from
 // its row button and measures the output, then checks that closing the list
@@ -38,7 +38,7 @@ private:
 };
 
 // Developer check for Ask the AI, in the real Mac standalone app:
-//   GUITAR_SPEAK_AI_DEMO=/some/folder "Guitar Speak.app/Contents/MacOS/Guitar Speak"
+//   GUITAR_SPEAK_AI_DEMO=/some/folder "Guitar Speech.app/Contents/MacOS/Guitar Speech"
 // Asks through the app's own Ask path: a question to the configured chain,
 // a follow-up (the conversation carries on), then with Claude first and no key
 // (falls back), then with Ollama first. Writes aidemo.txt + screenshots

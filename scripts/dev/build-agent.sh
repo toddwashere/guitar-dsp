@@ -17,7 +17,7 @@ set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 AGENT="$REPO/.agent"
-LABEL="com.toddbfisher.guitarspeak.build-agent"
+LABEL="com.toddbfisher.guitarspeech.build-agent"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
@@ -53,12 +53,12 @@ standalone_app() {
     find "$REPO/build-mac" -path "*RelWithDebInfo/Standalone/*.app" -maxdepth 8 -type d 2>/dev/null | head -1
 }
 
-# Quit the Mac standalone by bundle id ("Guitar Speak" alone also matches the
+# Quit the Mac standalone by bundle id ("Guitar Speech" alone also matches the
 # iPhone build installed on this Mac). Force-quit if it doesn't go in 5 s.
 quit_app() {
-    osascript -e 'tell application id "com.toddbfisher.guitarspeak" to quit' 2>/dev/null
-    for _ in 1 2 3 4 5; do pgrep -f "Standalone/Guitar Speak.app/Contents/MacOS" >/dev/null || return 0; sleep 1; done
-    pkill -f "Standalone/Guitar Speak.app/Contents/MacOS" && echo "Force-quit the old instance"
+    osascript -e 'tell application id "com.toddbfisher.guitarspeech" to quit' 2>/dev/null
+    for _ in 1 2 3 4 5; do pgrep -f "Standalone/Guitar Speech.app/Contents/MacOS" >/dev/null || return 0; sleep 1; done
+    pkill -f "Standalone/Guitar Speech.app/Contents/MacOS" && echo "Force-quit the old instance"
     return 0
 }
 
@@ -76,7 +76,7 @@ run_task() {   # $1 = task name (already validated)
         configure-ios) cmake -S "$REPO" -B "$REPO/build-ios" ;;
         build-ios)     cmake --build "$REPO/build-ios" --config RelWithDebInfo \
                              --target guitar_dsp_app_Standalone -- -quiet -allowProvisioningUpdates ;;
-        app-log)       f=$(ls -t "$HOME/Library/Logs/Guitar Speak/"*.log 2>/dev/null | head -1)
+        app-log)       f=$(ls -t "$HOME/Library/Logs/Guitar Speech/"*.log 2>/dev/null | head -1)
                        [ -n "$f" ] && { echo "$f"; tail -n 200 "$f"; } || echo "No app log found" ;;
         crash-log)     f=$(ls -t "$HOME/Library/Logs/DiagnosticReports/"Guitar*Speak*.ips 2>/dev/null | head -1)
                        [ -n "$f" ] || { echo "No crash report found"; return 0; }

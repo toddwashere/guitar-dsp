@@ -1909,14 +1909,14 @@ Expected: `AU VALIDATION SUCCEEDED`. (If FAIL, see [au_plugin_status memory](../
 ```bash
 # Adjust path if pluginval is installed elsewhere.
 pluginval --strictness-level 10 --validate-in-process \
-    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speak.component"
+    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speech.component"
 ```
 
 Expected: in-process tests all PASS. (Embedded `auval` sub-test may time out on Apple-TTS slowness — known issue, ignore per the AU plan.)
 
 - [ ] **Step 6: Manual smoke (Logic Pro)**
 
-Open Logic, instantiate Guitar Speak on a track with the guitar input. Trigger any speech scene. Verify:
+Open Logic, instantiate Guitar Speech on a track with the guitar input. Trigger any speech scene. Verify:
 
 1. Toggle OFF: speech rides on the existing noise-floor carrier (current behavior).
 2. Click the **P** pill in the diag bar (or send CC#80 = 127): label lights, "Carrier noise" slider's label changes to "Pitched floor", `NoteReadout` shows the detected note.

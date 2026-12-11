@@ -14,7 +14,7 @@ track to a bus and record that bus onto another track.
 - Do most work in the **Standalone** (rebuild + relaunch in seconds) and the test suite.
 - Validate the AU without Logic:
   - `auval -v aumf GtSp TdBF`
-  - `pluginval --strictness-level 10 --validate-in-process "<path-to>/Guitar Speak.component"`
+  - `pluginval --strictness-level 10 --validate-in-process "<path-to>/Guitar Speech.component"`
     (install via `brew install --cask pluginval`). Note: pluginval's embedded `auval`
     sub-test can time out on headless Apple-TTS synthesis — its own in-process tests
     are the stability signal.

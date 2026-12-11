@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Tab bar: Live (jam companion) · Songs (record takes, tab, chord charts) ·
-/// Speak (Guitar Speak voices, coming next) · Settings (one place for all settings). One listener is shared by every tab,
+/// Speak (Guitar Speech voices, coming next) · Settings (one place for all settings). One listener is shared by every tab,
 /// so switching tabs mid-jam doesn't restart anything.
 struct RootView: View {
     @State private var listener = LiveListener()
@@ -33,7 +33,7 @@ struct RootView: View {
     }
 }
 
-/// Placeholder for the Guitar Speak features coming over from the plugin.
+/// Placeholder for the Guitar Speech features coming over from the plugin.
 struct SpeakPlaceholderView: View {
     var body: some View {
         NavigationStack {

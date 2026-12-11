@@ -216,3 +216,10 @@ target_compile_definitions(guitar_dsp_tests PRIVATE
 
 include(${CMAKE_SOURCE_DIR}/external/Catch2/extras/Catch.cmake)
 catch_discover_tests(guitar_dsp_tests)
+
+# B03: the old product name never comes back (scripts/ci/check_name.py).
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME product_name_check
+             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_SOURCE_DIR}/scripts/ci/check_name.py ${CMAKE_SOURCE_DIR})
+endif()

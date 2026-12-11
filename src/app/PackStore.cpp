@@ -1,4 +1,5 @@
 #include "PackStore.h"
+#include "util/ProductName.h"
 
 #include <cmath>
 
@@ -394,7 +395,7 @@ juce::File PackStore::defaultFolder() {
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("Sounds");
 #else
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-        .getChildFile("Guitar Speak").getChildFile("Sounds");
+        .getChildFile(guitar_dsp::kProductName).getChildFile("Sounds");
 #endif
 }
 

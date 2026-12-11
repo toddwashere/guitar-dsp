@@ -1380,7 +1380,7 @@ Expected: `AU VALIDATION SUCCEEDED`.
 
 ```bash
 pluginval --strictness-level 10 --validate-in-process \
-    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speak.component" 2>&1 | tail -20
+    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speech.component" 2>&1 | tail -20
 ```
 
 Expected: in-process tests pass.

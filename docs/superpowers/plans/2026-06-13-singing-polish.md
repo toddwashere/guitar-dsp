@@ -908,14 +908,14 @@ Expected: `AU VALIDATION SUCCEEDED`.
 
 ```bash
 pluginval --strictness-level 10 --validate-in-process \
-    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speak.component" 2>&1 | tail -20
+    "$HOME/Library/Audio/Plug-Ins/Components/Guitar Speech.component" 2>&1 | tail -20
 ```
 
 Expected: in-process tests pass.
 
 - [ ] **Step 6: Manual smoke (you)**
 
-Open Logic, instantiate Guitar Speak, scene 8:
+Open Logic, instantiate Guitar Speech, scene 8:
 1. Toggle P (pitch sing) on; verify the existing carrier feel.
 2. Toggle M (sing) on; play a slightly-out-of-tune plucked note — listen for vibrato wobble + the saw snapping to a clean semitone (NoteReadout should show the quantized note).
 3. Toggle M off; verify the raw pitch-singing feel comes back.

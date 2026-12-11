@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # fetch-rave-model.sh — Download and convert a RAVE voice checkpoint to ONNX
-# for use with Guitar Speak scene 5 "Neural Voice".
+# for use with Guitar Speech scene 5 "Neural Voice".
 #
 # Usage:
 #   bash scripts/fetch-rave-model.sh              # downloads voice_vocalset (singing, 48kHz)

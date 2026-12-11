@@ -84,7 +84,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Guitar Speak · M0")
+            .navigationTitle("Guitar Speech · M0")
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio]) { result in
                 switch result {
                 case .success(let url):

@@ -154,7 +154,7 @@ final class LiveListener {
         guard phase != .listening else { return }
         errorMessage = nil
         guard await AVAudioApplication.requestRecordPermission() else {
-            errorMessage = "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone → Guitar Speak."
+            errorMessage = "Microphone access is off. Turn it on in Settings → Privacy & Security → Microphone → Guitar Speech."
             return
         }
         do {

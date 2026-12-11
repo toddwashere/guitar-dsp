@@ -3,13 +3,13 @@ import CoreAudioKit
 import UIKit
 import SwiftUI
 
-/// Speak tab: runs the real Guitar Speak plugin (the same code as the Mac AU, built
+/// Speak tab: runs the real Guitar Speech plugin (the same code as the Mac AU, built
 /// as an AUv3 for iPhone) on your guitar: mic or iRig → plugin → headphones / amp.
 /// The controls here are native iPhone controls bound to the plugin's parameters
 /// (scene, voice, vowels, sensitivity); the plugin's full Mac-style screen is one tap
 /// away for everything else.
 ///
-/// The plugin ships in the "Guitar Speak" plugin app built from the repo's CMake
+/// The plugin ships in the "Guitar Speech" plugin app built from the repo's CMake
 /// project (apps/ios/README.md, "Plugin on iPhone"); once that app is installed, iOS
 /// makes the plugin available to every app, including this one.
 struct SpeakView: View {
@@ -26,7 +26,7 @@ struct SpeakView: View {
                     Button {
                         Task { await toggle() }
                     } label: {
-                        Label(host.state == .running ? "Stop" : "Start Guitar Speak",
+                        Label(host.state == .running ? "Stop" : "Start Guitar Speech",
                               systemImage: host.state == .running ? "stop.fill" : "waveform")
                             .font(.headline)
                     }
@@ -39,7 +39,7 @@ struct SpeakView: View {
 
                 if host.state == .notInstalled {
                     Section("Plugin not installed") {
-                        Text("Build and run the \"Guitar Speak\" plugin app from Xcode once (apps/ios/README.md → Plugin on iPhone). After that it shows up here.")
+                        Text("Build and run the \"Guitar Speech\" plugin app from Xcode once (apps/ios/README.md → Plugin on iPhone). After that it shows up here.")
                             .foregroundStyle(TabColors.muted)
                     }
                 }
@@ -174,7 +174,7 @@ struct SpeakView: View {
     }
 }
 
-/// Finds the Guitar Speak AUv3, wires mic → plugin → output, and exposes its
+/// Finds the Guitar Speech AUv3, wires mic → plugin → output, and exposes its
 /// parameters (see PluginProcessor::createHostParameters_ in the plugin).
 @MainActor
 @Observable
@@ -240,7 +240,7 @@ final class PluginHost {
         let found = AVAudioUnitComponentManager.shared().components(matching: Self.description)
         guard !found.isEmpty else {
             state = .notInstalled
-            statusText = "Guitar Speak plugin not found"
+            statusText = "Guitar Speech plugin not found"
             return
         }
         do {
@@ -398,7 +398,7 @@ private struct PluginControlsSheet: View {
                     ProgressView("Opening the plugin…")
                 }
             }
-            .navigationTitle("Guitar Speak")
+            .navigationTitle("Guitar Speech")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

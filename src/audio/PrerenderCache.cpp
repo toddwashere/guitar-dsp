@@ -1,4 +1,5 @@
 #include "PrerenderCache.h"
+#include "util/ProductName.h"
 
 #include <cstdint>
 #include <cstring>
@@ -85,7 +86,7 @@ juce::File PrerenderCache::pathForHash(const std::string& bundleHash) {
     }
     const auto root = juce::File::getSpecialLocation(
         juce::File::userApplicationDataDirectory)
-        .getChildFile("Guitar Speak")
+        .getChildFile(guitar_dsp::kProductName)
         .getChildFile("prebake");
     root.createDirectory();
     return root.getChildFile(juce::String(bundleHash) + ".bake");

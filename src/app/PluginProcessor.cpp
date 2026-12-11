@@ -701,7 +701,7 @@ PluginProcessor::PluginProcessor()
     // appear until process exit. Force unbuffered so live tailing works.
     std::setvbuf(stderr, nullptr, _IONBF, 0);
 
-    // File logger: ~/Library/Logs/Guitar Speak/Guitar Speak <date>.log
+    // File logger: ~/Library/Logs/Guitar Speech/Guitar Speech <date>.log
     // (idempotent; first plugin instance wins). Critical for AU diagnosis —
     // stderr is dropped inside Logic's sandboxed AUHostingServiceXPC.
     log::init();

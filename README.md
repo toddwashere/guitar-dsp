@@ -14,8 +14,8 @@ It ships as:
 - **Speak Kits**: `.gspeak` bundles of sampled and synthesized voices and
   instruments that the app plays from the guitar.
 
-The app is being renamed from Guitar Speak to Guitar Speech (plan B03). Until
-that lands, the built products are still called **Guitar Speak**.
+The built products are called **Guitar Speech** (plan B03). Older builds kept their
+settings and kits in folders under the earlier name; nothing moves them automatically (D42).
 
 ## Quick start (Mac)
 
@@ -38,7 +38,7 @@ cmake --build build --target guitar_dsp_app_Standalone guitar_dsp_tests
 Run the standalone app:
 
 ```bash
-open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speak.app"
+open "build/src/app/guitar_dsp_app_artefacts/Release/Standalone/Guitar Speech.app"
 ```
 
 Test (the local merge gate: Release, then the sanitizer Debug build with ASan
@@ -85,8 +85,8 @@ commands, the real-time audio rules and the definition of done.
 ## Audio Unit (Logic Pro)
 
 `cmake --build build` also builds the AUv2 plugin and installs
-`Guitar Speak.component` into `~/Library/Audio/Plug-Ins/Components/`. In Logic it
-is a MIDI-capable Music Effect under **Todd B Fisher > Guitar Speak**; insert it
+`Guitar Speech.component` into `~/Library/Audio/Plug-Ins/Components/`. In Logic it
+is a MIDI-capable Music Effect under **Todd B Fisher > Guitar Speech**; insert it
 on a guitar track. Program Change *n* from the FCB1010 selects scene *n*.
 
 Validate without Logic: `auval -v aumf GtSp TdBF`. Logic caches the plugin, so

@@ -1,4 +1,4 @@
-"""Shared helpers for building Guitar Speak kits (.gspeak).
+"""Shared helpers for building Guitar Speech kits (.gspeak).
 
 Kit file layout follows D22.7 (mobile-port-design part 2, §22):
     manifest.json + sounds/<file>.wav inside a zip renamed .gspeak.
@@ -346,7 +346,7 @@ class Kit:
     description: str
     licence: str
     source_url: str
-    author: str = "Guitar Speak"
+    author: str = "Guitar Speech"
     credits: str = ""
     unmapped: int = 1         # 0 guitar, 1 nearest pitched, 2 nearest as is, 3 silent
     gm_program: Optional[int] = None

@@ -97,7 +97,7 @@ TEST_CASE("AppPreferences: empty key + no env-var returns empty",
 TEST_CASE("AppPreferences: defaultPath returns expected location",
           "[ai][prefs]") {
     auto path = AppPreferences::defaultPath();
-    REQUIRE(path.getFullPathName().contains("Guitar Speak"));
+    REQUIRE(path.getFullPathName().contains("Guitar Speech"));
     REQUIRE(path.getFullPathName().endsWith("settings.xml"));
 }
 

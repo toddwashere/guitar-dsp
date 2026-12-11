@@ -1,7 +1,7 @@
 # Guitar Speech brand assets
 
 Guitar Speech is the current product name. The rename reflects Todd's ownership of `guitarspeech.com` and avoids
-the other uses of “Guitar Speak” online. The `.gspeak` file type and “Speak Kit” product term stay unchanged.
+other products online that use the old, similar name. The `.gspeak` file type and “Speak Kit” product term stay unchanged.
 
 ## Palette
 

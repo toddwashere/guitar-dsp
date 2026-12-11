@@ -97,7 +97,7 @@ public:
     // Without the microphone the input is silent; say why instead of looking broken.
     static void explainMicOff_() {
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "The microphone is off",
-            "Guitar Speak can't hear your guitar. Turn it on in System Settings > Privacy & Security > Microphone, "
+            "Guitar Speech can't hear your guitar. Turn it on in System Settings > Privacy & Security > Microphone, "
             "then reopen the app.");
     }
 
@@ -160,7 +160,7 @@ private:
                 g.drawText("Allow the microphone", getLocalBounds().reduced(24, 0).withTrimmedBottom(getHeight() / 2),
                            juce::Justification::bottomLeft);
                 g.setColour(juce::Colour(0xffaab4c0)); g.setFont(juce::FontOptions(14.0f));
-                g.drawFittedText("Guitar Speak hears your guitar through it.",
+                g.drawFittedText("Guitar Speech hears your guitar through it.",
                                  getLocalBounds().reduced(24, 0).withTrimmedTop(getHeight() / 2 + 6),
                                  juce::Justification::topLeft, 2);
             }

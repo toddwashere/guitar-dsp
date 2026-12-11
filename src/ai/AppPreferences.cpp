@@ -1,4 +1,5 @@
 #include "ai/AppPreferences.h"
+#include "util/ProductName.h"
 #include <cstdlib>
 
 namespace guitar_dsp::ai {
@@ -214,7 +215,7 @@ void AppPreferences::noteRecentSound(const juce::String& key) {
 
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-             .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");
+             .getChildFile("Todd B Fisher").getChildFile(guitar_dsp::kProductName).getChildFile("settings.xml");
 }
 
 } // namespace guitar_dsp::ai

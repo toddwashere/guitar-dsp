@@ -1,4 +1,4 @@
-"""Build Guitar Speak kits.  usage: python3 build.py [drums|melodic|all] [name-filter]"""
+"""Build Guitar Speech kits.  usage: python3 build.py [drums|melodic|all] [name-filter]"""
 import json, os, sys, time
 # --src DIR / --out DIR (or GS_KITS_SRC / GS_KITS_OUT): set before gs_kits is imported.
 for flag, env in (("--src", "GS_KITS_SRC"), ("--out", "GS_KITS_OUT")):

@@ -815,7 +815,7 @@ private:
         g.setFont(font(12.0f)); g.setColour(P::dim());
         g.drawFittedText("The original screen with all 15 scenes, for the presentation.",
                          classicNote_, juce::Justification::topLeft, 2);
-        g.drawText("Guitar Speak " + juce::String(JucePlugin_VersionString), aboutLabel_,
+        g.drawText("Guitar Speech " + juce::String(JucePlugin_VersionString), aboutLabel_,
                    juce::Justification::centredLeft);
         g.setFont(font(11.5f)); g.setColour(P::dim());
         g.drawFittedText("Shipped sounds are licensed for your music. You may not redistribute the kits or source recordings. Read the full draft licence below or from any kit's menu.", licenceLabel_, juce::Justification::topLeft, 2);
@@ -887,7 +887,7 @@ private:
         root->setProperty("exportedAt", juce::Time::getCurrentTime().toISO8601(true));
         root->setProperty("ratings", list);
         const auto json = juce::JSON::toString(juce::var(root), false);
-        const auto fileName = "Guitar Speak ratings " + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M") + ".json";
+        const auto fileName = "Guitar Speech ratings " + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M") + ".json";
 #if JUCE_IOS || JUCE_ANDROID
         auto f = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(fileName);
         if (!f.replaceWithText(json)) {
@@ -2482,7 +2482,7 @@ void SimpleView::paintHeader(juce::Graphics& g) {
     t.removeFromLeft(6);
     g.setColour(P::text());
     g.setFont(font(18.0f, true));
-    g.drawFittedText("Guitar Speak", t, juce::Justification::centredLeft, 1);
+    g.drawFittedText("Guitar Speech", t, juce::Justification::centredLeft, 1);
 
     roundedPanel(g, settingsBtn_, 22.0f, P::surface(), P::border2());
     auto c = settingsBtn_.toFloat().reduced(13.0f);
@@ -3581,7 +3581,7 @@ void SimpleView::importFile(const juce::File& f, bool announce) {
                     ? juce::String(" (licence: ") + juce::String(p->licence) + ")." : juce::String(".")));
     } else {
         juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Can't open " + f.getFileName(),
-            "It isn't a Speak Kit, it's damaged or too large, or it's from a newer version of Guitar Speak.");
+            "It isn't a Speak Kit, it's damaged or too large, or it's from a newer version of Guitar Speech.");
     }
 }
 

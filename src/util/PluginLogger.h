@@ -8,7 +8,7 @@
 // resulting log file is grep-friendly.
 //
 // Log file lives at:
-//   ~/Library/Logs/Guitar Speak/Guitar Speak <date>.log
+//   ~/Library/Logs/Guitar Speech/Guitar Speech <date>.log (util/ProductName.h)
 //
 // THREADING: All helpers acquire juce::FileLogger's internal mutex. Safe from
 // the message thread and any worker thread. DO NOT call from the audio thread

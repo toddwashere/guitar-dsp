@@ -1,5 +1,5 @@
 # Cross-module utilities. Kept minimal — only things every layer can need.
-# Currently: the file logger (~/Library/Logs/Guitar Speak/…).
+# Currently: the file logger (~/Library/Logs/Guitar Speech/…).
 add_library(guitar_dsp_util STATIC
     util/PluginLogger.cpp
 )

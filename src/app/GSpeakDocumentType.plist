@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!-- Merged into the app's Info.plist (PLIST_TO_MERGE): declares .gspeak
      Speak Kit files so Finder, AirDrop, Files and Mail open them with
-     Guitar Speak (design doc D23.2, Stage 0). -->
+     Guitar Speech (design doc D23.2, Stage 0). -->
 <plist version="1.0">
 <dict>
     <key>UTExportedTypeDeclarations</key>
@@ -11,7 +11,7 @@
             <key>UTTypeIdentifier</key>
             <string>com.toddbfisher.guitarspeak.kit</string>
             <key>UTTypeDescription</key>
-            <string>Guitar Speak Kit</string>
+            <string>Guitar Speech Kit</string>
             <key>UTTypeConformsTo</key>
             <array>
                 <string>public.data</string>
@@ -34,7 +34,7 @@
     <array>
         <dict>
             <key>CFBundleTypeName</key>
-            <string>Guitar Speak Kit</string>
+            <string>Guitar Speech Kit</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>

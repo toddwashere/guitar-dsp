@@ -1,4 +1,5 @@
 #include "PluginLogger.h"
+#include "util/ProductName.h"
 
 #include <atomic>
 #include <cstdio>
@@ -40,10 +41,10 @@ bool init() {
         // directory (~/Library/Logs on macOS) and creates the sub-dir if
         // needed. The welcome message is written as the first line.
         auto* fl = juce::FileLogger::createDateStampedLogger(
-            /*subDirectory=*/ "Guitar Speak",
-            /*nameRoot=*/    "Guitar Speak ",
+            /*subDirectory=*/ guitar_dsp::kProductName,
+            /*nameRoot=*/    juce::String(guitar_dsp::kProductName) + " ",
             /*suffix=*/      ".log",
-            /*welcome=*/     "----- Guitar Speak log opened -----");
+            /*welcome=*/     "----- " + juce::String(guitar_dsp::kProductName) + " log opened -----");
         if (fl == nullptr) return;
         g_fileLogger.reset(fl);
         g_logFile = fl->getLogFile();

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include "util/ProductName.h"
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -227,7 +228,7 @@ public:
                       std::function<void(std::string text, std::string error)> onDone);
 
     // Persistent named-lyric store under ~/Library/Application Support/
-    // Guitar Speak/songs. Used by the Save/Load UI in SayPanel.
+    // Guitar Speech/songs. Used by the Save/Load UI in SayPanel.
     app::SongStore& songStore() noexcept { return songStore_; }
 
     int getLastMidiSummary() const noexcept { return lastMidiSummary_.load(std::memory_order_relaxed); }
@@ -867,10 +868,10 @@ private:
     std::unique_ptr<ai::ConversationEngine> engine_;
 
     // Persistent named-lyric store. Lives under
-    // ~/Library/Application Support/Guitar Speak/songs/<name>.txt.
+    // ~/Library/Application Support/Guitar Speech/songs/<name>.txt.
     app::SongStore                          songStore_ {
         juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-            .getChildFile("Guitar Speak").getChildFile("songs")
+            .getChildFile(guitar_dsp::kProductName).getChildFile("songs")
     };
 
     void rebuildLlmClient();   // re-create llm_ based on selectedModelId_

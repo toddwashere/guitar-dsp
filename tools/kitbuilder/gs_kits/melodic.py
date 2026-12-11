@@ -119,7 +119,7 @@ def synth_kit(slug, name, fn, dur, sustained, gm, category, description, tags, s
     kit = Kit(slug=slug, name=name, kit_type="melodic", category=category, description=description,
               licence="CC0-1.0", source_url="", unmapped=1, gm_program=gm, transpose=transpose,
               play=play or (SUSTAIN_PLAY if sustained else DECAY_PLAY), tags=tags, budget_mb=budget,
-              credits="Synthesized by Guitar Speak")
+              credits="Synthesized by Guitar Speech")
     lo, hi = GUITAR_LO + transpose, GUITAR_HI + transpose
     items = []
     for r in roots_for(lo + 2, hi - 2, step):
@@ -258,7 +258,7 @@ def arcade_kit():
                           "G#2 1-Up, A2 Hit, A#2 Laser, B2 Fall) and the 8-bit lead from C3 up. "
                           "All synthesized; the Game Over jingle is an original melody.",
               licence="CC0-1.0", source_url="", unmapped=1, gm_program=81, play=SUSTAIN_PLAY,
-              tags=["8-bit", "arcade", "sfx", "game", "fun"], budget_mb=1.0, credits="Synthesized by Guitar Speak")
+              tags=["8-bit", "arcade", "sfx", "game", "fun"], budget_mb=1.0, credits="Synthesized by Guitar Speech")
     for i, (nm, x) in enumerate(arcade_sfx()):
         n = GUITAR_LO + i
         x = trim(filt(x, "hp", 18), start_db=-60, end_db=-62, preroll_ms=0, fade_ms=20)

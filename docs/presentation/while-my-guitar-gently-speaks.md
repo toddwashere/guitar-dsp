@@ -506,10 +506,10 @@ target makes AU export almost-free.
   keys ignored on load.
 - `AssetLocator` uses `dladdr` to find the *plugin's own bundle* (the host's
   bundle path doesn't help). Assets are copied into the .component on build.
-- Identity: product **Guitar Speak**, company **Todd B Fisher**, bundle
+- Identity: product **Guitar Speech**, company **Todd B Fisher**, bundle
   `com.toddbfisher.guitarspeak`, AU type `aumf` (Music Effect — because it
   takes MIDI), subtype `GtSp`, manufacturer code `TdBF`. In Logic it appears
-  under **Audio Units → Todd B Fisher → Guitar Speak**.
+  under **Audio Units → Todd B Fisher → Guitar Speech**.
 
 **Why AUv2, not AUv3.**
 

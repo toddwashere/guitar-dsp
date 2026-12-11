@@ -130,7 +130,7 @@ def build(out_dir, preview=None):
         wavs[fn] = y
         print('%-16s %3d-%-3d %.1f s' % (sounds[-1]['name'], lo, hi, len(y) / SR))
     pack = dict(id=id_from_seed('starter/' + NAME), name=NAME, mode='kit', mix=1.0, sensitivityDb=-32.0,
-                author='Guitar Speak (synthesised)', licence='guitar-speech-content-1', sourceLicence='CC0', version=1, sounds=sounds,
+                author='Guitar Speech (synthesised)', licence='guitar-speech-content-1', sourceLicence='CC0', version=1, sounds=sounds,
                 unmapped=1, tone=0.9, wah=0.0, glide=False, glideMs=12.0, legato=False,
                 followLevel=False, letRing=True, sourceUrl='')
     manifest = dict(version=1, kind='pack', savedBy='guitar-speak pack/1', pack=pack)

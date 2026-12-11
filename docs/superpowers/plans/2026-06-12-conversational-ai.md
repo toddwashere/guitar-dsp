@@ -742,7 +742,7 @@ void AppPreferences::setCannedFallbackOnLlmError(bool b) {
 
 juce::File AppPreferences::defaultPath() {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-             .getChildFile("Todd B Fisher/Guitar Speak/settings.xml");
+             .getChildFile("Todd B Fisher/Guitar Speech/settings.xml");
 }
 
 } // namespace guitar_dsp::ai
