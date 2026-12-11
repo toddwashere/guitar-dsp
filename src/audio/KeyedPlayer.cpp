@@ -11,6 +11,9 @@ namespace guitar_dsp::audio {
 KeyedPlayer::~KeyedPlayer() = default;
 
 void KeyedPlayer::prepare(double sampleRate, int /*blockSize*/) {
+    limAtk_ = static_cast<float>(std::exp(-1.0 / (sampleRate * 0.0005)));   // 0.5 ms
+    limRel_ = static_cast<float>(std::exp(-1.0 / (sampleRate * 0.15)));     // 150 ms
+    limEnv_ = 0.0f;
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
     onset_.prepare(sampleRate_);
     maxWaitSamples_ = static_cast<int>(sampleRate_ * 0.10);   // give up waiting for a fresh pitch
@@ -412,6 +415,17 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
         // Guitar pass-through for unmapped notes (short ramps, no clicks).
         if (guitarGain_ < guitarTarget_) guitarGain_ = std::min(guitarTarget_, guitarGain_ + guitarStep_);
         else if (guitarGain_ > guitarTarget_) guitarGain_ = std::max(guitarTarget_, guitarGain_ - guitarStep_);
+        {   // Limiter on the kit's sound (G26): stacked notes get turned down, not clipped.
+            constexpr float ceiling = 0.89f;   // -1 dBFS
+            const float a = std::abs(y);
+            limEnv_ = a > limEnv_ ? limAtk_ * limEnv_ + (1.0f - limAtk_) * a : limRel_ * limEnv_ + (1.0f - limRel_) * a;
+            const float gain = limEnv_ > ceiling ? ceiling / limEnv_ : 1.0f;
+            y *= gain;
+            const float ay = std::abs(y);
+            if (ay > 0.9f)   // the odd fast peak the envelope hasn't caught: a smooth knee up to 1.0
+                y = std::copysign(0.9f + 0.1f * std::tanh((ay - 0.9f) * 10.0f), y);
+            if (i + 1 == n) limGainOut_.store(gain, std::memory_order_relaxed);
+        }
         out[i] = y + x * guitarGain_;
     }
     prevBlockMidi_ = detectedMidi;

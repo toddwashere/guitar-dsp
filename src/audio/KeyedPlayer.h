@@ -117,6 +117,13 @@ private:
     // readings; a pitch-following kit (theremin) would squeal up to them.
     float steadyGlideHz_(float hz, std::size_t n) noexcept;
     double glideHz_ = 0.0, pendingHz_ = 0.0;
+    // Output limiter (G26): several ringing notes add up past full scale and
+    // clipped. Fast attack, ~150 ms release, ceiling -1 dBFS; one note is untouched.
+    float limEnv_ = 0.0f, limAtk_ = 0.0f, limRel_ = 0.0f;
+public:
+    float limiterGain() const noexcept { return limGainOut_.load(std::memory_order_relaxed); }   // tests / UI
+private:
+    std::atomic<float> limGainOut_ {1.0f};
     std::size_t riffPos_ = 0;
     long long riffLastStart_ = -1;
     std::atomic<int> riffStep_ {0};   // UI: which riff note plays next

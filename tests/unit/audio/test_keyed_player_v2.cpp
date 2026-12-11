@@ -296,3 +296,53 @@ TEST_CASE("KeyedPlayer: a riff kit plays the riff's next note on every pluck, wh
     REQUIRE(played == std::vector<int>{64, 67, 69, 64});   // the riff, wrapping, not the A played
     CHECK(p.riffStep() == 1);
 }
+
+TEST_CASE("KeyedPlayer: several notes ringing at once don't clip (limiter, G26)", "[keyed][limiter]") {
+    auto m = loopMap(false);
+    m.sounds[0].lo = 40; m.sounds[0].hi = 90; m.sounds[0].gain = 1.0f;
+    m.sounds[0].loopStart = 0.0; m.sounds[0].loopEnd = 0.0;   // play out, overlapping
+    m.riff = {69, 72, 76, 81, 69, 72, 76, 81};
+    m.oneShot = true;   // every note rings out under the next (drum kits, let-ring riffs)
+    auto run = [&](const KeyedPlayer::Map& map, float& peak, float& minGain) {
+        KeyedPlayer p; p.prepare(kSr, 256); p.setOnsetSensitivityDb(-32.0f); p.setMap(map);
+        const auto n = static_cast<std::size_t>(kSr * 1.5);
+        std::vector<float> in(n, 0.0f), out(n, 0.0f);
+        for (int k = 0; k < 8; ++k) {   // eight quick plucks: notes stack up
+            const auto s0 = static_cast<std::size_t>(kSr * (0.1 + 0.12 * k));
+            for (std::size_t i = s0; i < std::min(n, s0 + static_cast<std::size_t>(kSr * 0.1)); ++i) {
+                const double t = static_cast<double>(i - s0) / kSr;
+                in[i] = static_cast<float>(0.5 * std::sin(2.0 * 3.141592653589793 * 110.0 * t) * std::exp(-t / 0.03));
+            }
+        }
+        peak = 0.0f; minGain = 1.0f;
+        for (std::size_t i = 0; i < n; i += 256) {
+            p.process(in.data() + i, 45, out.data() + i, std::min<std::size_t>(256, n - i), 110.0f);
+            minGain = std::min(minGain, p.limiterGain());
+        }
+        for (float v : out) peak = std::max(peak, std::abs(v));
+    };
+    float peak = 0.0f, minGain = 1.0f;
+    run(m, peak, minGain);
+    CHECK(peak <= 1.0f);
+    CHECK(minGain < 0.95f);   // it had to work
+    auto one = m; one.riff = {69};
+    one.sounds[0].gain = 0.5f;
+    float p1 = 0.0f, g1 = 1.0f;
+    KeyedPlayer::Map single = one;
+    single.riff = {69};
+    // One quiet note at a time: the limiter stays out of the way.
+    {
+        KeyedPlayer p; p.prepare(kSr, 256); p.setOnsetSensitivityDb(-32.0f); p.setMap(single);
+        const auto n = static_cast<std::size_t>(kSr * 0.6);
+        std::vector<float> in(n, 0.0f), out(n, 0.0f);
+        for (std::size_t i = static_cast<std::size_t>(kSr * 0.1); i < static_cast<std::size_t>(kSr * 0.2); ++i)
+            in[i] = static_cast<float>(0.5 * std::sin(2.0 * 3.141592653589793 * 110.0 * (static_cast<double>(i) / kSr)));
+        for (std::size_t i = 0; i < n; i += 256) {
+            p.process(in.data() + i, 45, out.data() + i, std::min<std::size_t>(256, n - i), 110.0f);
+            g1 = std::min(g1, p.limiterGain());
+        }
+        for (float v : out) p1 = std::max(p1, std::abs(v));
+    }
+    CHECK(p1 > 0.1f);
+    CHECK(g1 == 1.0f);
+}
