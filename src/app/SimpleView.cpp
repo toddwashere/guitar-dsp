@@ -2389,8 +2389,13 @@ void SimpleView::paintCard(juce::Graphics& g) {
         if (m == Mode::Sing)
             g.drawText(juce::String(static_cast<int>(groupVowels(processor_.sungBankForUi()).keys.size())) + " vowel slices",
                        lbl, juce::Justification::centredLeft);
-        else if (kitScene())
-            g.drawText(juce::String(static_cast<int>(kit_.sounds.size())) + " sounds", lbl, juce::Justification::centredLeft);
+        else if (kitScene()) {
+            // The kit's "Try:" hint (frets to play) when it has one, else how many sounds.
+            const auto hint = currentPack().extra.getProperty("try", {}).toString();
+            const auto t = hint.isNotEmpty() ? "Try: " + hint : juce::String(static_cast<int>(kit_.sounds.size())) + " sounds";
+            g.setColour(hint.isNotEmpty() ? P::text2() : P::muted());
+            g.drawFittedText(t, lbl.withRight(editSlicesBtn_.getX() - 8), juce::Justification::centredLeft, 1, 0.8f);
+        }
         else {
             // Count what the waveform shows, plus how the phrase was sliced.
             juce::String t = juce::String(processor_.currentSyllableCount()) + " slices";

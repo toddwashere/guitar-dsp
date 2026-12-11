@@ -142,12 +142,7 @@ def build_events(pack, sounds):
     evs, t = [], 0.0
     for s in sorted(sounds, key=lambda s: s["lo"])[:14]:
         evs.append((t, s["lo"], 0.6)); t += 0.75
-    lo, hi = min(s["lo"] for s in sounds), max(s["hi"] for s in sounds)
-    if hi - lo <= 15:
-        hint = f"low E string, frets {lo - 40}-{hi - 40}: a different sound on each fret" if lo >= 40 else None
-    else:
-        hint = "each fret is a different sound; try the low strings"
-    return evs, hint
+    return evs, None   # effect kits: the fret chart on screen already shows where each sound is
 
 
 def render(path):
