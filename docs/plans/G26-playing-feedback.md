@@ -89,3 +89,17 @@ The full list with sources is in the session notes. Candidates to build first:
 
 - **NES-style pulse lead** (12.5 / 25 / 50% pulse, no filter, fast attack) for 1980s console game themes. It can be synthesised in-house, so licensing is clean.
 - Music box / celesta, harpsichord, 1980s brass synth, theremin (have), pizzicato strings, steel drum, church organ, sitar, banjo, accordion, choir "aah" (have, as voice).
+
+### Built (2026-12-10 / 12-11)
+
+All built and checked (pitch within a few cents, clean loop seams, `kit_check` ok); Todd still has to listen.
+
+- Synthesised (`scripts/starter_kits/song_kits.py`): 1-Up Pulse (renamed from 8-Bit Pulse), Korobeiniki Pocket Pulse,
+  Toccata Pipe Organ, Bach Harpsichord, Mountain King Pizzicato, Steel Drum, Sitar, Banjo, Accordion, Calliope,
+  Synth Brass '84, Cozy Felt Piano, Spooky Analog Arp, Polysynth Lead '85, Western Whistle (an octave above the guitar).
+- Sampled from CC0 VSCO 2 CE / VCSL (`scripts/starter_kits/sampled_kits.py`): Mountain King Bassoon, Heroic French
+  Horn, Shark Cellos, Bumblebee Solo Violin (an octave up), Ragtime Honky-Tonk Piano, Ocarina (an octave up),
+  Sneaky Tenor Sax, FM Piano '89.
+- Known limits: the horn's recordings stop at C4 and the ocarina's start at A4, so notes far outside those are
+  stretched samples; the sax is a straight (non-vibrato) recording and may sound stiff note by note.
+- Naming rule: public-domain titles are fine; no trademarks (game, film or band names).
