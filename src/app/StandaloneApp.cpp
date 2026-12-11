@@ -12,6 +12,7 @@
 
 #include "FeedbackSafety.h"
 #include "KitInbox.h"
+#include "MicPermission.h"
 #include "PluginProcessor.h"
 #include "TalkDemo.h"
 #include "KitDemo.h"
@@ -75,6 +76,23 @@ public:
     }
 
     void initialise(const juce::String& commandLine) override {
+        // Never let the microphone prompt hold up launch (macOS blocks the
+        // first input open until it's answered): when we haven't asked yet,
+        // show a small window, ask, and start audio once there's an answer.
+        if (mic::status() == mic::Access::NotAsked && ! juce::Desktop::getInstance().getDisplays().displays.isEmpty()) {
+            micWait_ = std::make_unique<MicWaitWindow>();
+            std::weak_ptr<bool> alive = alive_;
+            mic::request([this, alive, commandLine](bool) {
+                if (alive.expired()) return;
+                micWait_ = nullptr;
+                startWithAudio_(commandLine);
+            });
+            return;
+        }
+        startWithAudio_(commandLine);
+    }
+
+    void startWithAudio_(const juce::String& commandLine) {
         window_.reset(createWindow());
         if (window_ != nullptr) {
 #if JUCE_STANDALONE_FILTER_WINDOW_USE_KIOSK_MODE
@@ -90,6 +108,8 @@ public:
     }
 
     void shutdown() override {
+        alive_.reset();
+        micWait_ = nullptr;
         feedbackSafety_ = nullptr;
         talkDemo_ = nullptr;
         kitDemo_ = nullptr;
@@ -112,6 +132,32 @@ public:
     }
 
 private:
+    // Shown only while macOS asks for the microphone (first launch).
+    class MicWaitWindow final : public juce::DocumentWindow {
+    public:
+        MicWaitWindow() : juce::DocumentWindow(juce::CharPointer_UTF8(JucePlugin_Name), juce::Colour(0xff11151b),
+                                               juce::DocumentWindow::closeButton) {
+            setUsingNativeTitleBar(true);
+            setContentOwned(new Body(), false);
+            centreWithSize(420, 150);
+            setVisible(true);
+        }
+        void closeButtonPressed() override { juce::JUCEApplication::quit(); }
+    private:
+        struct Body final : juce::Component {
+            void paint(juce::Graphics& g) override {
+                g.fillAll(juce::Colour(0xff11151b));
+                g.setColour(juce::Colours::white); g.setFont(juce::FontOptions(17.0f, juce::Font::bold));
+                g.drawText("Allow the microphone", getLocalBounds().reduced(24, 0).withTrimmedBottom(getHeight() / 2),
+                           juce::Justification::bottomLeft);
+                g.setColour(juce::Colour(0xffaab4c0)); g.setFont(juce::FontOptions(14.0f));
+                g.drawFittedText("Guitar Speak hears your guitar through it.",
+                                 getLocalBounds().reduced(24, 0).withTrimmedTop(getHeight() / 2 + 6),
+                                 juce::Justification::topLeft, 2);
+            }
+        };
+    };
+
     // Feedback safety (plan G25a): the route rule owns muting in the
     // standalone app. It replaces JUCE's stock "Audio input is muted to avoid
     // feedback loop", which silenced every setup, interfaces included.
@@ -195,6 +241,8 @@ private:
     }
 
     juce::ApplicationProperties appProperties_;
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
+    std::unique_ptr<MicWaitWindow> micWait_;
     std::unique_ptr<juce::StandaloneFilterWindow> window_;
     std::unique_ptr<juce::StandalonePluginHolder> pluginHolder_;
     std::unique_ptr<FeedbackSafety> feedbackSafety_;

@@ -64,7 +64,7 @@ juce_add_plugin(guitar_dsp_app
     # module links against the relevant frameworks, and TCC crashes any
     # app on launch that links them without a usage description.
     MICROPHONE_PERMISSION_ENABLED TRUE
-    MICROPHONE_PERMISSION_TEXT "Guitar Speak listens to your voice to power the conversational-AI feature."
+    MICROPHONE_PERMISSION_TEXT "Guitar Speak listens to your guitar (and, in talk-box mode, your voice) through your audio input."
     BLUETOOTH_PERMISSION_ENABLED TRUE
     BLUETOOTH_PERMISSION_TEXT "Guitar Speak needs Bluetooth access only if you want to connect a Bluetooth MIDI foot controller."
 )
@@ -85,6 +85,7 @@ target_sources(guitar_dsp_app PRIVATE
     FeedbackSafety.cpp
     SafetyBanner.cpp
     AudioRouteMonitor.mm
+    MicPermission.mm
     TalkDemo.cpp
     KitDemo.cpp
     EditSlicesView.cpp
@@ -140,6 +141,9 @@ target_link_libraries(guitar_dsp_app
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags
 )
+if(APPLE AND NOT GUITAR_DSP_IOS)
+    target_link_libraries(guitar_dsp_app PRIVATE "-framework AVFoundation")   # MicPermission.mm
+endif()
 
 # Copy runtime assets into each built bundle's Resources directory.
 #
@@ -284,5 +288,19 @@ if(TARGET guitar_dsp_app_AU)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${GUITAR_DSP_WHISPER_SRC}" "${GUITAR_DSP_AU_INSTALLED_ROOT}/whisper"
         COMMENT "Copying assets/ + whisper/ into the installed AU .component (clean)"
+        VERBATIM)
+endif()
+
+# Optional: sign the Mac standalone with a real identity after everything is
+# copied in, e.g. -DGUITAR_DSP_MAC_SIGN_IDENTITY="Apple Development". The
+# linker's ad-hoc signature changes on every build, so macOS treats each build
+# as a new app and asks for the microphone again; a stable identity keeps the
+# answer. Empty (the default, and CI) keeps the ad-hoc signature.
+set(GUITAR_DSP_MAC_SIGN_IDENTITY "" CACHE STRING "codesign identity for the Mac standalone (empty = ad-hoc)")
+if(APPLE AND NOT GUITAR_DSP_IOS AND GUITAR_DSP_MAC_SIGN_IDENTITY)
+    add_custom_command(TARGET guitar_dsp_app_Standalone POST_BUILD
+        COMMAND codesign --force --deep --timestamp=none --sign "${GUITAR_DSP_MAC_SIGN_IDENTITY}"
+                "$<TARGET_BUNDLE_DIR:guitar_dsp_app_Standalone>"
+        COMMENT "Signing the standalone with ${GUITAR_DSP_MAC_SIGN_IDENTITY}"
         VERBATIM)
 endif()
