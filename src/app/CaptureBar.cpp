@@ -327,8 +327,10 @@ void CaptureBar::timerCallback() {
     if (!demoDone_) {   // first time with nothing recorded: load the demo riff (G26)
         if (processor_.captureLengthSamples() > 0 || processor_.captureIsRecording() || processor_.captureArmState() != 0)
             demoDone_ = true;
-        else
+        else if (--demoWait_ <= 0) {   // try about once a second until audio is running
             demoDone_ = loadDemo_();
+            demoWait_ = 30;
+        }
     }
     refresh();
 }
@@ -625,10 +627,14 @@ void CaptureBar::openRecording() {
 // through the current sound; record over it any time.
 bool CaptureBar::loadDemo_() {
     const auto dir = juce::File(AssetLocator::demoTakeDirectory());
-    double sr = 48000.0;
-    auto dry = readMono(dir.getChildFile("guitar.wav"), sr);
-    if (dry.empty()) return true;                                   // no demo shipped: stop trying
-    if (!processor_.captureLoad(std::move(dry), {}, sr)) return false;   // audio not running yet
+    if (demoSamples_.empty()) {   // read the file once
+        double sr = 48000.0;
+        demoSamples_ = readMono(dir.getChildFile("guitar.wav"), sr);
+        demoRate_ = sr;
+        if (demoSamples_.empty()) return true;                      // no demo shipped: stop trying
+    }
+    if (!processor_.captureLoad(demoSamples_, {}, demoRate_)) return false;   // audio not running yet
+    demoSamples_ = {};
     const auto json = juce::JSON::parse(dir.getChildFile("take.json"));
     recordedWith_ = json.getProperty("recordedWith", juce::String("Demo riff")).toString();
     currentFolder_ = juce::File();   // never write region changes into the app bundle

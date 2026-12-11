@@ -1932,7 +1932,9 @@ void SimpleView::resized() {
     // Recorder + Sensitivity dock (G26): when the page is taller than the
     // screen, pin them to the bottom edge so they never scroll away.
     dockBackdrop_.setVisible(false);
-    if (capture_ != nullptr && !composingOnPhone_ && !phoneVisibleArea_.isEmpty()) {
+    const bool overlayOpen = (settings_ != nullptr && settings_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
+                          || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible());
+    if (capture_ != nullptr && !composingOnPhone_ && !overlayOpen && !phoneVisibleArea_.isEmpty()) {
         const int pinnedBottom = phoneVisibleArea_.getBottom();
         const int dy = pinnedBottom - (bottom_.getBottom() + 12);   // < 0: the dock sits below the screen
         if (dy < 0) {
@@ -2115,10 +2117,9 @@ void SimpleView::paintCard(juce::Graphics& g) {
     const bool phraseDone = phraseDoneShown_;
     g.setColour(phraseDone ? P::talk() : listening ? P::meter() : P::dim());
     g.fillEllipse(static_cast<float>(status.getX()), static_cast<float>(status.getCentreY() - 4), 8.0f, 8.0f);
-    g.setColour(phraseDone ? P::text2() : P::muted());
-    g.drawText(phraseDone ? juce::String::fromUTF8("End of phrase \xc2\xb7 guitar only")
-                          : juce::String(listening ? "Listening" : "Waiting for guitar"),
-               status.withTrimmedLeft(14), juce::Justification::centredLeft);
+    const auto statusText = phraseDone ? juce::String::fromUTF8("End of phrase \xc2\xb7 guitar only")
+                                       : juce::String(listening ? "Listening" : "Waiting for guitar");
+    const auto statusRow = status;   // the text goes in what the meters leave (below)
     // In and Out meters, each with a peak-hold readout like Logic's: the loudest
     // level (dBFS) since the patch changed. Amber from -6, red from -1 (about to
     // clip). Click a readout to reset both.
@@ -2147,6 +2148,23 @@ void SimpleView::paintCard(juce::Graphics& g) {
         };
         meterGroup("Out", outLevel_, outPeakHoldDb_, outPeakRect_);
         meterGroup("In", inLevel_, inPeakHoldDb_, inPeakRect_);
+    }
+    {   // Status, then the pluck-to-sound delay (G26): "Listening · 11 ms".
+        const float ms = processor_.roundTripLatencyMs();
+        auto text = statusRow.withRight(status.getRight()).withTrimmedLeft(14);
+        g.setFont(font(12.0f));
+        g.setColour(phraseDone ? P::text2() : P::muted());
+        const float tw = juce::GlyphArrangement::getStringWidth(font(12.0f), statusText);
+        g.drawFittedText(statusText, text.removeFromLeft(std::min(text.getWidth(), static_cast<int>(tw) + 2)),
+                         juce::Justification::centredLeft, 1, 0.8f);
+        if (ms > 0.0f && text.getWidth() > 40) {
+            latencyRect_ = text.withWidth(std::min(text.getWidth(), 70));
+            g.setColour(ms > 25.0f ? P::synth() : P::dim());   // amber when it starts to feel late
+            g.drawText(juce::String::fromUTF8(" \xc2\xb7 ") + juce::String(juce::roundToInt(ms)) + " ms", latencyRect_,
+                       juce::Justification::centredLeft, true);
+        } else {
+            latencyRect_ = {};
+        }
     }
 
     // Big readout: note -> what it produced.
@@ -2412,7 +2430,20 @@ void SimpleView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWhee
     juce::Component::mouseWheelMove(e, w);
 }
 
+bool SimpleView::talkWaveDown_() const {
+    return currentMode() == Mode::Talk && !kitScene() && !talkSegX_.empty();
+}
+
 void SimpleView::mouseDrag(const juce::MouseEvent& e) {
+    if (talkWaveDown_() && wave_.contains(e.getMouseDownPosition())) {
+        const int dx = e.getDistanceFromDragStartX();
+        if (!talkDragging_ && std::abs(dx) > 6 && std::abs(dx) > std::abs(e.getDistanceFromDragStartY())) talkDragging_ = true;
+        if (talkDragging_ && talkSegMax_ > 0.0f) {   // sideways scroll, like a list on iPhone
+            talkManualOffset_ = juce::jlimit(0.0f, talkSegMax_, talkDragFrom_ - static_cast<float>(dx));
+            repaint(wave_);
+        }
+        return;
+    }
     if (currentMode() == Mode::Talk && kitScene() && wave_.contains(e.getMouseDownPosition()) && kitScrollMax_ > 0) {
         if (kitDragStart_ < 0) kitDragStart_ = kitScroll_;
         kitScroll_ = juce::jlimit(0, kitScrollMax_, kitDragStart_ - e.getDistanceFromDragStartY());
@@ -2422,8 +2453,22 @@ void SimpleView::mouseDrag(const juce::MouseEvent& e) {
 
 void SimpleView::mouseUp(const juce::MouseEvent& e) {
     kitDragStart_ = -1;
-    // Swipe left / right on the sound's card: next / previous sound (G26).
     const int dx = e.getDistanceFromDragStartX(), dy = e.getDistanceFromDragStartY();
+    if (talkWaveDown_() && wave_.contains(e.getMouseDownPosition())) {
+        const bool moved = talkDragging_ || std::abs(dx) > 6 || std::abs(dy) > 6;   // a scroll (either way), not a tap
+        talkDragging_ = false;
+        if (moved) return;
+        // Tap a word on the waveform: the next pluck starts there (G26).
+        const float x = static_cast<float>(e.getMouseDownX() - wave_.getX()) + talkSegOffset_;
+        for (std::size_t i = 0; i + 1 < talkSegX_.size(); ++i)
+            if (x >= talkSegX_[i] && x < talkSegX_[i + 1]) {
+                processor_.cueSpoken(static_cast<int>(i));
+                repaint(card_);
+                return;
+            }
+        return;
+    }
+    // Swipe left / right on the sound's card: next / previous sound (G26).
     if (card_.contains(e.getMouseDownPosition()) && std::abs(dx) > 70 && std::abs(dx) > 2 * std::abs(dy))
         stepSound_(dx < 0 ? +1 : -1);
 }
@@ -2533,6 +2578,7 @@ void SimpleView::paintSingWave(juce::Graphics& g, juce::Rectangle<int> r) {
 }
 
 void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
+    talkSegX_.clear();   // set again below once there is a phrase to tap
     // Making the voice: a spinner where the new phrase will appear.
     if (!pendingSay_.empty()) {
         const float t = static_cast<float>(juce::Time::currentTimeMillis() - pendingSayStarted_) / 1000.0f;
@@ -2644,8 +2690,15 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         const float curX = segX[static_cast<std::size_t>(focus)];
         offset = juce::jlimit(0.0f, needed - natural, curX - natural * 0.3f);
     }
+    // Dragged sideways (G26): stay where the player put it until the next pluck.
+    if (talkManualOffset_ >= 0.0f) {
+        if (focus == talkManualFocus_) offset = juce::jlimit(0.0f, std::max(0.0f, needed - natural), talkManualOffset_);
+        else talkManualOffset_ = -1.0f;
+    }
     talkSegX_ = segX;
     talkSegOffset_ = offset;
+    talkSegMax_ = std::max(0.0f, needed - natural);
+    talkManualFocus_ = talkManualOffset_ >= 0.0f ? talkManualFocus_ : focus;
     g.saveState();
     g.reduceClipRegion(r);
     const float waveH = static_cast<float>(r.getHeight() - 20);
@@ -2767,14 +2820,10 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
         return;
     }
     if (currentMode() == Mode::Talk && !kitScene() && wave_.contains(pt) && talkSegX_.size() > 1) {
-        // Tap a word on the waveform: the next pluck starts there (G26).
-        const float x = static_cast<float>(pt.x - wave_.getX()) + talkSegOffset_;
-        for (std::size_t i = 0; i + 1 < talkSegX_.size(); ++i)
-            if (x >= talkSegX_[i] && x < talkSegX_[i + 1]) {
-                processor_.cueSpoken(static_cast<int>(i));
-                repaint(card_);
-                return;
-            }
+        // The Talk waveform: a tap picks a word (on release), a drag scrolls it.
+        talkDragFrom_ = talkSegOffset_;
+        talkDragging_ = false;
+        return;
     }
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
     if (modeSwitch_.contains(pt)) {   // favourite tiles (were the Sing/Talk/Synth tabs)

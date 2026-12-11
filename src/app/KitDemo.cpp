@@ -73,11 +73,11 @@ void KitDemo::timerCallback() {
         case 2: if (ticks_ > 5) { snapshot("v2_sounds_flute"); view->showSoundsForDemo("drums", 0); step_ = 3; ticks_ = 0; } break;
         case 3: if (ticks_ > 5) {
             snapshot("v2_sounds_drums");
-            view->showSoundsForDemo({}, 5);   // the Kits chip
+            view->showSoundsForDemo({}, 2);   // the Instruments chip (most kits are instruments)
             step_ = 31; ticks_ = 0;
         } break;
         case 31: if (ticks_ > 5) {
-            snapshot("v2_sounds_kits");
+            snapshot("v2_sounds_instruments");
             view->showSoundsForDemo("acoustic studio", 0);
             step_ = 4; ticks_ = 0;
         } break;

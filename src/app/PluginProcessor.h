@@ -340,6 +340,19 @@ public:
     // The next pluck plays slice n of the spoken phrase (tap on the Talk waveform).
     void cueSpoken(int n) noexcept { graph_.cueSpoken(n); }
 
+    // Pluck-to-sound delay (G26), in ms: the audio device's input + output
+    // latency and two buffers, when the standalone knows its device; in a
+    // host, two of the host's buffers plus what the plugin reports.
+    void  setDeviceLatencyMs(float ms) noexcept { deviceLatencyMs_.store(ms, std::memory_order_relaxed); }
+    float roundTripLatencyMs() const noexcept {
+        const float dev = deviceLatencyMs_.load(std::memory_order_relaxed);
+        const double sr = getSampleRate();
+        if (sr <= 0.0) return dev;
+        const float own = static_cast<float>(1000.0 * getLatencySamples() / sr);
+        if (dev > 0.0f) return dev + own;
+        return static_cast<float>(1000.0 * 2.0 * getBlockSize() / sr) + own;
+    }
+
     // Live pitch readout published by AudioGraph (audio thread -> UI).
     int   detectedNoteMidi() const noexcept { return graph_.detectedNoteMidi(); }
     float detectedCents()    const noexcept { return graph_.detectedCents(); }
@@ -621,6 +634,7 @@ private:
     int   kitPrevPos_ = 0, kitPrevCurLen_ = 0, kitPrevSeqSeen_ = 0, kitPrevStopSeen_ = 0, kitPrevAge_ = 0;
     float kitPrevFade_ = 1.0f, kitPrevFadeStep_ = 0.0f, kitPrevInEnv_ = 0.0f;
     std::atomic<float> inputPeak_   {0.0f};
+    std::atomic<float> deviceLatencyMs_ {-1.0f};
     std::atomic<float> outputPeak_  {0.0f};
     std::atomic<float> inputPeakMax_  {0.0f};   // raised by the audio thread, cleared by takeInputPeakMax
     std::atomic<float> outputPeakMax_ {0.0f};

@@ -88,9 +88,17 @@ void PhonemeSteppedTTSPlayer::process(const float* onsetSrc, float* modOut,
 
     const bool haveClip = activeClip_ && !activeClip_->sylsV2.empty();
     if (const int cue = pendingCue_.exchange(-1, std::memory_order_acquire); cue >= 0 && haveClip) {
-        reset();   // silence + Idle; the next onset advances to the cued syllable
-        sylIdx_ = std::min(cue, static_cast<int>(activeClip_->sylsV2.size()) - 1) - 1;
-        currentSylIdx_.store(sylIdx_, std::memory_order_relaxed);
+        // Silence + Idle; the next onset advances to the cued syllable. The onset
+        // detector keeps its state, so a still-ringing string doesn't fire at once.
+        grain_.reset();
+        const int n = std::min(cue, static_cast<int>(activeClip_->sylsV2.size()) - 1);
+        sylIdx_ = n - 1;
+        playPos_ = 0;
+        state_ = State::Idle;
+        sustainSamplesPlayed_ = 0;
+        currentSylIdx_.store(n, std::memory_order_relaxed);   // the UI outlines what plays next
+        currentState_.store(0, std::memory_order_relaxed);
+        currentPlaySample_.store(-1, std::memory_order_relaxed);
     }
 
     for (std::size_t i = 0; i < numSamples; ++i) {

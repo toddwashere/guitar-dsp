@@ -314,7 +314,7 @@ void TalkDemo::timerCallback() {
                             snapshot("sounds_nomatch");
                             view->showSoundsForDemo({}, 3);
                             juce::Timer::callAfterDelay(400, [this, view] {
-                                snapshot("sounds_synth");
+                                snapshot("sounds_voices");
                                 view->showSoundsForDemo({}, 1);
                                 juce::Timer::callAfterDelay(400, [this, view] {
                                     snapshot("sounds_favourites");

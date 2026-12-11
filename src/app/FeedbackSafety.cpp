@@ -77,6 +77,13 @@ void FeedbackSafety::refreshNow() {
     const auto* device = devices_.getCurrentAudioDevice();
     const bool inputOpen = device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0;
     route_ = readAudioRoute(setup.outputDeviceName, setup.inputDeviceName, inputOpen);
+    if (auto* dev = devices_.getCurrentAudioDevice()) {   // pluck-to-sound delay for the main screen (G26)
+        const double sr = dev->getCurrentSampleRate();
+        if (sr > 0.0)
+            if (auto* p = attach_())
+                p->setDeviceLatencyMs(static_cast<float>(1000.0 * (dev->getInputLatencyInSamples() + dev->getOutputLatencyInSamples()
+                                                                   + 2 * dev->getCurrentBufferSizeSamples()) / sr));
+    }
     // Developer check: GUITAR_SPEAK_FAKE_ROUTE=speaker|bluetooth|headphones shows
     // a banner without changing the Mac's audio settings. "unplugged" starts on
     // headphones and switches to the speaker after 3 s.

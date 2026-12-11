@@ -199,7 +199,13 @@ private:
     // Talk waveform slice edges (x in the wave, before scrolling) from the
     // last paint, for tap-to-seek (G26).
     std::vector<float> talkSegX_;
-    float talkSegOffset_ = 0.0f;
+    float talkSegOffset_ = 0.0f, talkSegMax_ = 0.0f;   // scroll, and its limit
+    // Drag the Talk waveform sideways to scroll it: holds until the next pluck.
+    float talkDragFrom_ = 0.0f, talkManualOffset_ = -1.0f;
+    int   talkManualFocus_ = -1;
+    bool  talkDragging_ = false;
+    bool  talkWaveDown_() const;   // the current press started on the Talk waveform
+    juce::Rectangle<int> latencyRect_;   // the "· 11 ms" delay readout (G26)
     // Trigger meter state (G26).
     unsigned triggerSeen_ = 0;
     juce::uint32 triggerHitAt_ = 0, nearMissAt_ = 0, trigHoldAt_ = 0;

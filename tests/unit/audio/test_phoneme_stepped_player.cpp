@@ -207,6 +207,9 @@ TEST_CASE("PhonemeSteppedTTSPlayer: cue(n) makes the next pluck start syllable n
     runBlock(p, 256, false, out);
     REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Idle);
     for (float v : out) REQUIRE(v == 0.0f);   // the cue stops what was sounding
+    REQUIRE(p.currentSyllableIndex() == 2);    // shown as next
+    runBlock(p, 4800, false, out);             // the string goes quiet: no pluck, nothing plays
+    for (float v : out) REQUIRE(v == 0.0f);
     runBlock(p, 800, true, out);
     REQUIRE(p.currentSyllableIndex() == 2);
     REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Attack);

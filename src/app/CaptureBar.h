@@ -68,6 +68,9 @@ private:
     void saveRegion();                   // the handles' positions, into the take's take.json
     bool loadDemo_();                    // the bundled demo riff (G26); false = try again later
     bool demoDone_ = false;
+    std::vector<float> demoSamples_;     // decoded once
+    double demoRate_ = 0.0;
+    int demoWait_ = 0;                   // timer ticks until the next try
     juce::File currentFolder_;           // where the current take is saved (if it is)
     void updatePeaks();
     void seekTo(int x);
