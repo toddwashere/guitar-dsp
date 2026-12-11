@@ -39,6 +39,9 @@ private:
     // level since re-arming). The plain hysteresis above still works as before.
     float  peakSinceOnset_ = 0.0f;
     float  trough_         = 0.0f;
+    bool   ringArmed_      = false;   // armed by the ring path: also needs a sharp attack
+    float  slowEnv_        = 0.0f;    // ~15 ms smoothed envelope (attack sharpness)
+    float  slowCoef_       = 0.0f;
     // Adaptive threshold state.
     bool   adaptive_       = false;
     float  adaptRatio_     = 0.1f;

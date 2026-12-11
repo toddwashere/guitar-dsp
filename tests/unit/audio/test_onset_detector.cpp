@@ -141,3 +141,30 @@ TEST_CASE("OnsetDetector: adaptive threshold catches soft playing, never below i
     for (int k = 0; k < 4; ++k) pluck(hiss, 4000, 8000, 0.001f, 48000.0);   // -60 dB: under the floor
     REQUIRE(countOnsets(noise, hiss) == 0);
 }
+
+TEST_CASE("OnsetDetector: two strings beating (deep, slow swells) fire once (G26 review)", "[audio][onset]") {
+    for (const double beatHz : {1.0, 3.0, 6.0}) {   // out-of-tune unison, and a fast tremolo-like swell
+        OnsetDetector d;
+        d.prepare(48000.0);
+        std::vector<float> buf(48000 * 4);
+        for (std::size_t i = 0; i < buf.size(); ++i) {
+            const double t = static_cast<double>(i) / 48000.0;
+            const double decay = std::exp(-t / 3.0);
+            buf[i] = static_cast<float>(0.25 * decay * (std::sin(6.283185307179586 * 196.0 * t)
+                                                       + 0.9 * std::sin(6.283185307179586 * (196.0 + beatHz) * t)));
+        }
+        INFO("beat " << beatHz << " Hz");
+        REQUIRE(countOnsets(d, buf) == 1);
+    }
+}
+
+TEST_CASE("OnsetDetector: a low A1 (55 Hz) ringing note fires once (G26 review)", "[audio][onset]") {
+    OnsetDetector d;
+    d.prepare(48000.0);
+    std::vector<float> buf(48000 * 3);
+    for (std::size_t i = 0; i < buf.size(); ++i) {
+        const double t = static_cast<double>(i) / 48000.0;
+        buf[i] = static_cast<float>(0.4 * std::exp(-t / 1.5) * std::sin(6.283185307179586 * 55.0 * t));
+    }
+    REQUIRE(countOnsets(d, buf) == 1);
+}
