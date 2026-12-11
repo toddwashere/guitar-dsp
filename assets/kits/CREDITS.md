@@ -32,7 +32,7 @@ name + 12) and `tools/kit_builder` (writes the .gspeak through PackStore).
 
 ## Song-flavour kits (G26, 2026-12-10)
 
-Synthesised from scratch by `scripts/starter_kits/song_kits.py` (no samples; ours, CC0 in spirit): 8-Bit Pulse,
+Synthesised from scratch by `scripts/starter_kits/song_kits.py` (no samples; ours, CC0 in spirit): 1-Up Pulse,
 Korobeiniki Pocket Pulse, Toccata Pipe Organ, Bach Harpsichord, Mountain King Pizzicato, Steel Drum, Sitar, Banjo,
 Accordion, Calliope, Synth Brass '84, Cozy Felt Piano. Names that mention a piece refer only to public-domain
 works (Bach, Grieg, the folk song Korobeiniki); no melodies are included.

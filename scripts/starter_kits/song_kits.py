@@ -253,7 +253,7 @@ def felt_piano(m):   # soft, muffled upright with felt on the hammers
 
 KITS = [
     # name, builder, description, releaseMs, tone
-    ("8-Bit Pulse", nes, "Console chip lead: 25% pulse on the top strings, the stepped triangle bass on the low ones. Try 1980s platformer themes.", 60, 1.0),
+    ("1-Up Pulse", nes, "Console chip lead: 25% pulse on the top strings, the stepped triangle bass on the low ones. Try 1980s platformer themes.", 60, 1.0),
     ("Korobeiniki Pocket Pulse", pocket, "Handheld-console 12.5% pulse. Korobeiniki is the Russian folk song every falling-blocks game borrowed.", 60, 0.9),
     ("Toccata Pipe Organ", organ, "Cathedral pipe organ (principal, octave, mixture). Try Bach: Toccata and Fugue in D minor.", 450, 1.0),
     ("Bach Harpsichord", harpsichord, "Bright plucked harpsichord. Try Bach minuets and preludes.", 150, 1.0),
