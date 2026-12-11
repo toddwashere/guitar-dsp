@@ -128,6 +128,7 @@ add_executable(guitar_dsp_tests
     unit/app/test_pack_store_v2.cpp
     unit/app/test_rave_panel.cpp
     unit/app/test_safety_banner.cpp
+    unit/app/test_sound_groups.cpp
     ${CMAKE_SOURCE_DIR}/src/app/SafetyBanner.cpp
     ${CMAKE_SOURCE_DIR}/src/app/PluginState.cpp
     ${CMAKE_SOURCE_DIR}/src/app/RavePanel.cpp

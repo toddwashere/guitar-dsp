@@ -8,6 +8,7 @@
 #include "KitPreview.h"
 #include "FeedbackSafety.h"
 #include "SafetyBanner.h"
+#include "SoundGroups.h"
 #include "TalkComposerLayout.h"
 
 #include <algorithm>
@@ -385,6 +386,38 @@ private:
     float level_ = 0.0f;
     juce::uint32 clipUntil_ = 0;
     bool clipShown_ = false, mutedShown_ = false;
+};
+
+// ---------------------------------------------------------------------------
+// NavButton: ‹ or › beside the sound's name; steps to the previous / next
+// sound in the same family, like patch down / up on a pedal (G26).
+class SimpleView::NavButton : public juce::Component {
+public:
+    explicit NavButton(int dir) : dir_(dir) {
+        setTitle(dir < 0 ? "Previous sound" : "Next sound");
+        setMouseCursor(juce::MouseCursor::PointingHandCursor);
+        setMouseClickGrabsKeyboardFocus(false);
+    }
+    std::function<void(int)> onStep;
+    void paint(juce::Graphics& g) override {
+        const auto r = getLocalBounds().toFloat().reduced(0.5f);
+        g.setColour(isMouseButtonDown() ? P::border2() : P::surface()); g.fillRoundedRectangle(r, 12.0f);
+        g.setColour(P::border2()); g.drawRoundedRectangle(r, 12.0f, 1.0f);
+        const auto c = r.getCentre();
+        juce::Path p;
+        const float w = 4.5f * static_cast<float>(dir_), h = 7.0f;
+        p.startNewSubPath(c.x - w, c.y - h); p.lineTo(c.x + w, c.y); p.lineTo(c.x - w, c.y + h);
+        g.setColour(P::text());
+        g.strokePath(p, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    }
+    void mouseDown(const juce::MouseEvent&) override { repaint(); if (onStep) onStep(dir_); }
+    void mouseUp(const juce::MouseEvent&) override { repaint(); }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override {
+        return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::button,
+            juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press, [this] { if (onStep) onStep(dir_); }));
+    }
+private:
+    int dir_;
 };
 
 // ---------------------------------------------------------------------------
@@ -1142,6 +1175,12 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
         refreshSafety_();
     };
     addChildComponent(*safetyBanner_);
+    prevSound_ = std::make_unique<NavButton>(-1);
+    nextSound_ = std::make_unique<NavButton>(+1);
+    for (auto* b : {prevSound_.get(), nextSound_.get()}) {
+        b->onStep = [this](int dir) { stepSound_(dir); };
+        addAndMakeVisible(*b);
+    }
     bypass_ = std::make_unique<BypassPill>(processor_);
     addAndMakeVisible(*bypass_);
     kitBrowser_ = std::make_unique<KitBrowser>();
@@ -1530,6 +1569,26 @@ void SimpleView::dismissComposerKeyboard() {
 #endif
 }
 
+void SimpleView::stepSound_(int dir) {
+    refreshSounds_();
+    std::vector<SoundGroup> groups;
+    groups.reserve(sounds_.size());
+    for (const auto& e : sounds_)
+        groups.push_back(e.key.isEmpty() || !e.pick ? SoundGroup::None : soundGroupOf(e.kind, e.badge, e.tileKind));
+    const auto cur = currentSoundKey_();
+    int current = -1;
+    for (std::size_t i = 0; i < sounds_.size(); ++i)
+        if (sounds_[i].key == cur) { current = static_cast<int>(i); break; }
+    const Mode m = currentMode();
+    const auto fallback = m == Mode::Synth ? SoundGroup::Instruments
+                        : (m == Mode::Sing || m == Mode::Talk) ? SoundGroup::Voices : SoundGroup::None;
+    const int next = stepSound(groups, current, dir, fallback);
+    if (next < 0) return;
+    if (auto pick = sounds_[static_cast<std::size_t>(next)].pick) pick();
+    refreshSounds_();
+    repaint();
+}
+
 void SimpleView::overrideSafety_() {
     if (auto* fs = processor_.feedbackSafety()) fs->overrideSpeaker();
     refreshSafety_();
@@ -1598,6 +1657,10 @@ void SimpleView::resized() {
         auto b = packBar_;
         moreBtn_ = b.removeFromRight(44);
         b.removeFromRight(8);
+        nextSound_->setBounds(b.removeFromRight(40));
+        b.removeFromRight(6);
+        prevSound_->setBounds(b.removeFromLeft(40));
+        b.removeFromLeft(6);
         packName_ = b;
     }
     r.removeFromTop(12);
@@ -2159,7 +2222,13 @@ void SimpleView::mouseDrag(const juce::MouseEvent& e) {
     }
 }
 
-void SimpleView::mouseUp(const juce::MouseEvent&) { kitDragStart_ = -1; }
+void SimpleView::mouseUp(const juce::MouseEvent& e) {
+    kitDragStart_ = -1;
+    // Swipe left / right on the sound's card: next / previous sound (G26).
+    const int dx = e.getDistanceFromDragStartX(), dy = e.getDistanceFromDragStartY();
+    if (card_.contains(e.getMouseDownPosition()) && std::abs(dx) > 70 && std::abs(dx) > 2 * std::abs(dy))
+        stepSound_(dx < 0 ? +1 : -1);
+}
 
 void SimpleView::mouseExit(const juce::MouseEvent&) {
     if (kitFocusCell_ >= 0) { kitFocusCell_ = -1; repaint(wave_); }

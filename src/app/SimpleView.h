@@ -91,6 +91,7 @@ public:
     class VolumePill;
     class BypassPill;
     class VolumeButton;
+    class NavButton;
     class VolumeDrop;
     class KitBrowser;
     class SettingsOverlay;
@@ -112,6 +113,7 @@ private:
     std::vector<SoundEntry> soundEntries_();
     void refreshSounds_();
     void refreshSafety_();   // feedback-safety banner (G25a)
+    void stepSound_(int dir);   // ‹ › next / previous sound in the same family (G26)
     void overrideSafety_();
     juce::StringArray favouriteKeys_(const std::vector<SoundEntry>& entries) const;
     bool toggleFavourite_(const juce::String& key);
@@ -184,6 +186,7 @@ private:
     std::unique_ptr<VolumeButton> volumeBtn_;
     std::unique_ptr<VolumeDrop> volumeDrop_;
     std::unique_ptr<class SafetyBanner> safetyBanner_;
+    std::unique_ptr<NavButton> prevSound_, nextSound_;
     std::unique_ptr<KitBrowser> kitBrowser_;
     std::unique_ptr<class KitPreview> kitPreview_;   // ▶︎ in the Sounds list
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
