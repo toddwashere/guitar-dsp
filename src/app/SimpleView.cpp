@@ -1559,6 +1559,12 @@ void SimpleView::timerCallback() {
     }
     if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
     refreshSafety_();
+#if JUCE_IOS
+    {   // An overlay opened or closed: re-lay out, so the pinned dock steps aside or comes back (G26).
+        const bool open = anyOverlayOpen_();
+        if (open != overlayWasOpen_) { overlayWasOpen_ = open; resized(); }
+    }
+#endif
     // Kit changed (or none now): the per-fret labels need a different height.
     {
         const bool kitShown = currentMode() == Mode::Talk && kitScene();
@@ -1932,8 +1938,7 @@ void SimpleView::resized() {
     // Recorder + Sensitivity dock (G26): when the page is taller than the
     // screen, pin them to the bottom edge so they never scroll away.
     dockBackdrop_.setVisible(false);
-    const bool overlayOpen = (settings_ != nullptr && settings_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
-                          || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible());
+    const bool overlayOpen = anyOverlayOpen_();
     if (capture_ != nullptr && !composingOnPhone_ && !overlayOpen && !phoneVisibleArea_.isEmpty()) {
         const int pinnedBottom = phoneVisibleArea_.getBottom();
         const int dy = pinnedBottom - (bottom_.getBottom() + 12);   // < 0: the dock sits below the screen
@@ -2428,6 +2433,11 @@ void SimpleView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWhee
         return;
     }
     juce::Component::mouseWheelMove(e, w);
+}
+
+bool SimpleView::anyOverlayOpen_() const {
+    return (settings_ != nullptr && settings_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
+        || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible());
 }
 
 bool SimpleView::talkWaveDown_() const {
