@@ -105,6 +105,44 @@ juce::StringArray AppPreferences::favouriteSounds() const {
 void AppPreferences::setFavouriteSounds(const juce::StringArray& keys) {
     xml_.setAttribute("favourite_sounds", keys.joinIntoString("\n")); save();
 }
+std::vector<AppPreferences::SoundRating> AppPreferences::soundRatings() const {
+    std::vector<SoundRating> out;
+    if (auto* list = xml_.getChildByName("ratings"))
+        for (auto* r : list->getChildWithTagNameIterator("rating"))
+            out.push_back({r->getStringAttribute("key"), r->getStringAttribute("name"), r->getStringAttribute("kind"),
+                           r->getStringAttribute("note"), r->getStringAttribute("at"),
+                           juce::jlimit(0, 5, r->getIntAttribute("stars"))});
+    return out;
+}
+AppPreferences::SoundRating AppPreferences::soundRating(const juce::String& key) const {
+    for (auto& r : soundRatings()) if (r.key == key) return r;
+    return {key, {}, {}, {}, {}, 0};
+}
+void AppPreferences::setSoundRating(SoundRating r) {
+    if (r.key.isEmpty()) return;
+    auto* list = xml_.getChildByName("ratings");
+    if (list == nullptr) list = xml_.createNewChildElement("ratings");
+    juce::XmlElement* el = nullptr;
+    for (auto* c : list->getChildWithTagNameIterator("rating"))
+        if (c->getStringAttribute("key") == r.key) { el = c; break; }
+    r.stars = juce::jlimit(0, 5, r.stars);
+    if (r.stars == 0 && r.note.trim().isEmpty()) {
+        if (el != nullptr) list->removeChildElement(el, true);
+    } else {
+        if (el == nullptr) el = list->createNewChildElement("rating");
+        el->setAttribute("key", r.key);
+        el->setAttribute("name", r.name);
+        el->setAttribute("kind", r.kind);
+        el->setAttribute("stars", r.stars);
+        el->setAttribute("note", r.note.trim());
+        el->setAttribute("at", juce::Time::getCurrentTime().toISO8601(true));
+    }
+    save();
+}
+juce::String AppPreferences::installId() {
+    if (! xml_.hasAttribute("install_id")) { xml_.setAttribute("install_id", juce::Uuid().toDashedString()); save(); }
+    return xml_.getStringAttribute("install_id");
+}
 bool AppPreferences::keepScreenOn() const {
     return xml_.getBoolAttribute("keep_screen_on", true);
 }

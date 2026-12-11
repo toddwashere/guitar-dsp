@@ -65,6 +65,19 @@ public:
     bool              hasFavouriteSounds() const;
     juce::StringArray favouriteSounds() const;
     void              setFavouriteSounds(const juce::StringArray&);
+    // Ratings (G26 batch 5, phase 1): 1-5 stars and a private note per sound,
+    // kept on this device and exported as one file. The name and kind are
+    // stored with each rating so the export reads on its own.
+    struct SoundRating {
+        juce::String key, name, kind, note, at;   // at: ISO 8601 time of the last change
+        int stars = 0;                            // 0 = not rated
+    };
+    std::vector<SoundRating> soundRatings() const;
+    SoundRating       soundRating(const juce::String& key) const;    // stars 0 when none
+    void              setSoundRating(SoundRating);                   // no stars and no note removes it
+    // A random id for this install, made on first use (not a device id):
+    // tells one tester's exports apart from another's.
+    juce::String      installId();
     juce::StringArray recentSounds() const;        // newest first, at most 5
     void              noteRecentSound(const juce::String& key);
 

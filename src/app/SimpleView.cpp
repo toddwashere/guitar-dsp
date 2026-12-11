@@ -224,6 +224,20 @@ juce::Path starPath(juce::Rectangle<float> r) {
     return p;
 }
 
+// A heart filling r (favourites).
+juce::Path heartPath(juce::Rectangle<float> r) {
+    r = r.withSizeKeepingCentre(std::min(r.getWidth(), r.getHeight()), std::min(r.getWidth(), r.getHeight()));
+    const float x = r.getX(), y = r.getY(), s = r.getWidth();
+    juce::Path p;
+    p.startNewSubPath(x + s * 0.5f, y + s * 0.92f);
+    p.cubicTo(x + s * 0.12f, y + s * 0.64f, x - s * 0.02f, y + s * 0.38f, x + s * 0.10f, y + s * 0.20f);
+    p.cubicTo(x + s * 0.22f, y + s * 0.02f, x + s * 0.44f, y + s * 0.06f, x + s * 0.5f, y + s * 0.26f);
+    p.cubicTo(x + s * 0.56f, y + s * 0.06f, x + s * 0.78f, y + s * 0.02f, x + s * 0.90f, y + s * 0.20f);
+    p.cubicTo(x + s * 1.02f, y + s * 0.38f, x + s * 0.88f, y + s * 0.64f, x + s * 0.5f, y + s * 0.92f);
+    p.closeSubPath();
+    return p;
+}
+
 // The Talking Pick (brand book T01 Refined Classic, the app icon), fitted in r.
 // Same shapes as assets/brand/app-icon/pick-mark.svg (its 96 x 104 box at 12, 6).
 void drawTalkingPick(juce::Graphics& g, juce::Rectangle<float> r) {
@@ -671,6 +685,8 @@ public:
             content_.addAndMakeVisible(*c);
 
         content_.addAndMakeVisible(classic_);
+        content_.addAndMakeVisible(export_);
+        export_.onClick = [this] { exportRatings(); };
         classic_.onClick = [this] { if (openClassic_) openClassic_(); };
         content_.addAndMakeVisible(licence_);
         licence_.onClick = [] { showContentLicenceText(); };
@@ -706,6 +722,10 @@ public:
         const int w = viewport_.getWidth() - 8;
         auto r = juce::Rectangle<int>(16, 0, w - 32, 4000);
         const int y0 = r.getY();
+        ratingsLabel_ = r.removeFromTop(20);
+        export_.setBounds(r.removeFromTop(44).removeFromLeft(200).reduced(0, 4));
+        ratingsNote_ = r.removeFromTop(20);
+        r.removeFromTop(18);
         sectionLabel_ = r.removeFromTop(20);
         limiter_.setBounds(r.removeFromTop(44));
         midi_.setBounds(r.removeFromTop(44));
@@ -756,7 +776,16 @@ private:
     };
     void paintContent(juce::Graphics& g) {
         g.setFont(font(12.0f, true)); g.setColour(P::muted());
+        g.drawText("YOUR RATINGS", ratingsLabel_, juce::Justification::centredLeft);
         g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
+        {
+            const auto n = static_cast<int>(p_.appPreferences().soundRatings().size());
+            g.setFont(font(12.5f)); g.setColour(P::dim());
+            g.drawText(n == 0 ? juce::String("Rate a sound from its ") + juce::String::fromUTF8("\xe2\x80\xa6") + " menu."
+                              : juce::String(n) + (n == 1 ? " sound rated." : " sounds rated.") + " Export sends them as one file.",
+                       ratingsNote_, juce::Justification::centredLeft, true);
+            g.setFont(font(12.0f, true)); g.setColour(P::muted());
+        }
         g.drawText("ASK THE AI", aiLabel_, juce::Justification::centredLeft);
         g.drawText("TALK (NEXT PHRASE)", talkLabel_, juce::Justification::centredLeft);
         g.drawText("ADVANCED", advancedLabel_, juce::Justification::centredLeft);
@@ -819,6 +848,51 @@ private:
     }
     struct StatusLine { juce::String text; bool ok = false; };
 
+    // One JSON file with every rating, this install's random id and the app
+    // version; shared (iPhone: Messages, Mail, AirDrop) or saved (Mac).
+    void exportRatings() {
+        auto& prefs = p_.appPreferences();
+        const auto ratings = prefs.soundRatings();
+        if (ratings.empty()) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon, "No ratings yet",
+                juce::String("Rate a sound from its ") + juce::String::fromUTF8("\xe2\x80\xa6") + " menu first.");
+            return;
+        }
+        juce::Array<juce::var> list;
+        for (const auto& r : ratings) {
+            auto* o = new juce::DynamicObject();
+            o->setProperty("key", r.key); o->setProperty("name", r.name); o->setProperty("kind", r.kind);
+            o->setProperty("stars", r.stars); o->setProperty("note", r.note); o->setProperty("at", r.at);
+            list.add(juce::var(o));
+        }
+        auto* root = new juce::DynamicObject();
+        root->setProperty("format", "guitar-speak-ratings/1");
+        root->setProperty("app", juce::String(JucePlugin_Name) + " " + JucePlugin_VersionString);
+#if JUCE_IOS
+        root->setProperty("platform", "iPhone");
+#else
+        root->setProperty("platform", "Mac");
+#endif
+        root->setProperty("installId", prefs.installId());
+        root->setProperty("exportedAt", juce::Time::getCurrentTime().toISO8601(true));
+        root->setProperty("ratings", list);
+        const auto json = juce::JSON::toString(juce::var(root), false);
+        const auto fileName = "Guitar Speak ratings " + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M") + ".json";
+#if JUCE_IOS || JUCE_ANDROID
+        auto f = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(fileName);
+        f.replaceWithText(json);
+        shareBox_ = juce::ContentSharer::shareFilesScoped({ juce::URL(f) }, [](bool, const juce::String&) {}, this);
+#else
+        chooser_ = std::make_unique<juce::FileChooser>("Save your ratings",
+            juce::File::getSpecialLocation(juce::File::userDesktopDirectory).getChildFile(fileName), "*.json");
+        chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [json](const juce::FileChooser& fc) {
+            const auto out = fc.getResult();
+            if (out != juce::File()) out.replaceWithText(json);
+        });
+#endif
+    }
+
     PluginProcessor& p_;
     std::function<void()> openClassic_, close_;
     juce::Viewport viewport_;
@@ -830,6 +904,10 @@ private:
     std::vector<std::string> ollamaModels_;
     StatusLine apple_, claude_, ollama_;
     juce::TextButton classic_ {"Full plugin screen"}, licence_ {"Read content licence"}, done_ {"Done"};
+    juce::TextButton export_ {juce::String::fromUTF8("Export ratings\xe2\x80\xa6")};
+    juce::ScopedMessageBox shareBox_;
+    std::unique_ptr<juce::FileChooser> chooser_;
+    juce::Rectangle<int> ratingsLabel_, ratingsNote_;
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_, licenceLabel_;
     juce::Rectangle<int> aiLabel_, aiNote_, firstLabel_, alsoLabel_, appleStatus_, claudeStatus_, ollamaStatus_;
 };
@@ -919,6 +997,83 @@ std::vector<Pack> builtInKits() {
 // KitBrowser: every sound in one scrolling list (Sing voices, Talk words and
 // Speak Kits, Synth presets, yours), with search and filter chips. Rows carry
 // a coloured type badge. Picking one switches to it and closes the list.
+// Rate the current sound (G26 batch 5, ratings phase 1): five stars and a
+// private note, saved on this device. Tap a star to set it, the same star
+// again to clear; Done or a tap outside saves and closes.
+class SimpleView::RateOverlay : public juce::Component {
+public:
+    explicit RateOverlay(std::function<void(int, const juce::String&)> save) : save_(std::move(save)) {
+        note_.setMultiLine(true, true);
+        note_.setReturnKeyStartsNewLine(true);
+        note_.setFont(font(15.0f));
+        note_.setTextToShowWhenEmpty("Notes (only you see these)", P::dim());
+        note_.setColour(juce::TextEditor::backgroundColourId, P::bg());
+        note_.setColour(juce::TextEditor::outlineColourId, P::border2());
+        note_.setColour(juce::TextEditor::textColourId, P::text());
+        addAndMakeVisible(note_);
+        done_.setColour(juce::TextButton::buttonColourId, P::talk());
+        done_.setColour(juce::TextButton::textColourOffId, P::bg());
+        done_.onClick = [this] { finish(); };
+        addAndMakeVisible(done_);
+    }
+    void open(const juce::String& name, int stars, const juce::String& note) {
+        name_ = name; stars_ = juce::jlimit(0, 5, stars);
+        note_.setText(note, false);
+        setVisible(true); toFront(true);
+        resized(); repaint();
+    }
+    void paint(juce::Graphics& g) override {
+        g.fillAll(juce::Colours::black.withAlpha(0.55f));
+        g.setColour(P::surface()); g.fillRoundedRectangle(panel_.toFloat(), 16.0f);
+        g.setColour(P::border2()); g.drawRoundedRectangle(panel_.toFloat().reduced(0.5f), 16.0f, 1.0f);
+        g.setColour(P::text()); g.setFont(font(17.0f, true));
+        g.drawText(name_, title_, juce::Justification::centredLeft, true);
+        for (int i = 0; i < 5; ++i) {
+            const auto path = starPath(starRect(i).toFloat().reduced(3.0f));
+            if (i < stars_) { g.setColour(P::star()); g.fillPath(path); }
+            else { g.setColour(P::dim()); g.strokePath(path, juce::PathStrokeType(1.6f, juce::PathStrokeType::curved)); }
+        }
+    }
+    void resized() override {
+        const int w = std::min(380, getWidth() - 32);
+        panel_ = juce::Rectangle<int>((getWidth() - w) / 2, 70, w, 250);
+        auto r = panel_.reduced(18, 14);
+        title_ = r.removeFromTop(30);
+        r.removeFromTop(6);
+        stars_r_ = r.removeFromTop(48);
+        r.removeFromTop(10);
+        done_.setBounds(r.removeFromBottom(40).removeFromRight(100));
+        r.removeFromBottom(10);
+        note_.setBounds(r);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!tap::isTap(e)) return;
+        const auto p = e.getMouseDownPosition();
+        for (int i = 0; i < 5; ++i)
+            if (starRect(i).contains(p)) { stars_ = stars_ == i + 1 ? 0 : i + 1; repaint(); return; }
+        if (!panel_.contains(p)) finish();
+    }
+    bool keyPressed(const juce::KeyPress& k) override {
+        if (k == juce::KeyPress::escapeKey) { finish(); return true; }
+        return false;
+    }
+private:
+    juce::Rectangle<int> starRect(int i) const {
+        const int s = stars_r_.getHeight();
+        return { stars_r_.getX() + i * (s + 6), stars_r_.getY(), s, s };
+    }
+    void finish() {
+        setVisible(false);
+        if (save_) save_(stars_, note_.getText());
+    }
+    std::function<void(int, const juce::String&)> save_;
+    juce::String name_;
+    int stars_ = 0;
+    juce::Rectangle<int> panel_, title_, stars_r_;
+    tap::TextBox note_;
+    juce::TextButton done_ {"Done"};
+};
+
 class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     using Entry = SoundEntry;
@@ -992,12 +1147,12 @@ public:
             g.setColour(on ? col : P::surface()); g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
             g.setColour(on ? col : P::border2()); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
             g.setColour(on ? P::bg() : P::text2()); g.setFont(font(14.0f, on));
-            if (i == 1) {   // star + "Favs", laid out like the family chips
+            if (i == 1) {   // heart + "Favs", laid out like the family chips
                 const auto name = chipName(1);
                 const float tw = juce::GlyphArrangement::getStringWidth(font(14.0f, on), name);
                 auto row = r.withSizeKeepingCentre(std::min(r.getWidth() - 8.0f, tw + 21.0f), 16.0f);
-                g.setColour(on ? P::bg() : P::star());
-                g.fillPath(starPath(row.removeFromLeft(15.0f).withSizeKeepingCentre(15.0f, 15.0f)));
+                g.setColour(on ? P::bg() : P::heart());
+                g.fillPath(heartPath(row.removeFromLeft(15.0f).withSizeKeepingCentre(15.0f, 15.0f)));
                 row.removeFromLeft(6.0f);
                 g.setColour(on ? P::bg() : P::text2());
                 g.drawFittedText(name, row.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
@@ -1016,7 +1171,7 @@ public:
         if (shown_.empty()) {
             g.setColour(P::muted()); g.setFont(font(15.0f));
             if (chip_ == 1 && search_.isEmpty()) {
-                g.drawFittedText("No favourites yet. Tap the star on any sound.",
+                g.drawFittedText("No favourites yet. Tap the heart on any sound.",
                                  list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
                 return;
             }
@@ -1154,13 +1309,13 @@ private:
     juce::String shownPreview_;
     bool previewLoading_ = false;
 
-    // Chips: 0 All, 1 favourites (star), 2 Instruments, 3 Voices, 4 Effects, 5 Mine.
+    // Chips: 0 All, 1 favourites (heart), 2 Instruments, 3 Voices, 4 Effects, 5 Mine.
     static juce::String chipName(int i) { static const char* n[] = {"All", "Favs", "Instruments", "Voices", "Effects", "Mine"}; return n[i]; }
     static SoundGroup chipGroup(int i) {
         return i == 2 ? SoundGroup::Instruments : i == 3 ? SoundGroup::Voices : i == 4 ? SoundGroup::Effects : SoundGroup::None;
     }
     static juce::Colour chipColour(int i) {
-        if (i == 1) return P::star();
+        if (i == 1) return P::heart();
         const auto g = chipGroup(i);
         return g != SoundGroup::None ? familyColour(g) : P::text2();
     }
@@ -1262,8 +1417,8 @@ private:
         r.removeFromLeft(12);
         if (e.canFavourite) {
             auto st = r.removeFromRight(40).toFloat().withSizeKeepingCentre(20.0f, 20.0f);
-            const auto path = starPath(st);
-            if (e.favourite) { g.setColour(P::star()); g.fillPath(path); }
+            const auto path = heartPath(st);
+            if (e.favourite) { g.setColour(P::heart()); g.fillPath(path); }
             else { g.setColour(P::dim()); g.strokePath(path, juce::PathStrokeType(1.4f, juce::PathStrokeType::curved)); }
         }
         if (e.previewFile != juce::File()) r.removeFromRight(44);   // the ▶︎ button (RowOverlay)
@@ -1278,7 +1433,9 @@ private:
         g.drawText(e.name, r.withTrimmedBottom(r.getHeight() / 2 - 2).withTrimmedTop(6), juce::Justification::bottomLeft, true);
         g.setColour(P::muted()); g.setFont(font(12.0f));
         const bool recentRow = std::find(shownRecent_.begin(), shownRecent_.end(), static_cast<std::size_t>(row)) != shownRecent_.end();
-        g.drawText(recentRow ? juce::String::fromUTF8("Recently used \xc2\xb7 ") + e.detail : e.detail,
+        const auto rated = e.stars > 0 ? juce::String::fromUTF8("\xe2\x98\x85") + juce::String(e.stars) + juce::String::fromUTF8(" \xc2\xb7 ")
+                                       : juce::String();
+        g.drawText(rated + (recentRow ? juce::String::fromUTF8("Recently used \xc2\xb7 ") + e.detail : e.detail),
                    r.withTrimmedTop(r.getHeight() / 2 + 2).withTrimmedBottom(6), juce::Justification::topLeft, true);
     }
     void listBoxItemClicked(int row, const juce::MouseEvent& e) override {
@@ -1819,6 +1976,7 @@ void SimpleView::resized() {
     if (!phoneVisibleArea_.isEmpty()) visible = phoneVisibleArea_.getIntersection(all);
 #endif
     if (settings_ != nullptr) settings_->setBounds(visible);
+    if (rate_ != nullptr) rate_->setBounds(visible);
     if (kitBrowser_ != nullptr) kitBrowser_->setBounds(visible);
     if (editSlices_ != nullptr) editSlices_->setBounds(visible);
     if (kitEditor_ != nullptr) kitEditor_->setBounds(visible);
@@ -2456,7 +2614,7 @@ void SimpleView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWhee
 }
 
 bool SimpleView::anyOverlayOpen_() const {
-    return (settings_ != nullptr && settings_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
+    return (settings_ != nullptr && settings_->isVisible()) || (rate_ != nullptr && rate_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
         || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible());
 }
 
@@ -3331,6 +3489,8 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
 #endif
     const auto favs = favouriteKeys_(out);
     for (auto& e : out) e.favourite = e.key.isNotEmpty() && favs.contains(e.key);
+    for (const auto& r : processor_.appPreferences().soundRatings())
+        for (auto& e : out) if (e.key == r.key) e.stars = r.stars;
     return out;
 }
 
@@ -3487,6 +3647,27 @@ void SimpleView::showPackMenu() {
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(localAreaToGlobal(packName_)));
 }
 
+void SimpleView::showRate_() {
+    const auto key = currentSoundKey_();
+    if (key.isEmpty()) return;
+    if (sounds_.empty()) refreshSounds_();
+    juce::String name, kind;
+    for (const auto& e : sounds_) if (e.key == key) { name = e.name; kind = e.kind; break; }
+    if (name.isEmpty()) name = juce::String(currentPack().name);
+    const auto r = processor_.appPreferences().soundRating(key);
+    // Made fresh for each sound, so the save goes to exactly this one.
+    rate_ = std::make_unique<RateOverlay>([this, key, name, kind](int stars, const juce::String& note) {
+        processor_.appPreferences().setSoundRating({key, name, kind, note, {}, stars});
+        refreshSounds_();
+    });
+    addChildComponent(*rate_);
+#if JUCE_IOS
+    rate_->setViewportIgnoreDragFlag(true);
+#endif
+    resized();
+    rate_->open(name, r.stars, r.note);
+}
+
 void SimpleView::showMoreMenu() {
     if (currentMode() == Mode::Other) return;
     auto& cur = currentPack();
@@ -3504,9 +3685,15 @@ void SimpleView::showMoreMenu() {
         const auto key = currentSoundKey_();
         if (sounds_.empty()) refreshSounds_();
         const bool listed = std::any_of(sounds_.begin(), sounds_.end(), [&](const SoundEntry& e) { return e.key == key && e.canFavourite; });
-        if (listed)
+        if (listed) {
+            const int stars = processor_.appPreferences().soundRating(key).stars;
+            menu.addItem(stars > 0 ? juce::String::fromUTF8("Your rating: ") + juce::String::repeatedString(juce::String::fromUTF8("\xe2\x98\x85"), stars)
+                                         + juce::String::fromUTF8("\xe2\x80\xa6")
+                                   : juce::String::fromUTF8("Rate this sound\xe2\x80\xa6"),
+                         [this] { showRate_(); });
             menu.addItem(favouriteKeys_(sounds_).contains(key) ? "Remove from favourites" : "Add to favourites",
                          [this, key] { toggleFavourite_(key); });
+        }
     }
 #if JUCE_IOS || JUCE_ANDROID
     const juce::String shareLabel = juce::String::fromUTF8("Share\xe2\x80\xa6");

@@ -57,6 +57,7 @@ public:
         juce::String badge;                // badge text when not `kind` (kits: Drums / Instrument / Sounds)
         SoundGroup group = SoundGroup::None;   // Instruments / Voices / Effects (G26)
         bool header = false;               // a section header row in the Sounds list
+        int stars = 0;                     // your rating, 1-5 (0 = not rated)
     };
 
     // QA demo: open the Sounds list with a search and filter chip (0 All, 1 ★,
@@ -95,6 +96,7 @@ public:
         static juce::Colour kit()     { return effect(); }   // Speak Kits (sounds on notes)
         static juce::Colour danger()  { return juce::Colour(0xffff7a70); }
         static juce::Colour star()    { return juce::Colour(0xffffd257); }
+        static juce::Colour heart()   { return juce::Colour(0xffff5c7a); }
     };
 
     class LabeledSlider;
@@ -105,6 +107,8 @@ public:
     class VolumeDrop;
     class KitBrowser;
     class SettingsOverlay;
+    class RateOverlay;
+    void showRate_();                  // rate the current sound (more menu)
 
 private:
     void timerCallback() override;
@@ -221,6 +225,7 @@ private:
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;
+    std::unique_ptr<RateOverlay> rate_;
     std::unique_ptr<EditSlicesView> editSlices_;
 
     bool replayOnChange_ = true;

@@ -153,3 +153,35 @@ TEST_CASE("AppPreferences: feedback auto-mute defaults on; Bluetooth note list p
     CHECK(p2.bluetoothNoteSeen() == juce::StringArray{"airpods-uid", "speaker-uid"});
     tmp.deleteFile();
 }
+
+TEST_CASE("AppPreferences: sound ratings persist, update, and clear", "[ai][prefs][ratings]") {
+    auto tmp = tempPrefsPath("prefs_ratings.xml");
+    tmp.deleteFile();
+    juce::String id;
+    {
+        AppPreferences p{tmp};
+        CHECK(p.soundRatings().empty());
+        CHECK(p.soundRating("gs_a").stars == 0);
+        p.setSoundRating({"gs_a", "Banjo", "Kits", "twangy, good", {}, 4});
+        p.setSoundRating({"gs_b", "Sitar", "Kits", "", {}, 9});        // clamped to 5
+        p.setSoundRating({"gs_a", "Banjo", "Kits", "even better", {}, 5});   // update in place
+        id = p.installId();
+        CHECK(id.length() >= 32);
+        CHECK(p.installId() == id);   // made once
+    }
+    AppPreferences p2{tmp};
+    const auto all = p2.soundRatings();
+    REQUIRE(all.size() == 2);
+    CHECK(p2.soundRating("gs_a").stars == 5);
+    CHECK(p2.soundRating("gs_a").note == "even better");
+    CHECK(p2.soundRating("gs_a").at.isNotEmpty());
+    CHECK(p2.soundRating("gs_b").stars == 5);
+    CHECK(p2.installId() == id);
+    p2.setSoundRating({"gs_b", "Sitar", "Kits", "  ", {}, 0});      // no stars, no note: removed
+    CHECK(p2.soundRatings().size() == 1);
+    p2.setSoundRating({"gs_c", "Calliope", "Kits", "loop clicks?", {}, 0});   // a note alone is kept
+    CHECK(p2.soundRating("gs_c").note == "loop clicks?");
+    p2.setSoundRating({"", "x", "Kits", "", {}, 3});                 // no key: ignored
+    CHECK(p2.soundRatings().size() == 2);
+    tmp.deleteFile();
+}
