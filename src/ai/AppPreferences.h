@@ -73,6 +73,13 @@ public:
     bool              feedbackAutoMute() const;
     void              setFeedbackAutoMute(bool);
     juce::StringArray bluetoothNoteSeen() const;
+    // Adaptive trigger (G26): plucks count relative to how hard you've been
+    // playing, not only above the Sensitivity level. Default off.
+    bool              adaptiveTrigger() const;
+    void              setAdaptiveTrigger(bool);
+    // iPhone: keep the screen awake while the app is open (G26). Default on.
+    bool              keepScreenOn() const;
+    void              setKeepScreenOn(bool);
     void              setBluetoothNoteSeen(const juce::StringArray&);
 
     static juce::File defaultPath();    // ~/Library/.../settings.xml

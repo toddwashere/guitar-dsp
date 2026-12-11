@@ -585,6 +585,17 @@ public:
         addToggle(autoMute_, "Auto-mute on speaker (when the mic can hear it)", true, [this](bool on) {
             if (auto* fs = p_.feedbackSafety()) fs->setAutoMuteEnabled(on);
         });
+#if JUCE_IOS
+        addToggle(keepAwake_, "Keep the screen on while the app is open", p_.appPreferences().keepScreenOn(), [this](bool on) {
+            p_.appPreferences().setKeepScreenOn(on);
+            juce::Desktop::getInstance().setScreenSaverEnabled(!on);
+        });
+#endif
+        addToggle(adaptive_, "Auto trigger: catch soft plucks (follows how hard you play)",
+                  p_.appPreferences().adaptiveTrigger(), [this](bool on) {
+            p_.appPreferences().setAdaptiveTrigger(on);
+            p_.graph().setOnsetAdaptive(on);
+        });
         addToggle(syllables_, "Split words into syllables", p_.appPreferences().talkSyllables(),
                   [this](bool on) { p_.appPreferences().setTalkSyllables(on); });
         addToggle(oneWord_, "Speak one word at a time", p_.appPreferences().talkOneWordAtATime(),
@@ -710,6 +721,8 @@ public:
         r.removeFromTop(18);
         advancedLabel_ = r.removeFromTop(20);
         if (autoMute_.isVisible()) autoMute_.setBounds(r.removeFromTop(44));
+        adaptive_.setBounds(r.removeFromTop(44));
+        if (keepAwake_.isVisible()) keepAwake_.setBounds(r.removeFromTop(44));
         classic_.setBounds(r.removeFromTop(44));
         classicNote_ = r.removeFromTop(34).withTrimmedTop(4);
         aboutLabel_ = r.removeFromTop(24);
@@ -792,7 +805,7 @@ private:
     std::function<void()> openClassic_, close_;
     juce::Viewport viewport_;
     Content content_;
-    juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_, autoMute_;
+    juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_, autoMute_, adaptive_, keepAwake_;
     juce::ToggleButton useApple_, useClaude_, useOllama_;
     juce::ComboBox first_, claudeModel_, ollamaModel_;
     juce::TextEditor claudeKey_;
@@ -802,6 +815,66 @@ private:
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_, licenceLabel_;
     juce::Rectangle<int> aiLabel_, aiNote_, firstLabel_, alsoLabel_, appleStatus_, claudeStatus_, ollamaStatus_;
 };
+
+// Families of sounds (G26): a colour and a small icon each.
+juce::Colour familyColour(SoundGroup g) {
+    switch (g) {
+        case SoundGroup::Instruments: return SimpleView::Palette::instrument();
+        case SoundGroup::Voices:      return SimpleView::Palette::voice();
+        case SoundGroup::Effects:     return SimpleView::Palette::effect();
+        case SoundGroup::None:        break;
+    }
+    return SimpleView::Palette::muted();
+}
+// Instruments: a quaver. Voices: a speech bubble. Effects: a sparkle.
+void drawFamilyIcon(juce::Graphics& g, juce::Rectangle<float> b, SoundGroup grp, juce::Colour c) {
+    if (grp == SoundGroup::None) return;
+    b = b.withSizeKeepingCentre(std::min(b.getWidth(), b.getHeight()), std::min(b.getWidth(), b.getHeight()));
+    const float s = b.getWidth();
+    g.setColour(c);
+    if (grp == SoundGroup::Instruments) {
+        const auto head = juce::Rectangle<float>(b.getX() + s * 0.12f, b.getY() + s * 0.62f, s * 0.42f, s * 0.32f);
+        g.fillEllipse(head);
+        const float sx = head.getRight() - s * 0.07f;
+        g.fillRect(sx, b.getY() + s * 0.08f, s * 0.09f, s * 0.70f);
+        juce::Path flag;
+        flag.startNewSubPath(sx, b.getY() + s * 0.08f);
+        flag.quadraticTo(sx + s * 0.40f, b.getY() + s * 0.20f, sx + s * 0.30f, b.getY() + s * 0.48f);
+        g.strokePath(flag, juce::PathStrokeType(s * 0.09f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    } else if (grp == SoundGroup::Voices) {
+        const auto bub = juce::Rectangle<float>(b.getX() + s * 0.06f, b.getY() + s * 0.10f, s * 0.88f, s * 0.62f);
+        juce::Path pth;
+        pth.addRoundedRectangle(bub, s * 0.20f);
+        pth.startNewSubPath(bub.getX() + s * 0.22f, bub.getBottom() - 1.0f);
+        pth.lineTo(bub.getX() + s * 0.16f, b.getBottom() - s * 0.04f);
+        pth.lineTo(bub.getX() + s * 0.46f, bub.getBottom() - 1.0f);
+        pth.closeSubPath();
+        g.fillPath(pth);
+    } else {
+        const auto ctr = b.getCentre();
+        juce::Path star;
+        const float r1 = s * 0.48f, r0 = s * 0.12f;
+        for (int i = 0; i < 8; ++i) {
+            const float a = juce::MathConstants<float>::pi * 0.25f * static_cast<float>(i) - juce::MathConstants<float>::halfPi;
+            const float rr = (i % 2 == 0) ? r1 : r0;
+            const auto pt = juce::Point<float>(ctr.x + rr * std::cos(a), ctr.y + rr * std::sin(a));
+            if (i == 0) star.startNewSubPath(pt); else star.lineTo(pt);
+        }
+        star.closeSubPath();
+        g.fillPath(star);
+    }
+}
+
+// What a kit is, on its badge: Drums, Instrument, or Sounds (effects, voices).
+// v2 kits say (kitType); older ones count: mostly pitched sounds = an instrument.
+juce::String kitBadgeOf(const Pack& p) {
+    const auto t = p.kitType();
+    if (t == "drums") return "Drums";
+    if (t == "melodic") return "Instrument";
+    std::size_t pitched = 0;
+    for (const auto& k : p.sounds) if (k.followPitch) ++pitched;
+    return !p.sounds.empty() && pitched * 2 > p.sounds.size() ? "Instrument" : "Sounds";
+}
 
 // Kits that ship with the app: assets/kits and its folders (Drums,
 // Instruments: the Speak Kits v2 set), sorted by name. Manifests only.
@@ -869,6 +942,10 @@ public:
         recent_ = std::move(recent);
         all_ = std::move(entries);
         base_ = all_.size();
+        for (auto grp : {SoundGroup::Instruments, SoundGroup::Voices, SoundGroup::Effects}) {   // section headers
+            Entry h; h.name = soundGroupName(grp); h.group = grp; h.colour = familyColour(grp); h.header = true;
+            all_.push_back(std::move(h));
+        }
         search_.clear();
         chip_ = 0;
         refilter();
@@ -900,6 +977,14 @@ public:
             if (i == 1) {
                 g.setColour(on ? P::bg() : P::star());
                 g.fillPath(starPath(chipRects_[i].toFloat().withSizeKeepingCentre(16.0f, 16.0f)));
+            } else if (const auto grp = chipGroup(static_cast<int>(i)); grp != SoundGroup::None) {
+                const auto name = chipName(static_cast<int>(i));
+                const float tw = juce::GlyphArrangement::getStringWidth(font(14.0f, on), name);
+                auto row = chipRects_[i].toFloat().withSizeKeepingCentre(std::min(r.getWidth() - 8.0f, tw + 19.0f), 16.0f);
+                drawFamilyIcon(g, row.removeFromLeft(13.0f), grp, on ? P::bg() : col);
+                row.removeFromLeft(6.0f);
+                g.setColour(on ? P::bg() : P::text2());
+                g.drawFittedText(name, row.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
             } else {
                 g.drawText(chipName(static_cast<int>(i)), chipRects_[i], juce::Justification::centred);
             }
@@ -911,7 +996,7 @@ public:
                                  list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
                 return;
             }
-            const bool noneSaved = chip_ == 6 && search_.isEmpty();
+            const bool noneSaved = chip_ == 5 && search_.isEmpty();
             g.drawFittedText(noneSaved ? juce::String::fromUTF8("Nothing saved yet. Use \xe2\x8b\xaf \xe2\x80\xba Save as your own to keep a sound here.")
                                        : juce::String("No sounds match"),
                              list_.getBounds().withHeight(80).reduced(16, 0), juce::Justification::centred, 2);
@@ -929,10 +1014,12 @@ public:
         chipRects_.fill({});
         if (!compact) {
             r.removeFromTop(10);
-            const int columns = r.getWidth() < 410 ? 4 : static_cast<int>(chipRects_.size());
+            const int n = static_cast<int>(chipRects_.size());
+            const int columns = r.getWidth() < 600 ? 3 : n;
             const int gap = 5;
             const int width = (r.getWidth() - gap * (columns - 1)) / columns;
-            auto chips = r.removeFromTop(columns == 4 ? 77 : 36);
+            const int rows = (n + columns - 1) / columns;
+            auto chips = r.removeFromTop(rows * 36 + (rows - 1) * gap);
             for (int i = 0; i < static_cast<int>(chipRects_.size()); ++i)
                 chipRects_[static_cast<std::size_t>(i)] = {chips.getX() + (i % columns) * (width + gap),
                     chips.getY() + (i / columns) * (36 + gap), width, 36};
@@ -1042,16 +1129,21 @@ private:
     juce::String shownPreview_;
     bool previewLoading_ = false;
 
-    // Chips: 0 All, 1 favourites (star), 2 Sing, 3 Talk, 4 Synth, 5 Kits, 6 Mine.
-    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Sing", "Talk", "Synth", "Kits", "Mine"}; return n[i]; }
+    // Chips: 0 All, 1 favourites (star), 2 Instruments, 3 Voices, 4 Effects, 5 Mine.
+    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Instruments", "Voices", "Effects", "Mine"}; return n[i]; }
+    static SoundGroup chipGroup(int i) {
+        return i == 2 ? SoundGroup::Instruments : i == 3 ? SoundGroup::Voices : i == 4 ? SoundGroup::Effects : SoundGroup::None;
+    }
     static juce::Colour chipColour(int i) {
-        switch (i) { case 1: return P::star(); case 2: return P::sing(); case 3: return P::talk(); case 4: return P::synth(); case 5: return P::kit(); default: return P::text2(); }
+        if (i == 1) return P::star();
+        const auto g = chipGroup(i);
+        return g != SoundGroup::None ? familyColour(g) : P::text2();
     }
     bool matches(const Entry& e) const {
         if (!e.pick) return false;                           // the "no match" note
         if (chip_ == 1 && !e.favourite) return false;
-        if (chip_ == 6 && !e.mine) return false;
-        if (chip_ >= 2 && chip_ <= 5 && e.kind != chipName(chip_)) return false;
+        if (chip_ == 5 && !e.mine) return false;
+        if (chip_ >= 2 && chip_ <= 4 && e.group != chipGroup(chip_)) return false;
         if (e.kind.isEmpty() && chip_ != 0 && !(chip_ == 1 && e.favourite)) return false;   // actions under All
         const auto hay = (e.name + " " + e.kind + " " + e.badge + " " + e.detail + " " + e.search).toLowerCase();
         for (const auto& word : juce::StringArray::fromTokens(search_.getText().toLowerCase(), true))
@@ -1075,11 +1167,22 @@ private:
                 for (const auto& k : recent_)
                     for (std::size_t i : sounds)
                         if (all_[i].key == k) { shownRecent_.push_back(shown_.size()); shown_.push_back(i); break; }
-            shown_.insert(shown_.end(), sounds.begin(), sounds.end());
+            // Sounds by family, each under its header (G26).
+            for (std::size_t h = 0; h < kHeaders; ++h) {
+                const auto grp = all_[base_ + h].group;
+                bool any = false;
+                for (std::size_t i : sounds)
+                    if (all_[i].group == grp) {
+                        if (!any) { shown_.push_back(base_ + h); any = true; }
+                        shown_.push_back(i);
+                    }
+            }
+            for (std::size_t i : sounds)   // anything without a family, last
+                if (all_[i].group == SoundGroup::None) shown_.push_back(i);
         } else if (!sounds.empty()) {
             shown_ = sounds; shown_.insert(shown_.end(), actions.begin(), actions.end());
         } else {
-            all_.resize(base_);   // drop an earlier note
+            all_.resize(base_ + kHeaders);   // drop an earlier note
             all_.push_back({juce::String::fromUTF8("No sounds match \xe2\x80\x9c") + search_.getText().trim()
                                 + juce::String::fromUTF8("\xe2\x80\x9d"),
                             {}, "Try another word, or:", P::muted(), false, false, nullptr});
@@ -1102,6 +1205,14 @@ private:
     void paintListBoxItem(int row, juce::Graphics& g, int w, int h, bool) override {
         if (row < 0 || row >= static_cast<int>(shown_.size())) return;
         const auto& e = all_[shown_[static_cast<std::size_t>(row)]];
+        if (e.header) {   // section header: icon + family name, sitting on the rows below
+            auto hr = juce::Rectangle<int>(4, h - 30, w - 8, 24);
+            drawFamilyIcon(g, hr.removeFromLeft(16).toFloat(), e.group, e.colour);
+            hr.removeFromLeft(8);
+            g.setColour(e.colour); g.setFont(font(13.0f, true));
+            g.drawText(e.name.toUpperCase(), hr, juce::Justification::centredLeft, true);
+            return;
+        }
         if (!e.pick) {
             g.setColour(P::text2()); g.setFont(font(15.0f, true));
             g.drawText(e.name, 4, 8, w - 8, h / 2 - 4, juce::Justification::bottomLeft, true);
@@ -1119,8 +1230,11 @@ private:
         auto badge = r.removeFromLeft(78).withSizeKeepingCentre(78, 22);
         if (e.kind.isNotEmpty()) {
             g.setColour(e.colour.withAlpha(0.18f)); g.fillRoundedRectangle(badge.toFloat(), 11.0f);
+            auto inner = badge.reduced(7, 0);
+            drawFamilyIcon(g, inner.removeFromLeft(11).toFloat(), e.group, e.colour);
+            inner.removeFromLeft(4);
             g.setColour(e.colour); g.setFont(font(10.5f, true));
-            g.drawFittedText((e.badge.isNotEmpty() ? e.badge : e.kind).toUpperCase(), badge.reduced(4, 0),
+            g.drawFittedText((e.badge.isNotEmpty() ? e.badge : e.kind).toUpperCase(), inner,
                              juce::Justification::centred, 1, 0.8f);
         } else {
             g.setColour(P::muted()); g.setFont(font(20.0f));
@@ -1166,10 +1280,11 @@ private:
     juce::ListBox list_ {"Sounds"};
     juce::TextButton done_ {"Done"};
     juce::Rectangle<int> title_;
-    std::array<juce::Rectangle<int>, 7> chipRects_;
+    std::array<juce::Rectangle<int>, 6> chipRects_;
     int chip_ = 0;
     std::vector<Entry> all_;
-    std::size_t base_ = 0;           // all_ beyond this is the "no match" note
+    std::size_t base_ = 0;           // all_ beyond this: 3 section headers, then the "no match" note
+    static constexpr std::size_t kHeaders = 3;
     std::vector<std::size_t> shown_;
     std::vector<std::size_t> shownRecent_;   // rows (in shown_) that are the "recently used" copies
     juce::StringArray recent_;
@@ -1276,6 +1391,7 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     styleEditor(askText_, "Ask anything");
 #if JUCE_IOS
     addChildComponent(composerBackdrop_);
+    addChildComponent(dockBackdrop_);
     for (auto* editor : {&sayText_, &askText_}) {
         editor->setViewportIgnoreDragFlag(true);
         editor->onEscapeKey = [this] { dismissComposerKeyboard(); };
@@ -1395,7 +1511,9 @@ SimpleView::Mode SimpleView::currentMode() const {
 juce::Colour SimpleView::accent() const {
     switch (currentMode()) {
         case Mode::Sing:  return P::sing();
-        case Mode::Talk:  return P::talk();
+        case Mode::Talk:
+            if (kitScene()) return familyColour(soundGroupOf("Kits", kitBadgeOf(const_cast<SimpleView*>(this)->currentPack()), {}));
+            return P::talk();
         case Mode::Synth: return P::synth();
         default:          return P::muted();
     }
@@ -1620,6 +1738,14 @@ void SimpleView::dismissComposerKeyboard() {
 #endif
 }
 
+#if JUCE_IOS
+void SimpleView::DockBackdrop::paint(juce::Graphics& g) {
+    g.fillAll(P::bg());
+    g.setColour(P::border()); g.fillRect(0, 0, getWidth(), 1);   // a hairline: the page scrolls under here
+    roundedPanel(g, card, 18.0f, P::surface(), P::border());
+}
+#endif
+
 void SimpleView::stepSound_(int dir) {
     refreshSounds_();
     std::vector<SoundGroup> groups;
@@ -1803,6 +1929,27 @@ void SimpleView::resized() {
         }
     }
 #if JUCE_IOS
+    // Recorder + Sensitivity dock (G26): when the page is taller than the
+    // screen, pin them to the bottom edge so they never scroll away.
+    dockBackdrop_.setVisible(false);
+    if (capture_ != nullptr && !composingOnPhone_ && !phoneVisibleArea_.isEmpty()) {
+        const int pinnedBottom = phoneVisibleArea_.getBottom();
+        const int dy = pinnedBottom - (bottom_.getBottom() + 12);   // < 0: the dock sits below the screen
+        if (dy < 0) {
+            capture_->setBounds(capture_->getBounds().translated(0, dy));
+            bottom_ = bottom_.translated(0, dy);
+            sensitivity_->setBounds(sensitivity_->getBounds().translated(0, dy));
+            mix_->setBounds(mix_->getBounds().translated(0, dy));
+            const int top = capture_->getY() - 10;
+            dockBackdrop_.setBounds(all.getX(), top, all.getWidth(), pinnedBottom - top);
+            dockBackdrop_.card = bottom_.translated(-dockBackdrop_.getX(), -top);
+            dockBackdrop_.setVisible(true);
+            dockBackdrop_.toFront(false);
+            capture_->toFront(false);
+            sensitivity_->toFront(false);
+            mix_->toFront(false);
+        }
+    }
     if (words && composingOnPhone_) {
         composerBackdrop_.setBounds(visible);
         composerBackdrop_.toFront(false);
@@ -2497,6 +2644,8 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         const float curX = segX[static_cast<std::size_t>(focus)];
         offset = juce::jlimit(0.0f, needed - natural, curX - natural * 0.3f);
     }
+    talkSegX_ = segX;
+    talkSegOffset_ = offset;
     g.saveState();
     g.reduceClipRegion(r);
     const float waveH = static_cast<float>(r.getHeight() - 20);
@@ -2616,6 +2765,16 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
         kitFocusCell_ = kitCellAt_(pt);
         repaint(wave_);
         return;
+    }
+    if (currentMode() == Mode::Talk && !kitScene() && wave_.contains(pt) && talkSegX_.size() > 1) {
+        // Tap a word on the waveform: the next pluck starts there (G26).
+        const float x = static_cast<float>(pt.x - wave_.getX()) + talkSegOffset_;
+        for (std::size_t i = 0; i + 1 < talkSegX_.size(); ++i)
+            if (x >= talkSegX_[i] && x < talkSegX_[i + 1]) {
+                processor_.cueSpoken(static_cast<int>(i));
+                repaint(card_);
+                return;
+            }
     }
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
     if (modeSwitch_.contains(pt)) {   // favourite tiles (were the Sing/Talk/Synth tabs)
@@ -2961,16 +3120,7 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
         return m == Pack::Mode::Sing ? "Sing" : m == Pack::Mode::Synth ? "Synth" : m == Pack::Mode::Kit ? "Kits" : "Talk"; };
     auto colourOf = [](Pack::Mode m) {
         return m == Pack::Mode::Sing ? P::sing() : m == Pack::Mode::Synth ? P::synth() : m == Pack::Mode::Kit ? P::kit() : P::talk(); };
-    // What a kit is, on its badge: Drums, Instrument, or Sounds (effects, voices).
-    // v2 kits say (kitType); older ones count: mostly pitched sounds = an instrument.
-    auto kitBadge = [](const Pack& p) -> juce::String {
-        const auto t = p.kitType();
-        if (t == "drums") return "Drums";
-        if (t == "melodic") return "Instrument";
-        std::size_t pitched = 0;
-        for (const auto& k : p.sounds) if (k.followPitch) ++pitched;
-        return !p.sounds.empty() && pitched * 2 > p.sounds.size() ? "Instrument" : "Sounds";
-    };
+    auto kitBadge = [](const Pack& p) { return kitBadgeOf(p); };
     // Kits list manifests only; they get their audio when picked.
     auto pick = [this](Pack p) {
         if (p.mode == Pack::Mode::Kit && p.file.existsAsFile()) {
@@ -3000,7 +3150,9 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
             if (auto* tags = p.extra.getProperty("tags", {}).getArray())
                 for (const auto& t : *tags) e.search << " " << t.toString();
         }
-        e.colour = colourOf(p.mode); e.mine = mine; e.current = !curId.empty() && p.id == curId;
+        e.group = soundGroupOf(e.kind, e.badge, {});
+        e.colour = e.group != SoundGroup::None ? familyColour(e.group) : colourOf(p.mode);
+        e.mine = mine; e.current = !curId.empty() && p.id == curId;
         e.key = juce::String(p.id);
         e.pick = withRecent(e.key, [pick, p] { pick(p); });
         e.canFavourite = e.key.isNotEmpty();
@@ -3033,6 +3185,19 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
         p.vowelMask = 0x1f; p.mix = singMix; p.sensitivityDb = -32.0f;
         add(builtIn(p), "Sung voice", false);
     }
+    // Trigger-level test kits (G26): Mighty Man four times, only the trigger
+    // level differs (6 dB apart), to find what level feels like the synth.
+    for (std::size_t i = 0; i < singVoices.size(); ++i) {
+        if (singVoices[i] != "Mighty Man") continue;
+        for (const float db : {-32.0f, -38.0f, -44.0f, -50.0f}) {
+            Pack p; p.mode = Pack::Mode::Sing;
+            p.name = "Mighty Man " + std::to_string(static_cast<int>(db)) + " dB (test)";
+            p.voiceIndex = static_cast<int>(i); p.voiceLabel = singVoices[i];
+            p.vowelMask = 0x1f; p.mix = singMix; p.sensitivityDb = db;
+            add(builtIn(p), juce::String::fromUTF8("Trigger test \xc2\xb7 same voice, triggers at ")
+                                + juce::String(static_cast<int>(db)) + " dB", false);
+        }
+    }
     for (auto p : builtInKits()) {
         p.builtIn = true;
         add(p, p.author.empty() ? juce::String("Sounds on notes")
@@ -3051,6 +3216,7 @@ std::vector<SimpleView::SoundEntry> SimpleView::soundEntries_() {
         e.name = std::move(name); e.detail = std::move(detail); e.colour = P::muted(); e.pick = std::move(f);
         if (key.isNotEmpty()) {   // Type it / Ask the AI can be favourites (Talk tiles)
             e.key = key; e.canFavourite = true; e.tileName = tileName; e.tileKind = "Talk"; e.colour = P::talk();
+            e.group = SoundGroup::Voices;
             e.pick = withRecent(key, e.pick);
         }
         out.push_back(std::move(e));
@@ -3143,8 +3309,13 @@ void SimpleView::paintFavourites_(juce::Graphics& g) {
         g.setColour(on ? e.colour.withAlpha(0.20f) : P::surface()); g.fillRoundedRectangle(bf, 12.0f);
         g.setColour(on ? e.colour : P::border()); g.drawRoundedRectangle(bf, 12.0f, on ? 1.5f : 1.0f);
         auto t = b.reduced(10, 7);
-        g.setColour(e.colour); g.setFont(font(10.0f, true));
-        g.drawText((e.badge.isNotEmpty() ? e.badge : e.kind.isNotEmpty() ? e.kind : e.tileKind).toUpperCase(), t.removeFromTop(14), juce::Justification::centredLeft);
+        {
+            auto top = t.removeFromTop(14);
+            drawFamilyIcon(g, top.removeFromLeft(12).toFloat(), e.group, e.colour);
+            if (e.group != SoundGroup::None) top.removeFromLeft(5);
+            g.setColour(e.colour); g.setFont(font(10.0f, true));
+            g.drawText((e.badge.isNotEmpty() ? e.badge : e.kind.isNotEmpty() ? e.kind : e.tileKind).toUpperCase(), top, juce::Justification::centredLeft);
+        }
         g.setColour(on ? P::text() : P::text2()); g.setFont(font(13.5f, true));
         g.drawFittedText(e.tileName.isNotEmpty() ? e.tileName : e.name, t, juce::Justification::centredLeft, 1, 0.85f);
     }

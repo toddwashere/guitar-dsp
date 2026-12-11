@@ -105,6 +105,22 @@ juce::StringArray AppPreferences::favouriteSounds() const {
 void AppPreferences::setFavouriteSounds(const juce::StringArray& keys) {
     xml_.setAttribute("favourite_sounds", keys.joinIntoString("\n")); save();
 }
+bool AppPreferences::keepScreenOn() const {
+    return xml_.getBoolAttribute("keep_screen_on", true);
+}
+void AppPreferences::setKeepScreenOn(bool b) {
+    xml_.setAttribute("keep_screen_on", b);
+    save();
+}
+
+bool AppPreferences::adaptiveTrigger() const {
+    return xml_.getBoolAttribute("adaptive_trigger", false);
+}
+void AppPreferences::setAdaptiveTrigger(bool b) {
+    xml_.setAttribute("adaptive_trigger", b);
+    save();
+}
+
 bool AppPreferences::feedbackAutoMute() const {
     return xml_.getBoolAttribute("feedback_auto_mute", true);
 }

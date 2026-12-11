@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SoundGroups.h"
+
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include <array>
@@ -52,10 +54,12 @@ public:
         juce::File   previewFile;          // kit with a listening demo (▶︎ on its row); empty = none
         juce::String search;               // more words search matches (category, tags)
         juce::String badge;                // badge text when not `kind` (kits: Drums / Instrument / Sounds)
+        SoundGroup group = SoundGroup::None;   // Instruments / Voices / Effects (G26)
+        bool header = false;               // a section header row in the Sounds list
     };
 
     // QA demo: open the Sounds list with a search and filter chip (0 All, 1 ★,
-    // 2 Sing, 3 Talk, 4 Synth, 5 Kits, 6 Mine); empty search and chip < 0 closes it.
+    // 2 Instruments, 3 Voices, 4 Effects, 5 Mine); empty search and chip < 0 closes it.
     void showSoundsForDemo(const juce::String& search, int chip);
     void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i
     juce::String favouriteNameForDemo(int i) const;
@@ -79,10 +83,15 @@ public:
         static juce::Colour muted()   { return juce::Colour(0xff9aa0aa); }
         static juce::Colour dim()     { return juce::Colour(0xff6f7682); }
         static juce::Colour meter()   { return juce::Colour(0xff7fe0a0); }
-        static juce::Colour sing()    { return juce::Colour(0xff2fd3b5); }
-        static juce::Colour talk()    { return juce::Colour(0xff3eafff); }
-        static juce::Colour synth()   { return juce::Colour(0xffff9a3c); }
-        static juce::Colour kit()     { return juce::Colour(0xffc792ff); }   // Speak Kits (sounds on notes)
+        // One colour per family of sounds (G26): Voices orange (Sing, Talk),
+        // Instruments teal (Synth, melodic and drum kits), Effects purple.
+        static juce::Colour voice()      { return juce::Colour(0xffff9a3c); }
+        static juce::Colour instrument() { return juce::Colour(0xff2fd3b5); }
+        static juce::Colour effect()     { return juce::Colour(0xffc792ff); }
+        static juce::Colour sing()    { return voice(); }
+        static juce::Colour talk()    { return voice(); }
+        static juce::Colour synth()   { return instrument(); }
+        static juce::Colour kit()     { return effect(); }   // Speak Kits (sounds on notes)
         static juce::Colour danger()  { return juce::Colour(0xffff7a70); }
         static juce::Colour star()    { return juce::Colour(0xffffd257); }
     };
@@ -187,6 +196,10 @@ private:
     std::unique_ptr<VolumeDrop> volumeDrop_;
     std::unique_ptr<class SafetyBanner> safetyBanner_;
     std::unique_ptr<NavButton> prevSound_, nextSound_;
+    // Talk waveform slice edges (x in the wave, before scrolling) from the
+    // last paint, for tap-to-seek (G26).
+    std::vector<float> talkSegX_;
+    float talkSegOffset_ = 0.0f;
     // Trigger meter state (G26).
     unsigned triggerSeen_ = 0;
     juce::uint32 triggerHitAt_ = 0, nearMissAt_ = 0, trigHoldAt_ = 0;
@@ -215,6 +228,12 @@ private:
     struct ComposerBackdrop : juce::Component {
         void paint(juce::Graphics& g) override { g.fillAll(Palette::bg()); }
     } composerBackdrop_;
+    // iPhone: the recorder + Sensitivity dock pinned to the screen's bottom
+    // edge while the page scrolls (G26). Paints the page colour and the card.
+    struct DockBackdrop : juce::Component {
+        juce::Rectangle<int> card;   // the Sensitivity card, in this component
+        void paint(juce::Graphics& g) override;
+    } dockBackdrop_;
     juce::Rectangle<int> phoneVisibleArea_;
     bool composingOnPhone_ = false;
 #endif

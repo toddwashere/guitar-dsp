@@ -783,6 +783,7 @@ void PluginProcessor::prepareToPlay(double sampleRate, int samplesPerBlock) {
     log::info("prepareToPlay sr=" + juce::String(sampleRate, 1)
               + " block=" + juce::String(samplesPerBlock));
     graph_.prepare(sampleRate, samplesPerBlock);
+    graph_.setOnsetAdaptive(prefs_ != nullptr && prefs_->adaptiveTrigger());   // G26
     micCapture_.prepare(sampleRate, 1);
     monoScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
     rawScratch_.assign(static_cast<std::size_t>(samplesPerBlock), 0.0f);
