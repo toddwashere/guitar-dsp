@@ -609,6 +609,8 @@ public:
     SettingsOverlay(PluginProcessor& p, std::function<void()> openClassic, std::function<void()> close)
         : p_(p), openClassic_(std::move(openClassic)), close_(std::move(close)) {
         setWantsKeyboardFocus(true);
+        content_.addAndMakeVisible(welcomeBtn_);
+        welcomeBtn_.onClick = [this] { if (onShowWelcome) onShowWelcome(); };
         addToggle(limiter_, "Ear-safe limiter", p_.limiterEnabled(),
                   [this](bool on) { p_.setLimiterEnabled(on); });
         addToggle(midi_, "Use a MIDI foot controller (after restart)", p_.appPreferences().midiEnabled(),
@@ -727,6 +729,9 @@ public:
         export_.setBounds(r.removeFromTop(44).removeFromLeft(200).reduced(0, 4));
         ratingsNote_ = r.removeFromTop(20);
         r.removeFromTop(18);
+        helpLabel_ = r.removeFromTop(20);
+        welcomeBtn_.setBounds(r.removeFromTop(44).removeFromLeft(240).reduced(0, 4));
+        r.removeFromTop(18);
         sectionLabel_ = r.removeFromTop(20);
         limiter_.setBounds(r.removeFromTop(44));
         midi_.setBounds(r.removeFromTop(44));
@@ -778,6 +783,7 @@ private:
     void paintContent(juce::Graphics& g) {
         g.setFont(font(12.0f, true)); g.setColour(P::muted());
         g.drawText("YOUR RATINGS", ratingsLabel_, juce::Justification::centredLeft);
+        g.drawText("HELP", helpLabel_, juce::Justification::centredLeft);
         g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
         {
             const int n = ratedCount_;
@@ -911,6 +917,11 @@ private:
     StatusLine apple_, claude_, ollama_;
     juce::TextButton classic_ {"Full plugin screen"}, licence_ {"Read content licence"}, done_ {"Done"};
     juce::TextButton export_ {juce::String::fromUTF8("Export ratings\xe2\x80\xa6")};
+    juce::TextButton welcomeBtn_ {"Show the welcome cards"};
+    juce::Rectangle<int> helpLabel_;
+public:
+    std::function<void()> onShowWelcome;
+private:
     juce::ScopedMessageBox shareBox_;
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::Rectangle<int> ratingsLabel_, ratingsNote_;
@@ -1072,6 +1083,126 @@ private:
     PluginProcessor& p_;
     bool onChip_ = false;
 };
+
+// First run (G25b), cut to the bone: three cards, one line each, Skip any time.
+// 1 headphones in, 2 plug in, 3 pluck (a live meter; turns to "Got it").
+class SimpleView::WelcomeOverlay : public juce::Component, private juce::Timer {
+public:
+    WelcomeOverlay(PluginProcessor& p, std::function<void()> done) : p_(p), done_(std::move(done)) {
+        setWantsKeyboardFocus(true);
+        setTitle("Welcome");
+    }
+    void start() { card_ = 0; heard_ = false; level_ = 0.0f; startTimerHz(30); setVisible(true); toFront(true); repaint(); }
+    void paint(juce::Graphics& g) override {
+        g.fillAll(P::bg().withAlpha(0.94f));
+        const auto panel = panel_();
+        roundedPanel(g, panel, 20.0f, P::surface(), P::border());
+        auto r = panel.reduced(24, 22);
+        auto dots = r.removeFromTop(10).withSizeKeepingCentre(54, 10);   // which card
+        for (int i = 0; i < 3; ++i) {
+            g.setColour(i == card_ ? P::talk() : P::border2());
+            g.fillEllipse(static_cast<float>(dots.getX() + i * 22), static_cast<float>(dots.getY()), 10.0f, 10.0f);
+        }
+        r.removeFromTop(16);
+        drawIcon_(g, r.removeFromTop(110).toFloat().withSizeKeepingCentre(110.0f, 110.0f));
+        r.removeFromTop(14);
+        static const char* titles[3] = {"Headphones in", "Plug in your guitar", "Pluck a string"};
+        juce::String title = titles[card_], line;
+        if (card_ == 0) line = "So the mic doesn't hear the speaker.";
+        else if (card_ == 1) line = "Through an audio interface or adapter.";
+        else line = heard_ ? juce::String("You're set.") : juce::String("Watch the meter move.");
+        if (card_ == 2 && heard_) title = "Got it";
+        g.setColour(P::text()); g.setFont(font(26.0f, true));
+        g.drawFittedText(title, r.removeFromTop(36), juce::Justification::centred, 1);
+        g.setColour(P::text2()); g.setFont(font(15.0f));
+        g.drawFittedText(line, r.removeFromTop(24), juce::Justification::centred, 1, 0.85f);
+        const auto [skip, next] = buttons_();
+        g.setColour(P::muted()); g.setFont(font(15.0f));
+        if (card_ < 2) g.drawText("Skip", skip, juce::Justification::centred);
+        roundedPanel(g, next, 12.0f, P::talk(), P::talk());
+        g.setColour(P::bg()); g.setFont(font(16.0f, true));
+        g.drawText(card_ < 2 ? "Next" : "Start playing", next, juce::Justification::centred);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!tap::isTap(e)) return;
+        const auto [skip, next] = buttons_();
+        if (next.contains(e.getPosition())) advance_();
+        else if (card_ < 2 && skip.contains(e.getPosition())) finish_();
+    }
+    bool keyPressed(const juce::KeyPress& k) override {
+        if (k == juce::KeyPress::escapeKey) { finish_(); return true; }
+        if (k == juce::KeyPress::returnKey || k == juce::KeyPress::spaceKey) { advance_(); return true; }
+        return false;
+    }
+private:
+    juce::Rectangle<int> panel_() const {
+        const int w = std::min(340, getWidth() - 32), h = std::min(380, getHeight() - 32);
+        return getLocalBounds().withSizeKeepingCentre(w, h);
+    }
+    std::pair<juce::Rectangle<int>, juce::Rectangle<int>> buttons_() const {
+        auto row = panel_().reduced(24, 22).removeFromBottom(48);
+        auto skip = row.removeFromLeft(90);
+        return {skip, row.withTrimmedLeft(10)};
+    }
+    void advance_() { if (card_ < 2) { ++card_; repaint(); } else finish_(); }
+    void finish_() { stopTimer(); setVisible(false); if (done_) done_(); }
+    void timerCallback() override {
+        if (card_ != 2) return;
+        const float pk = p_.getInputPeak();
+        level_ = std::max(pk, level_ * 0.85f);
+        if (juce::Decibels::gainToDecibels(pk, -100.0f) > -40.0f) heard_ = true;
+        repaint();
+    }
+    void drawIcon_(juce::Graphics& g, juce::Rectangle<float> b) {
+        g.setColour(P::talk());
+        const juce::PathStrokeType stroke(5.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        const float cx = b.getCentreX(), cy = b.getCentreY();
+        if (card_ == 0) {   // headphones
+            juce::Path band;
+            band.addCentredArc(cx, cy + 8.0f, 40.0f, 40.0f, 0.0f,
+                               -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
+            g.strokePath(band, stroke);
+            g.fillRoundedRectangle(cx - 50.0f, cy + 4.0f, 18.0f, 34.0f, 6.0f);
+            g.fillRoundedRectangle(cx + 32.0f, cy + 4.0f, 18.0f, 34.0f, 6.0f);
+        } else if (card_ == 1) {   // a jack plug and its cable
+            g.fillRoundedRectangle(cx - 12.0f, cy - 6.0f, 24.0f, 40.0f, 5.0f);
+            g.fillRect(cx - 4.0f, cy - 34.0f, 8.0f, 28.0f);
+            g.fillEllipse(cx - 5.0f, cy - 44.0f, 10.0f, 12.0f);
+            juce::Path cable; cable.startNewSubPath(cx, cy + 34.0f);
+            cable.cubicTo(cx, cy + 54.0f, cx - 40.0f, cy + 40.0f, cx - 48.0f, cy + 56.0f);
+            g.strokePath(cable, stroke);
+        } else {   // a string that wobbles with the input, and the input meter
+            const float y = cy - 14.0f, wob = 14.0f * std::min(1.0f, level_ * 8.0f);
+            juce::Path s; s.startNewSubPath(b.getX(), y);
+            s.quadraticTo(cx, y + wob * 2.0f, b.getRight(), y);
+            g.strokePath(s, juce::PathStrokeType(3.0f));
+            auto m = juce::Rectangle<float>(b.getX(), cy + 26.0f, b.getWidth(), 10.0f);
+            g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(m, 5.0f);
+            const float db = juce::Decibels::gainToDecibels(level_, -60.0f);
+            g.setColour(heard_ ? P::meter() : P::talk());
+            g.fillRoundedRectangle(m.withWidth(m.getWidth() * juce::jlimit(0.0f, 1.0f, (db + 60.0f) / 60.0f)), 5.0f);
+        }
+    }
+    PluginProcessor& p_;
+    std::function<void()> done_;
+    int card_ = 0;
+    bool heard_ = false;
+    float level_ = 0.0f;
+};
+
+void SimpleView::showWelcome_() {
+    if (welcome_ == nullptr) {
+        welcome_ = std::make_unique<WelcomeOverlay>(processor_, [this] {
+            processor_.appPreferences().setWelcomeSeen(true);
+            resized();
+        });
+        addChildComponent(*welcome_);
+    }
+    if (settings_ != nullptr) settings_->setVisible(false);
+    welcome_->start();
+    resized();
+    welcome_->grabKeyboardFocus();
+}
 
 bool SimpleView::talkBoxShown_() const {
     return currentMode() == Mode::Synth
@@ -1692,6 +1823,7 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     settings_ = std::make_unique<SettingsOverlay>(processor_,
         [this] { settings_->setVisible(false); if (onOpenClassic_) onOpenClassic_(); },
         [this] { settings_->setVisible(false); });
+    settings_->onShowWelcome = [this] { showWelcome_(); };
     addChildComponent(*settings_);
 
     editSlices_ = std::make_unique<EditSlicesView>(processor_, [this] { editSlices_->setVisible(false); repaint(); });
@@ -1826,6 +1958,12 @@ void SimpleView::timerCallback() {
         KitInbox::doneWith(f);
     }
     if (!soundsLoaded_) { soundsLoaded_ = true; refreshSounds_(); }   // favourite tiles
+    if (!welcomeChecked_ && isShowing()) {   // first run (G25b): the welcome cards, never inside a host
+        welcomeChecked_ = true;
+        if (processor_.wrapperType == juce::AudioProcessor::wrapperType_Standalone
+            && !processor_.appPreferences().welcomeSeen())
+            showWelcome_();
+    }
     {   // The synth sound changed (tap, pack, host): the talk box pad comes or goes.
         const int ss = static_cast<int>(processor_.synthSettingsFromParams().sound);
         if (ss != lastSynthSound_) { lastSynthSound_ = ss; resized(); }
@@ -2072,6 +2210,7 @@ void SimpleView::resized() {
 #endif
     if (settings_ != nullptr) settings_->setBounds(visible);
     if (rate_ != nullptr) rate_->setBounds(visible);
+    if (welcome_ != nullptr) welcome_->setBounds(visible);
     if (kitBrowser_ != nullptr) kitBrowser_->setBounds(visible);
     if (editSlices_ != nullptr) editSlices_->setBounds(visible);
     if (kitEditor_ != nullptr) kitEditor_->setBounds(visible);
@@ -2732,7 +2871,8 @@ void SimpleView::mouseWheelMove(const juce::MouseEvent& e, const juce::MouseWhee
 
 bool SimpleView::anyOverlayOpen_() const {
     return (settings_ != nullptr && settings_->isVisible()) || (rate_ != nullptr && rate_->isVisible()) || (kitBrowser_ != nullptr && kitBrowser_->isVisible())
-        || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible());
+        || (editSlices_ != nullptr && editSlices_->isVisible()) || (kitEditor_ != nullptr && kitEditor_->isVisible())
+        || (welcome_ != nullptr && welcome_->isVisible());
 }
 
 bool SimpleView::talkWaveDown_() const {

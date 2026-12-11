@@ -82,7 +82,11 @@ G25a:
 - [ ] 6. Full local CI; iPhone and Mac tested by hand (speaker, wired headphones, USB-C headphones, interface, Bluetooth, plugging and unplugging during play).
 
 G25b:
-- [ ] 7. Onboarding flow with mic permission and level check; Settings > Help to re-open it.
+- [x] 7. Onboarding flow with mic permission and level check; Settings > Help to re-open it.
+  Built 2026-12-11, cut to the bone per Todd: three cards (Headphones in · Plug in your guitar · Pluck a
+  string, with a live meter that turns to "Got it"), Skip on each, standalone only, once
+  (`welcome_seen`); Settings > Help > "Show the welcome cards". The Mac mic permission was already
+  handled by the wait window before the first launch (515de78); iOS asks on its own.
 
 ## Acceptance criteria
 

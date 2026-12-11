@@ -93,6 +93,9 @@ public:
     // iPhone: keep the screen awake while the app is open (G26). Default on.
     bool              keepScreenOn() const;
     void              setKeepScreenOn(bool);
+    // The three welcome cards (G25b) were seen or skipped. Default false.
+    bool              welcomeSeen() const;
+    void              setWelcomeSeen(bool);
     void              setBluetoothNoteSeen(const juce::StringArray&);
 
     static juce::File defaultPath();    // ~/Library/.../settings.xml

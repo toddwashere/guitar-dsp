@@ -162,6 +162,13 @@ juce::String AppPreferences::installId() {
     if (! xml_.hasAttribute("install_id")) { xml_.setAttribute("install_id", juce::Uuid().toDashedString()); save(); }
     return xml_.getStringAttribute("install_id");
 }
+bool AppPreferences::welcomeSeen() const {
+    return xml_.getBoolAttribute("welcome_seen", false);
+}
+void AppPreferences::setWelcomeSeen(bool b) {
+    xml_.setAttribute("welcome_seen", b);
+    save();
+}
 bool AppPreferences::keepScreenOn() const {
     return xml_.getBoolAttribute("keep_screen_on", true);
 }

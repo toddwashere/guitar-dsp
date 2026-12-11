@@ -109,6 +109,7 @@ public:
     class SettingsOverlay;
     class RateOverlay;
     class TalkPad;
+    class WelcomeOverlay;
     void showRate_();                  // rate the current sound (more menu)
 
 private:
@@ -228,7 +229,10 @@ private:
     std::array<std::unique_ptr<LabeledSlider>, 7> synthSliders_;
     std::unique_ptr<SettingsOverlay> settings_;
     std::unique_ptr<RateOverlay> rate_;
-    std::unique_ptr<TalkPad> talkPad_;          // talk box mouth (G12a), in the card's wave area
+    std::unique_ptr<TalkPad> talkPad_;
+    std::unique_ptr<WelcomeOverlay> welcome_;   // first-run cards (G25b), standalone only
+    void showWelcome_();
+    bool welcomeChecked_ = false;          // talk box mouth (G12a), in the card's wave area
     bool talkBoxShown_() const;                 // Synth mode with the Talk Box sound
     int lastSynthSound_ = -1;                   // re-lay out when the synth sound changes
     std::unique_ptr<EditSlicesView> editSlices_;

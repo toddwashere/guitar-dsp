@@ -202,3 +202,17 @@ TEST_CASE("AppPreferences: two instances on one file keep each other's ratings",
     CHECK(standalone.soundRatings().size() == 2);                    // export sees both
     tmp.deleteFile();
 }
+
+TEST_CASE("AppPreferences: welcome cards unseen on a fresh install, then remembered",
+          "[ai][prefs][welcome]") {
+    auto tmp = tempPrefsPath("prefs_welcome.xml");
+    tmp.deleteFile();
+    {
+        AppPreferences p{tmp};
+        REQUIRE(p.welcomeSeen() == false);
+        p.setWelcomeSeen(true);
+    }
+    AppPreferences p2{tmp};
+    REQUIRE(p2.welcomeSeen() == true);
+    tmp.deleteFile();
+}
