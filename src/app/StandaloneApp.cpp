@@ -122,6 +122,12 @@ private:
         // Looked up each time: "Reset to default state" replaces the processor.
         feedbackSafety_ = std::make_unique<FeedbackSafety>(
             [holder] { return dynamic_cast<PluginProcessor*>(holder->processor.get()); }, holder->deviceManager);
+#if JUCE_IOS
+        // Keep the screen awake while playing (G26, Settings); the sound itself
+        // keeps running when the phone locks (background audio, CMakeLists).
+        if (auto* p = dynamic_cast<PluginProcessor*>(holder->processor.get()))
+            juce::Desktop::getInstance().setScreenSaverEnabled(!p->appPreferences().keepScreenOn());
+#endif
     }
 
     // Developer check (TalkDemo.h): GUITAR_SPEAK_TALK_DEMO=<folder>.

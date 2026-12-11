@@ -67,6 +67,11 @@ std::string AssetLocator::kitsDirectory() {
     return root.empty() ? std::string() : root + "/kits";
 }
 
+std::string AssetLocator::demoTakeDirectory() {
+    const auto root = assetsRoot();
+    return root.empty() ? std::string() : root + "/demo/riff";
+}
+
 std::string AssetLocator::midiDirectory() {
     const auto root = assetsRoot();
     if (root.empty()) return {};

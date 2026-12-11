@@ -13,6 +13,7 @@ class AssetLocator {
 public:
     static std::string scenesDirectory();
     static std::string kitsDirectory();      // bundled starter Speak Kits (.gspeak)
+    static std::string demoTakeDirectory();  // bundled demo riff for the recorder bar (assets/demo/riff)
     static std::string midiDirectory();
     static std::string ttsDirectory();
 

@@ -15,7 +15,10 @@ if(GUITAR_DSP_IOS)
         IPHONE_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         IPAD_SCREEN_ORIENTATIONS UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         STATUS_BAR_HIDDEN TRUE
-        FILE_SHARING_ENABLED TRUE)   # Documents (kits) visible in the Files app
+        FILE_SHARING_ENABLED TRUE    # Documents (kits) visible in the Files app
+        # Keep playing when the phone locks or the screen turns off (G26):
+        # UIBackgroundModes audio, like other guitar-amp apps.
+        BACKGROUND_AUDIO_ENABLED TRUE)
 else()
     set(GUITAR_DSP_FORMATS Standalone AU)
     set(GUITAR_DSP_BUNDLE_ID com.toddbfisher.guitarspeak)
@@ -165,7 +168,7 @@ if(GUITAR_DSP_IOS)
     set(_ios_assets "${CMAKE_BINARY_DIR}/ios-bundle/assets")
     set(_prebake_source "${CMAKE_SOURCE_DIR}/prebake")
     file(REMOVE_RECURSE "${_ios_assets}")
-    foreach(_dir scenes midi personas tts clips kits legal)
+    foreach(_dir scenes midi personas tts clips kits legal demo)
         if(EXISTS "${GUITAR_DSP_ASSETS_SRC}/${_dir}")
             file(COPY "${GUITAR_DSP_ASSETS_SRC}/${_dir}" DESTINATION "${_ios_assets}")
         endif()

@@ -1,4 +1,5 @@
 #include "CaptureBar.h"
+#include "AssetLocator.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 
@@ -322,7 +323,15 @@ void CaptureBar::resized() {
     timeArea_ = r;
 }
 
-void CaptureBar::timerCallback() { refresh(); }
+void CaptureBar::timerCallback() {
+    if (!demoDone_) {   // first time with nothing recorded: load the demo riff (G26)
+        if (processor_.captureLengthSamples() > 0 || processor_.captureIsRecording() || processor_.captureArmState() != 0)
+            demoDone_ = true;
+        else
+            demoDone_ = loadDemo_();
+    }
+    refresh();
+}
 
 void CaptureBar::refresh() {
     updatePeaks();
@@ -609,6 +618,23 @@ void CaptureBar::openRecording() {
         safe->recordedWith_ = f.getFileNameWithoutExtension();
         safe->refresh();
     });
+}
+
+// With nothing recorded yet, the bar holds a demo riff (assets/demo/riff) so
+// every sound can be heard without a guitar plugged in (G26). It plays
+// through the current sound; record over it any time.
+bool CaptureBar::loadDemo_() {
+    const auto dir = juce::File(AssetLocator::demoTakeDirectory());
+    double sr = 48000.0;
+    auto dry = readMono(dir.getChildFile("guitar.wav"), sr);
+    if (dry.empty()) return true;                                   // no demo shipped: stop trying
+    if (!processor_.captureLoad(std::move(dry), {}, sr)) return false;   // audio not running yet
+    const auto json = juce::JSON::parse(dir.getChildFile("take.json"));
+    recordedWith_ = json.getProperty("recordedWith", juce::String("Demo riff")).toString();
+    currentFolder_ = juce::File();   // never write region changes into the app bundle
+    processor_.captureSetPlayback(PB::ThroughCurrent);
+    refresh();
+    return true;
 }
 
 } // namespace guitar_dsp::app

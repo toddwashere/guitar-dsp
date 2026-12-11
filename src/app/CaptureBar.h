@@ -66,6 +66,8 @@ private:
     void openSaved(const juce::File& folder);
     void saveToLibrary();
     void saveRegion();                   // the handles' positions, into the take's take.json
+    bool loadDemo_();                    // the bundled demo riff (G26); false = try again later
+    bool demoDone_ = false;
     juce::File currentFolder_;           // where the current take is saved (if it is)
     void updatePeaks();
     void seekTo(int x);
