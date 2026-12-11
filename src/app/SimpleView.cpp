@@ -2441,7 +2441,7 @@ bool SimpleView::anyOverlayOpen_() const {
 }
 
 bool SimpleView::talkWaveDown_() const {
-    return currentMode() == Mode::Talk && !kitScene() && !talkSegX_.empty();
+    return talkPressOnWave_;   // set in mouseDown, cleared on release
 }
 
 void SimpleView::mouseDrag(const juce::MouseEvent& e) {
@@ -2466,8 +2466,14 @@ void SimpleView::mouseUp(const juce::MouseEvent& e) {
     const int dx = e.getDistanceFromDragStartX(), dy = e.getDistanceFromDragStartY();
     if (talkWaveDown_() && wave_.contains(e.getMouseDownPosition())) {
         const bool moved = talkDragging_ || std::abs(dx) > 6 || std::abs(dy) > 6;   // a scroll (either way), not a tap
+        const bool scrolled = talkDragging_ && talkSegMax_ > 0.0f;
         talkDragging_ = false;
-        if (moved) return;
+        talkPressOnWave_ = false;
+        if (scrolled) return;
+        if (moved) {   // nothing to scroll: a sideways swipe here still changes the sound
+            if (std::abs(dx) > 70 && std::abs(dx) > 2 * std::abs(dy)) stepSound_(dx < 0 ? +1 : -1);
+            return;
+        }
         // Tap a word on the waveform: the next pluck starts there (G26).
         const float x = static_cast<float>(e.getMouseDownX() - wave_.getX()) + talkSegOffset_;
         for (std::size_t i = 0; i + 1 < talkSegX_.size(); ++i)
@@ -2620,6 +2626,7 @@ void SimpleView::paintTalkWave(juce::Graphics& g, juce::Rectangle<int> r) {
         g.drawText("Type some words and press Say it", r, juce::Justification::centred);
         return;
     }
+    if (clip.get() != talkClipSeen_) { talkClipSeen_ = clip.get(); talkManualOffset_ = -1.0f; }   // a new phrase starts unscrolled
     // Segments: v2 syllables, else v1 syllables, else words.
     struct Seg { std::size_t a, b; juce::String label; };
     std::vector<Seg> segs;
@@ -2833,6 +2840,7 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
         // The Talk waveform: a tap picks a word (on release), a drag scrolls it.
         talkDragFrom_ = talkSegOffset_;
         talkDragging_ = false;
+        talkPressOnWave_ = true;
         return;
     }
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }

@@ -207,6 +207,8 @@ private:
     bool  talkWaveDown_() const;   // the current press started on the Talk waveform
     bool  anyOverlayOpen_() const; // Settings, Sounds, slice or kit editor showing
     bool  overlayWasOpen_ = false;
+    bool  talkPressOnWave_ = false;  // this press began on the Talk waveform
+    const void* talkClipSeen_ = nullptr;   // the phrase the manual scroll belongs to (identity only)
     juce::Rectangle<int> latencyRect_;   // the "· 11 ms" delay readout (G26)
     // Trigger meter state (G26).
     unsigned triggerSeen_ = 0;

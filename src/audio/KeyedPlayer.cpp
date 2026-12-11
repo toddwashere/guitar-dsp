@@ -231,6 +231,8 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
         active_ = want;
         for (auto& v : voices_) v = Voice{};   // old sounds may belong to the old map
         riffPos_ = 0;
+        riffLastStart_ = -1;
+        pendingOnsetSamples_ = -1;   // a pluck under the old kit doesn't carry over
         riffStep_.store(0, std::memory_order_relaxed);
         inUse_.store(active_, std::memory_order_release);
         guitarTarget_ = (active_ == nullptr || active_->unmapped == Unmapped::Guitar) ? 1.0f : 0.0f;
@@ -327,7 +329,7 @@ void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::si
             // What the tracker says right now is (mostly) the old note.
             staleNote_ = prevBlockMidi_ >= 0 ? prevBlockMidi_ : currentMidi_;
         }
-        if (!ring && pendingOnsetSamples_ >= 0) {
+        if (!ring && !riffKit && pendingOnsetSamples_ >= 0) {
             ++pendingOnsetSamples_;
             const bool steady = stableNote_ >= 0 && stableSamples_ >= stableNeed_;
             int note = -2;   // -2: keep waiting

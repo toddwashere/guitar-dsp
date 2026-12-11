@@ -57,7 +57,8 @@ public:
         bool  oneShot = false;      // drum kits: every hit rings out to its end (a crash under the
                                     // next kick); only choke groups and the voice limit cut sounds
         std::vector<int> riff;      // G26 "riff" kits: each pluck plays the next of these notes
-                                    // (MIDI), whatever was played; wraps at the end
+                                    // (MIDI), whatever was played; wraps at the end. Riff kits
+                                    // ignore letRing, glide and note changes; notes play out.
     };
 
     KeyedPlayer() = default;
