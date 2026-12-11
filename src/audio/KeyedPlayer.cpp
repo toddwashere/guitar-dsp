@@ -199,7 +199,32 @@ void KeyedPlayer::start_(int midi) noexcept {
     guitarTarget_ = unmappedGuitar ? 1.0f : 0.0f;
 }
 
+// The highest note a guitar plays is about E6 (24th fret, high E), plus a
+// bend: readings above that are noise from tapped strings or pick scrapes.
+namespace { constexpr int kMaxGuitarMidi = 90; constexpr float kMaxGuitarHz = 1500.0f; }
+
+// While gliding, follow small moves at once; believe a big jump (over 7
+// semitones) only once it has held for ~25 ms. A slide or a new note holds;
+// a tap's junk reading doesn't. 0 = no trustworthy pitch: hold where we are.
+float KeyedPlayer::steadyGlideHz_(float hz, std::size_t n) noexcept {
+    if (!(hz > 30.0f && hz < kMaxGuitarHz)) return 0.0f;
+    if (glideHz_ <= 0.0) { glideHz_ = hz; return hz; }
+    if (std::abs(12.0 * std::log2(hz / glideHz_)) <= 7.0) {
+        glideHz_ = hz; pendingHz_ = 0.0; pendingSamples_ = 0;
+        return hz;
+    }
+    if (pendingHz_ > 0.0 && std::abs(12.0 * std::log2(hz / pendingHz_)) < 1.0) pendingSamples_ += n;
+    else { pendingHz_ = hz; pendingSamples_ = n; }
+    if (static_cast<double>(pendingSamples_) >= sampleRate_ * 0.025) {
+        glideHz_ = hz; pendingHz_ = 0.0; pendingSamples_ = 0;
+        return hz;
+    }
+    return 0.0f;
+}
+
 void KeyedPlayer::process(const float* in, int detectedMidi, float* out, std::size_t n, float detectedHz) noexcept {
+    if (detectedMidi > kMaxGuitarMidi) detectedMidi = -1;   // noise, not a note (G26)
+    detectedHz = steadyGlideHz_(detectedHz, n);
     // Pick up a new map at block boundaries.
     const Map* want = want_.load(std::memory_order_acquire);
     if (want != active_) {

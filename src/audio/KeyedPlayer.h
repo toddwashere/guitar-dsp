@@ -110,6 +110,11 @@ private:
     bool sounding_(int midi) const noexcept;
 
     double sampleRate_ = 48000.0;
+    // Glide pitch guard (G26): tapped or muted strings give brief junk pitch
+    // readings; a pitch-following kit (theremin) would squeal up to them.
+    float steadyGlideHz_(float hz, std::size_t n) noexcept;
+    double glideHz_ = 0.0, pendingHz_ = 0.0;
+    std::size_t pendingSamples_ = 0;
     OnsetDetector onset_;
 
     // Map handoff.

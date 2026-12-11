@@ -241,3 +241,33 @@ TEST_CASE("KeyedPlayer v2: drum kits ring out; choke groups still cut", "[keyed]
     REQUIRE(choked.secondAt > 0);
     REQUIRE(tail(choked, 12.0, 40.0) < 1e-4);
 }
+
+TEST_CASE("KeyedPlayer v2: a glide kit ignores a tap's junk high pitch (theremin squeal, G26)", "[keyed][v2][glide]") {
+    auto m = loopMap(true);
+    m.glide = true;
+    auto run = [&](float junkHz) {
+        KeyedPlayer p; p.prepare(kSr, 256); p.setOnsetSensitivityDb(-32.0f); p.setMap(m);
+        const auto n = static_cast<std::size_t>(kSr * 2.0);
+        std::vector<float> in(n, 0.0f), out(n, 0.0f);
+        const auto start = static_cast<std::size_t>(kSr * 0.1);
+        for (std::size_t i = start; i < n; ++i) {
+            const double t = static_cast<double>(i - start) / kSr;
+            in[i] = static_cast<float>(0.4 * std::sin(2.0 * 3.141592653589793 * 440.0 * t) * std::exp(-t / 4.0));
+        }
+        const auto tapFrom = static_cast<std::size_t>(kSr * 1.0), tapTo = tapFrom + 512;   // ~10 ms of junk
+        for (std::size_t i = 0; i < n; i += 256) {
+            float hz = i >= start ? 440.0f : 0.0f;
+            if (i >= tapFrom && i < tapTo) hz = junkHz;
+            p.process(in.data() + i, i >= start ? 69 : -1, out.data() + i, std::min<std::size_t>(256, n - i), hz);
+        }
+        // Zero crossings in 1.0..1.2 s: the pitch it played right after the tap.
+        int zc = 0;
+        for (std::size_t i = tapFrom + 1; i < static_cast<std::size_t>(kSr * 1.2); ++i)
+            if ((out[i - 1] < 0.0f) != (out[i] < 0.0f)) ++zc;
+        return zc;
+    };
+    const int steady = run(440.0f);
+    REQUIRE(steady > 0);
+    CHECK(run(3000.0f) <= steady * 1.1);   // above the guitar's range: ignored
+    CHECK(run(1200.0f) <= steady * 1.1);   // in range but a brief jump: not believed
+}
