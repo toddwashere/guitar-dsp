@@ -702,6 +702,7 @@ public:
     // Each time Settings opens: fresh status, installed Ollama models.
     void visibilityChanged() override {
         if (!isVisible()) return;
+        ratedCount_ = static_cast<int>(p_.appPreferences().soundRatings().size());
         const auto* fs = p_.feedbackSafety();
         autoMute_.setVisible(fs != nullptr);
         if (fs != nullptr) autoMute_.setToggleState(fs->autoMuteEnabled(), juce::dontSendNotification);
@@ -779,7 +780,7 @@ private:
         g.drawText("YOUR RATINGS", ratingsLabel_, juce::Justification::centredLeft);
         g.drawText("OUTPUT AND PEDAL", sectionLabel_, juce::Justification::centredLeft);
         {
-            const auto n = static_cast<int>(p_.appPreferences().soundRatings().size());
+            const int n = ratedCount_;
             g.setFont(font(12.5f)); g.setColour(P::dim());
             g.drawText(n == 0 ? juce::String("Rate a sound from its ") + juce::String::fromUTF8("\xe2\x80\xa6") + " menu."
                               : juce::String(n) + (n == 1 ? " sound rated." : " sounds rated.") + " Export sends them as one file.",
@@ -880,7 +881,10 @@ private:
         const auto fileName = "Guitar Speak ratings " + juce::Time::getCurrentTime().formatted("%Y-%m-%d %H%M") + ".json";
 #if JUCE_IOS || JUCE_ANDROID
         auto f = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile(fileName);
-        f.replaceWithText(json);
+        if (!f.replaceWithText(json)) {
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Couldn't export", "The ratings file couldn't be written.");
+            return;
+        }
         shareBox_ = juce::ContentSharer::shareFilesScoped({ juce::URL(f) }, [](bool, const juce::String&) {}, this);
 #else
         chooser_ = std::make_unique<juce::FileChooser>("Save your ratings",
@@ -888,7 +892,9 @@ private:
         chooser_->launchAsync(juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
                               [json](const juce::FileChooser& fc) {
             const auto out = fc.getResult();
-            if (out != juce::File()) out.replaceWithText(json);
+            if (out != juce::File() && !out.replaceWithText(json))
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Couldn't export",
+                                                       "The ratings file couldn't be saved there.");
         });
 #endif
     }
@@ -908,6 +914,7 @@ private:
     juce::ScopedMessageBox shareBox_;
     std::unique_ptr<juce::FileChooser> chooser_;
     juce::Rectangle<int> ratingsLabel_, ratingsNote_;
+    int ratedCount_ = 0;
     juce::Rectangle<int> sectionLabel_, talkLabel_, advancedLabel_, classicNote_, aboutLabel_, licenceLabel_;
     juce::Rectangle<int> aiLabel_, aiNote_, firstLabel_, alsoLabel_, appleStatus_, claudeStatus_, ollamaStatus_;
 };
@@ -993,10 +1000,6 @@ std::vector<Pack> builtInKits() {
 }
 } // namespace
 
-// ---------------------------------------------------------------------------
-// KitBrowser: every sound in one scrolling list (Sing voices, Talk words and
-// Speak Kits, Synth presets, yours), with search and filter chips. Rows carry
-// a coloured type badge. Picking one switches to it and closes the list.
 // Rate the current sound (G26 batch 5, ratings phase 1): five stars and a
 // private note, saved on this device. Tap a star to set it, the same star
 // again to clear; Done or a tap outside saves and closes.
@@ -1010,6 +1013,7 @@ public:
         note_.setColour(juce::TextEditor::backgroundColourId, P::bg());
         note_.setColour(juce::TextEditor::outlineColourId, P::border2());
         note_.setColour(juce::TextEditor::textColourId, P::text());
+        note_.onEscapeKey = [this] { finish(); };
         addAndMakeVisible(note_);
         done_.setColour(juce::TextButton::buttonColourId, P::talk());
         done_.setColour(juce::TextButton::textColourOffId, P::bg());
@@ -1036,7 +1040,9 @@ public:
     }
     void resized() override {
         const int w = std::min(380, getWidth() - 32);
-        panel_ = juce::Rectangle<int>((getWidth() - w) / 2, 70, w, 250);
+        const int h = std::min(250, getHeight() - 16);           // landscape with the keyboard up
+        const int y = juce::jlimit(8, 70, getHeight() - h - 8);
+        panel_ = juce::Rectangle<int>((getWidth() - w) / 2, y, w, h);
         auto r = panel_.reduced(18, 14);
         title_ = r.removeFromTop(30);
         r.removeFromTop(6);
@@ -1074,6 +1080,10 @@ private:
     juce::TextButton done_ {"Done"};
 };
 
+// ---------------------------------------------------------------------------
+// KitBrowser: every sound in one scrolling list (Sing voices, Talk words and
+// Speak Kits, Synth presets, yours), with search and filter chips. Rows carry
+// a family icon. Picking one switches to it and closes the list.
 class SimpleView::KitBrowser : public juce::Component, private juce::ListBoxModel, private juce::Timer {
 public:
     using Entry = SoundEntry;

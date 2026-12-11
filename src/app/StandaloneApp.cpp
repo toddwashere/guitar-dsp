@@ -82,14 +82,23 @@ public:
         if (mic::status() == mic::Access::NotAsked && ! juce::Desktop::getInstance().getDisplays().displays.isEmpty()) {
             micWait_ = std::make_unique<MicWaitWindow>();
             std::weak_ptr<bool> alive = alive_;
-            mic::request([this, alive, commandLine](bool) {
+            mic::request([this, alive, commandLine](bool granted) {
                 if (alive.expired()) return;
                 micWait_ = nullptr;
                 startWithAudio_(commandLine);
+                if (! granted) explainMicOff_();
             });
             return;
         }
         startWithAudio_(commandLine);
+        if (mic::status() == mic::Access::Denied) explainMicOff_();
+    }
+
+    // Without the microphone the input is silent; say why instead of looking broken.
+    static void explainMicOff_() {
+        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "The microphone is off",
+            "Guitar Speak can't hear your guitar. Turn it on in System Settings > Privacy & Security > Microphone, "
+            "then reopen the app.");
     }
 
     void startWithAudio_(const juce::String& commandLine) {

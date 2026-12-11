@@ -60,7 +60,7 @@ public:
         int stars = 0;                     // your rating, 1-5 (0 = not rated)
     };
 
-    // QA demo: open the Sounds list with a search and filter chip (0 All, 1 ★,
+    // QA demo: open the Sounds list with a search and filter chip (0 All, 1 Favs (heart),
     // 2 Instruments, 3 Voices, 4 Effects, 5 Mine); empty search and chip < 0 closes it.
     void showSoundsForDemo(const juce::String& search, int chip);
     void tapFavouriteForDemo(int i);                 // QA demo: tap favourite tile i

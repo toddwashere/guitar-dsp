@@ -12,9 +12,26 @@ void AppPreferences::load() {
     if (auto parsed = juce::parseXML(path_)) xml_ = *parsed;
 }
 
-void AppPreferences::save() const {
+// Ratings are tester data: another instance (the AU in a DAW next to the
+// standalone) may have added some since we loaded. Every save keeps the
+// file's ratings, except a save that is itself a rating change, which
+// re-reads the file first (setSoundRating) and then writes its own.
+void AppPreferences::save(bool ownRatings) const {
     path_.getParentDirectory().createDirectory();
+    if (! ownRatings) {
+        if (auto disk = juce::parseXML(path_)) {
+            if (auto* ours = xml_.getChildByName("ratings")) xml_.removeChildElement(ours, true);
+            if (auto* theirs = disk->getChildByName("ratings")) xml_.addChildElement(new juce::XmlElement(*theirs));
+        }
+    }
     xml_.writeTo(path_);
+}
+
+void AppPreferences::reloadRatings() const {
+    if (auto disk = juce::parseXML(path_)) {
+        if (auto* ours = xml_.getChildByName("ratings")) xml_.removeChildElement(ours, true);
+        if (auto* theirs = disk->getChildByName("ratings")) xml_.addChildElement(new juce::XmlElement(*theirs));
+    }
 }
 
 std::string AppPreferences::anthropicApiKey() const {
@@ -106,6 +123,7 @@ void AppPreferences::setFavouriteSounds(const juce::StringArray& keys) {
     xml_.setAttribute("favourite_sounds", keys.joinIntoString("\n")); save();
 }
 std::vector<AppPreferences::SoundRating> AppPreferences::soundRatings() const {
+    reloadRatings();
     std::vector<SoundRating> out;
     if (auto* list = xml_.getChildByName("ratings"))
         for (auto* r : list->getChildWithTagNameIterator("rating"))
@@ -120,6 +138,7 @@ AppPreferences::SoundRating AppPreferences::soundRating(const juce::String& key)
 }
 void AppPreferences::setSoundRating(SoundRating r) {
     if (r.key.isEmpty()) return;
+    reloadRatings();
     auto* list = xml_.getChildByName("ratings");
     if (list == nullptr) list = xml_.createNewChildElement("ratings");
     juce::XmlElement* el = nullptr;
@@ -137,7 +156,7 @@ void AppPreferences::setSoundRating(SoundRating r) {
         el->setAttribute("note", r.note.trim());
         el->setAttribute("at", juce::Time::getCurrentTime().toISO8601(true));
     }
-    save();
+    save(true);
 }
 juce::String AppPreferences::installId() {
     if (! xml_.hasAttribute("install_id")) { xml_.setAttribute("install_id", juce::Uuid().toDashedString()); save(); }

@@ -185,3 +185,20 @@ TEST_CASE("AppPreferences: sound ratings persist, update, and clear", "[ai][pref
     CHECK(p2.soundRatings().size() == 2);
     tmp.deleteFile();
 }
+
+TEST_CASE("AppPreferences: two instances on one file keep each other's ratings", "[ai][prefs][ratings]") {
+    auto tmp = tempPrefsPath("prefs_ratings_two.xml");
+    tmp.deleteFile();
+    AppPreferences standalone{tmp};
+    AppPreferences plugin{tmp};
+    plugin.setSoundRating({"gs_a", "Banjo", "Kits", "from the AU", {}, 4});
+    standalone.setFavouriteSounds(juce::StringArray{"gs_x"});        // an unrelated save from a stale copy
+    standalone.setSoundRating({"gs_b", "Sitar", "Kits", "", {}, 3});
+    plugin.setKeepScreenOn(false);                                   // and another stale save the other way
+    AppPreferences fresh{tmp};
+    CHECK(fresh.soundRatings().size() == 2);
+    CHECK(fresh.soundRating("gs_a").note == "from the AU");
+    CHECK(fresh.soundRating("gs_b").stars == 3);
+    CHECK(standalone.soundRatings().size() == 2);                    // export sees both
+    tmp.deleteFile();
+}

@@ -99,7 +99,8 @@ public:
 
 private:
     void load();
-    void save() const;
+    void save(bool ownRatings = false) const;
+    void reloadRatings() const;   // take the file's ratings (another instance may have rated)
 
     juce::File                path_;
     mutable juce::XmlElement  xml_ {"GuitarSpeakPrefs"};
