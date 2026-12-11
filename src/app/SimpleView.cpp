@@ -272,8 +272,8 @@ void drawSpeakerIcon(juce::Graphics& g, juce::Rectangle<float> r, bool muted) {
 class SimpleView::BypassPill : public juce::Component {
 public:
     explicit BypassPill(PluginProcessor& p) : p_(p) {
-        setTitle("Bypass");
-        setDescription("Send the raw guitar straight to the output");
+        setTitle("Dry");
+        setDescription("Dry guitar: send the raw guitar straight to the output");
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
         setMouseClickGrabsKeyboardFocus(false);
     }
@@ -287,22 +287,18 @@ public:
         g.setColour(shown_ ? amber : P::border2());
         g.drawEllipse(r, shown_ ? 1.5f : 1.0f);
 
-        // Power symbol, as in Logic: lit green while the effect is on,
-        // grey (amber outline) when bypassed.
-        const auto c = r.getCentre();
-        const float rad = r.getWidth() * 0.20f;
-        juce::Path arc;
-        arc.addCentredArc(c.x, c.y + rad * 0.12f, rad, rad, 0.0f,
-                          juce::MathConstants<float>::pi * 0.22f,
-                          juce::MathConstants<float>::twoPi - juce::MathConstants<float>::pi * 0.22f, true);
-        g.setColour(shown_ ? P::dim() : P::meter());
-        g.strokePath(arc, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        juce::Path stem;
-        stem.startNewSubPath(c.x, c.y - rad * 1.15f);
-        stem.lineTo(c.x, c.y - rad * 0.05f);
-        g.strokePath(stem, juce::PathStrokeType(2.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        // "Dry": the raw guitar straight out. Lit amber while on, so it never
+        // reads as a mute (G26; was a power symbol next to the speaker).
+        g.setFont(font(12.0f, true));
+        g.setColour(shown_ ? amber : P::muted());
+        g.drawText("Dry", r, juce::Justification::centred);
     }
-    void mouseDown(const juce::MouseEvent&) override { p_.setBypassed(!p_.isBypassed()); repaint(); }
+    void mouseDown(const juce::MouseEvent&) override { toggle_(); }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override {
+        return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::toggleButton,
+            juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press, [this] { toggle_(); }));
+    }
+    void toggle_() { p_.setBypassed(!p_.isBypassed()); repaint(); }
 
 private:
     PluginProcessor& p_;
@@ -316,11 +312,13 @@ private:
 class SimpleView::VolumeButton : public juce::Component {
 public:
     explicit VolumeButton(PluginProcessor& p) : p_(p) {
-        setTitle("Volume");
+        setTitle("Mute");
+        setDescription("Tap to mute or unmute. Hold for the volume.");
         setMouseCursor(juce::MouseCursor::PointingHandCursor);
         setMouseClickGrabsKeyboardFocus(false);
     }
-    std::function<void()> onTap;
+    std::function<void()> onTap;    // mute / unmute
+    std::function<void()> onHold;   // volume slider (press and hold, or right-click)
     void setLevel(float meter01, float peakGain) {
         const auto now = juce::Time::getMillisecondCounter();
         if (juce::Decibels::gainToDecibels(peakGain, -100.0f) > -1.0f) clipUntil_ = now + 1000;
@@ -350,10 +348,39 @@ public:
             g.strokePath(arc, juce::PathStrokeType(3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         }
         drawSpeakerIcon(g, r.reduced(r.getWidth() * 0.31f), mutedShown_);
+        // Small notch, bottom right: hold for the volume.
+        g.setColour(P::dim());
+        juce::Path notch;
+        const float nx = r.getRight() - r.getWidth() * 0.2f, ny = r.getBottom() - r.getHeight() * 0.2f;
+        notch.addTriangle(nx - 3.5f, ny - 1.5f, nx + 3.5f, ny - 1.5f, nx, ny + 2.5f);
+        g.fillPath(notch);
     }
-    void mouseDown(const juce::MouseEvent&) override { if (onTap) onTap(); }
+    std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override {
+        return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::button,
+            juce::AccessibilityActions()
+                .addAction(juce::AccessibilityActionType::press, [this] { if (onTap) onTap(); })
+                .addAction(juce::AccessibilityActionType::showMenu, [this] { if (onHold) onHold(); }));
+    }
+    void mouseDown(const juce::MouseEvent& e) override {
+        held_ = false;
+        if (e.mods.isPopupMenu()) { held_ = true; if (onHold) onHold(); return; }
+        const auto token = ++pressToken_;
+        juce::Component::SafePointer<VolumeButton> self(this);
+        juce::Timer::callAfterDelay(400, [self, token] {
+            if (self == nullptr || self->pressToken_ != token || !self->isMouseButtonDown()) return;
+            self->held_ = true;
+            if (self->onHold) self->onHold();
+        });
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        ++pressToken_;
+        if (!held_ && getLocalBounds().contains(e.getPosition()) && onTap) onTap();
+        held_ = false;
+    }
 
 private:
+    int pressToken_ = 0;
+    bool held_ = false;
     PluginProcessor& p_;
     float level_ = 0.0f;
     juce::uint32 clipUntil_ = 0;
@@ -1091,11 +1118,15 @@ SimpleView::SimpleView(PluginProcessor& p, std::function<void()> onOpenClassic)
     addChildComponent(*volumeDrop_);
     volumeBtn_ = std::make_unique<VolumeButton>(processor_);
     volumeBtn_->onTap = [this] {
-        // Muted by feedback safety: the muted button is the override (G25a).
-        if (processor_.isSafetyMuted() && !processor_.isOutputMuted() && processor_.feedbackSafety() != nullptr) {
+        // One tap mutes or unmutes (G26). Muted by feedback safety: the tap is
+        // the "play anyway" override (G25a).
+        if (processor_.isSafetyMuted() && !processor_.isOutputMuted() && processor_.feedbackSafety() != nullptr)
             overrideSafety_();
-            return;
-        }
+        else
+            processor_.setOutputMuted(!processor_.isOutputMuted());
+        volumeBtn_->repaint();
+    };
+    volumeBtn_->onHold = [this] {
         volumeDrop_->setVisible(!volumeDrop_->isVisible());
         if (volumeDrop_->isVisible()) volumeDrop_->toFront(false);
     };

@@ -46,7 +46,8 @@ void writeWav(const juce::File& f, const std::vector<float>& x, std::size_t a, s
     w->writeFromFloatArrays(ch, 1, static_cast<int>(b - a));
 }
 // Simulated tap on the first component titled `title` (e.g. "Volume").
-void tapComponentTitled(juce::Component& root, const juce::String& title) {
+void tapComponentTitled(juce::Component& root, const juce::String& title,
+                        juce::ModifierKeys mods = {}) {
     std::function<juce::Component*(juce::Component&)> find = [&](juce::Component& c) -> juce::Component* {
         if (c.getTitle() == title) return &c;
         for (auto* k : c.getChildren()) if (auto* f = find(*k)) return f;
@@ -56,7 +57,7 @@ void tapComponentTitled(juce::Component& root, const juce::String& title) {
     if (c == nullptr) return;
     const juce::Point<float> pos(c->getWidth() * 0.5f, c->getHeight() * 0.5f);
     const auto now = juce::Time::getCurrentTime();
-    juce::MouseEvent e(juce::Desktop::getInstance().getMainMouseSource(), pos, juce::ModifierKeys(),
+    juce::MouseEvent e(juce::Desktop::getInstance().getMainMouseSource(), pos, mods,
                        juce::MouseInputSource::defaultPressure, juce::MouseInputSource::defaultOrientation,
                        juce::MouseInputSource::defaultRotation, juce::MouseInputSource::defaultTiltX,
                        juce::MouseInputSource::defaultTiltY, c, c, now, pos, now, 1, false);
@@ -290,10 +291,10 @@ void TalkDemo::timerCallback() {
             if (auto* o = bypassReport_.getDynamicObject())
                 o->setProperty("offOutPeakDb", juce::Decibels::gainToDecibels(outMax_, -120.0f));
             // Volume drop-down: open it, screenshot, close it.
-            tapComponentTitled(window_, "Volume");
+            tapComponentTitled(window_, "Mute", juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier));   // right-click = volume
             juce::Timer::callAfterDelay(400, [this] {
                 snapshot("volume_open");
-                tapComponentTitled(window_, "Volume");
+                tapComponentTitled(window_, "Mute", juce::ModifierKeys(juce::ModifierKeys::rightButtonModifier));
                 // The Sounds list: all, a search, the Synth filter.
                 std::function<SimpleView*(juce::Component&)> findView = [&](juce::Component& c) -> SimpleView* {
                     if (auto* v = dynamic_cast<SimpleView*>(&c)) return v;
