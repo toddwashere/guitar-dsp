@@ -400,6 +400,7 @@ void EditSlicesView::paint(juce::Graphics& g) {
 void EditSlicesView::mouseDown(const juce::MouseEvent& e) {
     const auto p = e.getPosition();
     grabKeyboardFocus();
+    dragging_ = false;
     if (clip_ && zoom_.contains(p)) { dragging_ = true; dragStartX_ = static_cast<float>(p.x); dragStartSample_ = cutSample(sel_); }
 }
 

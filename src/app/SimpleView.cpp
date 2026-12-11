@@ -413,7 +413,10 @@ public:
         });
     }
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (!tap::stayedPut(e)) { ++pressToken_; held_ = true; }   // a scroll: neither tap nor hold
+        // Any movement cancels the hold (a slow scroll mustn't open the volume pop-up);
+        // past the slop it's a scroll, so no tap either.
+        if (e.getScreenPosition().getDistanceFrom(e.getMouseDownScreenPosition()) > 3) ++pressToken_;
+        if (!tap::stayedPut(e)) held_ = true;
     }
     void mouseUp(const juce::MouseEvent& e) override {
         ++pressToken_;
@@ -2482,7 +2485,7 @@ void SimpleView::mouseUp(const juce::MouseEvent& e) {
     kitDragStart_ = -1;
     const int dx = e.getDistanceFromDragStartX(), dy = e.getDistanceFromDragStartY();
     if (talkWaveDown_() && wave_.contains(e.getMouseDownPosition())) {
-        const bool moved = talkDragging_ || std::abs(dx) > 6 || std::abs(dy) > 6;   // a scroll (either way), not a tap
+        const bool moved = talkDragging_ || !tap::isTap(e);   // a scroll (either way, measured on screen), not a tap
         const bool scrolled = talkDragging_ && talkSegMax_ > 0.0f;
         talkDragging_ = false;
         talkPressOnWave_ = false;

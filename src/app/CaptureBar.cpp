@@ -445,7 +445,11 @@ void CaptureBar::mouseDown(const juce::MouseEvent& e) {
 
 void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
     const int minLen = static_cast<int>(processor_.recordingSampleRate() * 0.1);
-    if (drag_ == Drag::Seek) { if (!tap::stayedPut(e)) seekTo(e.x); return; }
+    // Only a sideways drag moves the playhead or a handle: a vertical one is the
+    // page scrolling past (the iPhone dock stays put while the page moves).
+    const bool sideways = std::abs(e.getDistanceFromDragStartX()) >= std::abs(e.getDistanceFromDragStartY());
+    if (tap::stayedPut(e) || !sideways) return;
+    if (drag_ == Drag::Seek) { seekTo(e.x); return; }
     if (drag_ == Drag::Start) {
         const int end = processor_.captureRegionEnd();
         processor_.captureSetRegion(std::min(xToSample(static_cast<float>(e.x)), end - minLen), end);
@@ -458,7 +462,7 @@ void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
 
 void CaptureBar::mouseUp(const juce::MouseEvent& e) {
     if (drag_ == Drag::Seek && tap::isTap(e)) seekTo(e.getMouseDownX());
-    if (drag_ == Drag::Start || drag_ == Drag::End) saveRegion();
+    if ((drag_ == Drag::Start || drag_ == Drag::End) && !tap::isTap(e)) saveRegion();
     drag_ = Drag::None;
 }
 
