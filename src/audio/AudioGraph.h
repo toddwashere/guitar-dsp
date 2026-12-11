@@ -48,6 +48,10 @@ public:
     // PhonemeSteppedTTSPlayer, and FormantModulator. Lower (more negative)
     // = more sensitive; default -32 dBFS matches OnsetDetector's defaults.
     void  setOnsetSensitivityDb(float dB) noexcept;
+    // Adaptive trigger (G26): every onset-driven player also triggers on
+    // plucks within 20 dB of the player's recent loudest (floor -54 dBFS).
+    void  setOnsetAdaptive(bool on) noexcept;
+    bool  onsetAdaptive() const noexcept { return onsetAdaptive_.load(std::memory_order_relaxed); }
     float onsetSensitivityDb()      const noexcept {
         return onsetSensitivityDb_.load(std::memory_order_relaxed);
     }
@@ -208,6 +212,12 @@ public:
         else
             noteSteppedPlayer_.rewind();
     }
+    void cueSpoken(int n) noexcept {   // next pluck plays slice n (G26)
+        if (activeSpeechPlayer() == ActiveSpeechPlayer::PhonemeStepped)
+            phonemeSteppedPlayer_.cue(n);
+        else
+            noteSteppedPlayer_.cue(n);
+    }
 
     // Rewind the clip-bank cursor (Scene 2 / Phase A). Independent of the
     // note-stepped rewind. Message thread; RT-safe via the player's pending flag.
@@ -256,6 +266,7 @@ private:
     // the threshold into every player's OnsetDetector; this atomic is just
     // for the read-back getter.
     std::atomic<float> onsetSensitivityDb_ {-32.0f};
+    std::atomic<bool>  onsetAdaptive_ {false};
 
     std::atomic<bool> diagBypassVocoder_ {false};
     std::atomic<bool> diagNoiseCarrier_  {false};

@@ -450,3 +450,27 @@ TEST_CASE("NoteSteppedTTSPlayer: phraseFinished only after the last one-shot wor
     for (int k = 0; k < 4; ++k) { pluckBlock(p, mod); silentBlock(p); }
     CHECK_FALSE(p.phraseFinished());
 }
+
+TEST_CASE("NoteSteppedTTSPlayer: cue(n) makes the next pluck play slice n, then steps on",
+          "[audio][notestep][cue]") {
+    NoteSteppedTTSPlayer p;
+    p.prepare(48000.0, 8000);
+    p.setClip(threeWordClip());
+    std::vector<float> mod;
+    pluckBlock(p, mod);  REQUIRE(p.currentWordIndex() == 0);  silentBlock(p);
+    p.cue(2);
+    silentBlock(p);
+    REQUIRE(p.nextSegmentIndex() == 2);
+    pluckBlock(p, mod);  REQUIRE(p.currentWordIndex() == 2);  silentBlock(p);
+    pluckBlock(p, mod);  REQUIRE(p.currentWordIndex() == 0);   // wraps from there
+    silentBlock(p);
+    p.cue(1);
+    pluckBlock(p, mod);  REQUIRE(p.currentWordIndex() == 1);
+    float maxAbs = 0.0f;
+    for (float v : mod) maxAbs = std::max(maxAbs, std::fabs(v));
+    REQUIRE(maxAbs > 0.15f);   // word "b" (0.2), not "a"
+    REQUIRE(maxAbs < 0.25f);
+    p.cue(99);   // past the end: clamps to the last slice
+    silentBlock(p);
+    pluckBlock(p, mod);  REQUIRE(p.currentWordIndex() == 2);
+}

@@ -337,6 +337,8 @@ public:
 
     // Rewind the note-triggered TTS sequence to the start.
     void rewindSpoken() noexcept { graph_.rewindSpoken(); }
+    // The next pluck plays slice n of the spoken phrase (tap on the Talk waveform).
+    void cueSpoken(int n) noexcept { graph_.cueSpoken(n); }
 
     // Live pitch readout published by AudioGraph (audio thread -> UI).
     int   detectedNoteMidi() const noexcept { return graph_.detectedNoteMidi(); }

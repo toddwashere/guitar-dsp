@@ -87,6 +87,11 @@ void PhonemeSteppedTTSPlayer::process(const float* onsetSrc, float* modOut,
     if (pendingRewind_.exchange(false, std::memory_order_acquire)) reset();
 
     const bool haveClip = activeClip_ && !activeClip_->sylsV2.empty();
+    if (const int cue = pendingCue_.exchange(-1, std::memory_order_acquire); cue >= 0 && haveClip) {
+        reset();   // silence + Idle; the next onset advances to the cued syllable
+        sylIdx_ = std::min(cue, static_cast<int>(activeClip_->sylsV2.size()) - 1) - 1;
+        currentSylIdx_.store(sylIdx_, std::memory_order_relaxed);
+    }
 
     for (std::size_t i = 0; i < numSamples; ++i) {
         const bool onset = onset_.processSample(onsetSrc[i]) && haveClip;

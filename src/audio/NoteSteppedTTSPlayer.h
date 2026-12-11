@@ -42,6 +42,11 @@ public:
     // so the call is RT-safe.
     void rewind() noexcept;
 
+    // Message thread. The next pluck plays segment n (of the list being
+    // stepped: syllables or words) and stepping carries on from there.
+    // Tap-to-seek on the Talk waveform (G26). RT-safe like rewind().
+    void cue(int n) noexcept { if (n >= 0) pendingCue_.store(n, std::memory_order_release); }
+
     // Audio thread. onsetSrc = clean guitar; writes the modulator to modOut.
     void process(const float* onsetSrc, float* modOut, std::size_t numSamples) noexcept;
 
@@ -49,6 +54,7 @@ public:
     // register when this is lower (more negative). See ClipBankPlayer for the
     // same convention. Rearm threshold is set 8 dB below.
     void setOnsetSensitivityDb(float dB) noexcept;
+    void setOnsetAdaptive(bool on) noexcept { onset_.setAdaptive(on); }   // G26
 
     // UI: current spoken word index, or -1 when idle.
     int currentWordIndex() const noexcept {
@@ -100,6 +106,7 @@ private:
     std::atomic<bool> steppingSyllables_ {false};
     std::atomic<int>  mode_ {static_cast<int>(WordSyncMode::Latch)};
     std::atomic<bool> pendingRewind_ {false};
+    std::atomic<int>  pendingCue_ {-1};
     std::atomic<bool> loop_ {true};
 };
 

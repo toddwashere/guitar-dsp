@@ -79,6 +79,15 @@ void NoteSteppedTTSPlayer::process(const float* onsetSrc, float* modOut,
         segments = wantSyllables ? &activeClip_->syllables : &activeClip_->words;
     const bool haveSegments  = (segments != nullptr) && !segments->empty();
 
+    if (const int cue = pendingCue_.exchange(-1, std::memory_order_acquire); cue >= 0 && haveSegments) {
+        // Next onset advances from cue-1 to cue. Stop what's sounding.
+        wordIndex_ = std::min(cue, static_cast<int>(segments->size()) - 1) - 1;
+        playPos_ = 0;
+        segEnd_ = 0;
+        playing_ = false;
+        currentWordIndex_.store(-1, std::memory_order_relaxed);
+    }
+
     const bool loopNow = loop_.load(std::memory_order_relaxed);
     for (std::size_t i = 0; i < numSamples; ++i) {
         if (onset_.processSample(onsetSrc[i]) && haveClip) {

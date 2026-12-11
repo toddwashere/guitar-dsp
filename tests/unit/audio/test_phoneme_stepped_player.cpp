@@ -194,3 +194,20 @@ TEST_CASE("PhonemeSteppedTTSPlayer: currentPlaySample published for the visualiz
     runBlock(p, 100, false, out);
     REQUIRE(p.currentPlaySample() == -1);
 }
+
+TEST_CASE("PhonemeSteppedTTSPlayer: cue(n) makes the next pluck start syllable n",
+          "[audio][phstep][cue]") {
+    PhonemeSteppedTTSPlayer p;
+    p.prepare(48000.0, 256);
+    p.setClip(threeSylClip());
+    std::vector<float> out;
+    runBlock(p, 800, true, out);
+    REQUIRE(p.currentSyllableIndex() == 0);
+    p.cue(2);
+    runBlock(p, 256, false, out);
+    REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Idle);
+    for (float v : out) REQUIRE(v == 0.0f);   // the cue stops what was sounding
+    runBlock(p, 800, true, out);
+    REQUIRE(p.currentSyllableIndex() == 2);
+    REQUIRE(p.currentState() == PhonemeSteppedTTSPlayer::State::Attack);
+}

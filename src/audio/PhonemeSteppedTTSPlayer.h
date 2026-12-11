@@ -27,6 +27,8 @@ public:
     void setMaxSustainMs(double ms) noexcept;          // message thread
     void setLoop(bool on) noexcept { loop_.store(on, std::memory_order_relaxed); }
     void rewind() noexcept;
+    // Message thread: the next pluck plays syllable n (tap-to-seek, G26).
+    void cue(int n) noexcept { if (n >= 0) pendingCue_.store(n, std::memory_order_release); }
 
     void process(const float* onsetSrc, float* modOut,
                  std::size_t numSamples) noexcept;     // audio thread
@@ -34,6 +36,7 @@ public:
     // Message thread. Onset detector attack threshold in dBFS — softer plucks
     // register when this is lower (more negative). Re-arm sits 8 dB below.
     void setOnsetSensitivityDb(float dB) noexcept;
+    void setOnsetAdaptive(bool on) noexcept { onset_.setAdaptive(on); }   // G26
 
     int currentSyllableIndex() const noexcept {
         return currentSylIdx_.load(std::memory_order_relaxed);
@@ -65,6 +68,7 @@ private:
 
     std::atomic<bool> newClipFlag_{false};
     std::atomic<bool> pendingRewind_{false};
+    std::atomic<int>  pendingCue_{-1};
     TTSClipPtr pendingClip_;
     TTSClipPtr activeClip_;
 
