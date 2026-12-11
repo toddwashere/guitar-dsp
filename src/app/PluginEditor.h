@@ -21,6 +21,7 @@
 #include "WordReadout.h"
 #include "SimpleView.h"
 #include "SafetyBanner.h"
+#include "TapGuard.h"
 
 namespace guitar_dsp {
 
@@ -77,6 +78,7 @@ private:
 
     // Simple one-screen UI (default) vs the original full screen.
     std::unique_ptr<app::SimpleView>   simple_;
+    app::tap::ScrollCancelsButtons     scrollCancelsButtons_;   // touch: a scroll never clicks a button (G26)
     // Feedback safety banner for the Classic view (the Simple view has its own).
     app::SafetyBanner                  classicSafety_;
     void refreshClassicSafety_();

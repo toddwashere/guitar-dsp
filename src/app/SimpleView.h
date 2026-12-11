@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SoundGroups.h"
+#include "TapGuard.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -208,6 +209,7 @@ private:
     bool  anyOverlayOpen_() const; // Settings, Sounds, slice or kit editor showing
     bool  overlayWasOpen_ = false;
     bool  talkPressOnWave_ = false;  // this press began on the Talk waveform
+    void  tapAt_(const juce::MouseEvent& e);   // what a tap on the screen does (on release)
     const void* talkClipSeen_ = nullptr;   // the phrase the manual scroll belongs to (identity only)
     juce::Rectangle<int> latencyRect_;   // the "· 11 ms" delay readout (G26)
     // Trigger meter state (G26).
@@ -225,7 +227,7 @@ private:
 
     // Talk.
     bool askTab_ = false;
-    juce::TextEditor sayText_, askText_;
+    tap::TextBox sayText_, askText_;   // focus (keyboard) on a tap's release (G26)
     juce::TextButton sayButton_ {"Say it"}, startOverButton_ {"Start over"}, sendButton_ {"Send"};
     std::string pendingSay_;
     juce::int64 pendingSayExpiry_ = 0;

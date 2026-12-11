@@ -34,6 +34,7 @@ public:
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
+    void tap_(const juce::MouseEvent&);   // a tap's action, on release
     void mouseWheelMove(const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     void mouseMagnify(const juce::MouseEvent&, float scale) override;
     bool keyPressed(const juce::KeyPress&) override;

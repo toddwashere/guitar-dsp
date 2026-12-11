@@ -1,4 +1,5 @@
 #include "EditSlicesView.h"
+#include "TapGuard.h"
 
 #include "audio/Syllabifier.h"
 #include "audio/V1BoundaryEdits.h"
@@ -395,9 +396,15 @@ void EditSlicesView::paint(juce::Graphics& g) {
 }
 
 // ---------------------------------------------------------------------------
+// Presses only start the cut drag; every button acts on release (G26).
 void EditSlicesView::mouseDown(const juce::MouseEvent& e) {
     const auto p = e.getPosition();
     grabKeyboardFocus();
+    if (clip_ && zoom_.contains(p)) { dragging_ = true; dragStartX_ = static_cast<float>(p.x); dragStartSample_ = cutSample(sel_); }
+}
+
+void EditSlicesView::tap_(const juce::MouseEvent& e) {
+    const auto p = e.getPosition();
     if (cancel_.contains(p)) { close(false); return; }
     if (done_.contains(p))   { close(true);  return; }
     if (!clip_) return;
@@ -418,7 +425,6 @@ void EditSlicesView::mouseDown(const juce::MouseEvent& e) {
             }
         return;
     }
-    if (zoom_.contains(p)) { dragging_ = true; dragStartX_ = static_cast<float>(p.x); dragStartSample_ = cutSample(sel_); return; }
     if (prev_.contains(p))   { select(sel_ - 1); return; }
     if (next_.contains(p))   { select(sel_ + 1); return; }
     if (hearL_.contains(p))  { hear(false); return; }
@@ -437,8 +443,8 @@ void EditSlicesView::mouseDrag(const juce::MouseEvent& e) {
     moveCut(sel_, static_cast<std::size_t>(std::max(0.0, to)));
 }
 
-void EditSlicesView::mouseUp(const juce::MouseEvent&) {
-    if (!dragging_) return;
+void EditSlicesView::mouseUp(const juce::MouseEvent& e) {
+    if (!dragging_) { if (tap::isTap(e)) tap_(tap::atPress(e)); return; }
     dragging_ = false;
     moveCut(sel_, snapped(cutSample(sel_)));
     hear(true);   // play the slice after the cut on release

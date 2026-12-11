@@ -1,4 +1,5 @@
 #include "SimpleView.h"
+#include "TapGuard.h"
 #include "KitInbox.h"
 
 #include "UiRate.h"
@@ -332,7 +333,7 @@ public:
         g.setColour(shown_ ? amber : P::muted());
         g.drawText("Dry", r, juce::Justification::centred);
     }
-    void mouseDown(const juce::MouseEvent&) override { toggle_(); }
+    void mouseUp(const juce::MouseEvent& e) override { if (tap::isTap(e) && getLocalBounds().contains(e.getPosition())) toggle_(); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override {
         return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::toggleButton,
             juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press, [this] { toggle_(); }));
@@ -411,9 +412,12 @@ public:
             if (self->onHold) self->onHold();
         });
     }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (!tap::stayedPut(e)) { ++pressToken_; held_ = true; }   // a scroll: neither tap nor hold
+    }
     void mouseUp(const juce::MouseEvent& e) override {
         ++pressToken_;
-        if (!held_ && getLocalBounds().contains(e.getPosition()) && onTap) onTap();
+        if (!held_ && tap::isTap(e) && getLocalBounds().contains(e.getPosition()) && onTap) onTap();
         held_ = false;
     }
 
@@ -448,8 +452,8 @@ public:
         g.setColour(P::text());
         g.strokePath(p, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     }
-    void mouseDown(const juce::MouseEvent&) override { repaint(); if (onStep) onStep(dir_); }
-    void mouseUp(const juce::MouseEvent&) override { repaint(); }
+    void mouseDown(const juce::MouseEvent&) override { repaint(); }
+    void mouseUp(const juce::MouseEvent& e) override { repaint(); if (tap::isTap(e) && onStep) onStep(dir_); }
     std::unique_ptr<juce::AccessibilityHandler> createAccessibilityHandler() override {
         return std::make_unique<juce::AccessibilityHandler>(*this, juce::AccessibilityRole::button,
             juce::AccessibilityActions().addAction(juce::AccessibilityActionType::press, [this] { if (onStep) onStep(dir_); }));
@@ -476,7 +480,9 @@ public:
         g.setColour(P::surface()); g.fillRoundedRectangle(panel_.toFloat(), 16.0f);
         g.setColour(P::border2()); g.drawRoundedRectangle(panel_.toFloat().reduced(0.5f), 16.0f, 1.0f);
     }
-    void mouseDown(const juce::MouseEvent& e) override { if (!panel_.contains(e.getPosition())) setVisible(false); }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (tap::isTap(e) && !panel_.contains(e.getMouseDownPosition())) setVisible(false);
+    }
 
 private:
     juce::Component& slider_;
@@ -537,17 +543,26 @@ public:
                        static_cast<float>(text.getRight() - 10), static_cast<float>(text.getCentreY()), 1.0f);
         }
     }
-    void mouseDown(const juce::MouseEvent& e) override {
-        if (e.x < getHeight()) {
+    // The bar follows a sideways drag; a tap sets it on release; the speaker
+    // toggles on a tap's release. A press alone changes nothing (G26).
+    void mouseDown(const juce::MouseEvent& e) override { dragging_ = e.x >= getHeight(); }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (dragging_ && !tap::stayedPut(e) && std::abs(e.getDistanceFromDragStartX()) >= std::abs(e.getDistanceFromDragStartY()))
+            setFromX(e.x);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        const bool wasBar = dragging_;
+        dragging_ = false;
+        if (!tap::isTap(e)) return;
+        if (!wasBar) {
             // Muted by feedback safety: tapping the speaker plays through it anyway (G25a).
             if (p_.isSafetyMuted() && !p_.isOutputMuted() && p_.feedbackSafety() != nullptr) p_.feedbackSafety()->overrideSpeaker();
             else p_.setOutputMuted(!p_.isOutputMuted());
-            repaint(); return;
+            repaint();
+        } else {
+            setFromX(e.getMouseDownX());
         }
-        dragging_ = true; setFromX(e.x);
     }
-    void mouseDrag(const juce::MouseEvent& e) override { if (dragging_) setFromX(e.x); }
-    void mouseUp(const juce::MouseEvent&) override { dragging_ = false; }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
         if (e.x >= getHeight()) { p_.setOutputVolumeDb(0.0f); repaint(); }
     }
@@ -808,7 +823,7 @@ private:
     juce::ToggleButton limiter_, midi_, syllables_, oneWord_, piper_, autoMute_, adaptive_, keepAwake_;
     juce::ToggleButton useApple_, useClaude_, useOllama_;
     juce::ComboBox first_, claudeModel_, ollamaModel_;
-    juce::TextEditor claudeKey_;
+    tap::TextBox claudeKey_;
     std::vector<std::string> ollamaModels_;
     StatusLine apple_, claude_, ollama_;
     juce::TextButton classic_ {"Full plugin screen"}, licence_ {"Read content licence"}, done_ {"Done"};
@@ -1027,9 +1042,10 @@ public:
         r.removeFromTop(8);
         list_.setBounds(r);
     }
-    void mouseDown(const juce::MouseEvent& e) override {
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (!tap::isTap(e)) return;
         for (std::size_t i = 0; i < chipRects_.size(); ++i)
-            if (chipRects_[i].contains(e.getPosition())) { chip_ = static_cast<int>(i); refilter(); return; }
+            if (chipRects_[i].contains(e.getMouseDownPosition())) { chip_ = static_cast<int>(i); refilter(); return; }
     }
     bool keyPressed(const juce::KeyPress& k) override {
         if (k == juce::KeyPress::escapeKey) { close(); return true; }
@@ -1263,6 +1279,7 @@ private:
                    r.withTrimmedTop(r.getHeight() / 2 + 2).withTrimmedBottom(6), juce::Justification::topLeft, true);
     }
     void listBoxItemClicked(int row, const juce::MouseEvent& e) override {
+        if (!tap::isTap(e)) return;   // the list was scrolled, not tapped (touch rows already select on release)
         if (row >= 0 && row < static_cast<int>(shown_.size())) {
             auto& en = all_[shown_[static_cast<std::size_t>(row)]];
             if (en.canFavourite && e.x > list_.getVisibleRowWidth() - 52 && onToggleFavourite) {
@@ -1276,7 +1293,7 @@ private:
     }
     void returnKeyPressed(int row) override { choose(row); }
 
-    juce::TextEditor search_;
+    tap::TextBox search_;
     juce::ListBox list_ {"Sounds"};
     juce::TextButton done_ {"Done"};
     juce::Rectangle<int> title_;
@@ -2485,8 +2502,11 @@ void SimpleView::mouseUp(const juce::MouseEvent& e) {
         return;
     }
     // Swipe left / right on the sound's card: next / previous sound (G26).
-    if (card_.contains(e.getMouseDownPosition()) && std::abs(dx) > 70 && std::abs(dx) > 2 * std::abs(dy))
+    if (card_.contains(e.getMouseDownPosition()) && std::abs(dx) > 70 && std::abs(dx) > 2 * std::abs(dy)) {
         stepSound_(dx < 0 ? +1 : -1);
+        return;
+    }
+    if (tap::isTap(e)) tapAt_(tap::atPress(e));
 }
 
 void SimpleView::mouseExit(const juce::MouseEvent&) {
@@ -2828,10 +2848,12 @@ juce::String SimpleView::outputText() const {
 }
 
 // ---------------------------------------------------------------------------
+// Presses only start drags and show what's under the finger; every action
+// waits for the release (tapAt_), so starting to scroll presses nothing (G26).
 void SimpleView::mouseDown(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
-    if (inPeakRect_.contains(pt) || outPeakRect_.contains(pt)) { resetPeakHold_(); return; }   // like Logic: click the peak to clear it
-    if (currentMode() == Mode::Talk && kitScene() && wave_.contains(pt)) {   // kit fret chart: tap names a fret
+    talkPressOnWave_ = false;
+    if (currentMode() == Mode::Talk && kitScene() && wave_.contains(pt)) {   // kit fret chart: the finger names a fret
         kitFocusCell_ = kitCellAt_(pt);
         repaint(wave_);
         return;
@@ -2841,8 +2863,13 @@ void SimpleView::mouseDown(const juce::MouseEvent& e) {
         talkDragFrom_ = talkSegOffset_;
         talkDragging_ = false;
         talkPressOnWave_ = true;
-        return;
     }
+}
+
+void SimpleView::tapAt_(const juce::MouseEvent& e) {
+    const auto pt = e.getPosition();
+    if (inPeakRect_.contains(pt) || outPeakRect_.contains(pt)) { resetPeakHold_(); return; }   // like Logic: click the peak to clear it
+    if (currentMode() == Mode::Talk && wave_.contains(pt)) return;   // the waveform and fret chart handle their own touches
     if (settingsBtn_.contains(pt)) { settings_->setVisible(true); settings_->toFront(true); return; }
     if (modeSwitch_.contains(pt)) {   // favourite tiles (were the Sing/Talk/Synth tabs)
         for (std::size_t i = 0; i < favTileRects_.size(); ++i)

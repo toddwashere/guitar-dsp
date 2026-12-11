@@ -1,4 +1,5 @@
 #include "CaptureBar.h"
+#include "TapGuard.h"
 #include "AssetLocator.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -439,12 +440,12 @@ void CaptureBar::mouseDown(const juce::MouseEvent& e) {
     const float grab = e.source.isTouch() ? 18.0f : 10.0f;
     if (std::abs(x - xs) <= grab && std::abs(x - xs) <= std::abs(x - xe)) drag_ = Drag::Start;
     else if (std::abs(x - xe) <= grab) drag_ = Drag::End;
-    else { drag_ = Drag::Seek; seekTo(e.x); }
+    else drag_ = Drag::Seek;   // seeks on a tap's release, or follows a sideways drag (G26)
 }
 
 void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
     const int minLen = static_cast<int>(processor_.recordingSampleRate() * 0.1);
-    if (drag_ == Drag::Seek) { seekTo(e.x); return; }
+    if (drag_ == Drag::Seek) { if (!tap::stayedPut(e)) seekTo(e.x); return; }
     if (drag_ == Drag::Start) {
         const int end = processor_.captureRegionEnd();
         processor_.captureSetRegion(std::min(xToSample(static_cast<float>(e.x)), end - minLen), end);
@@ -455,7 +456,8 @@ void CaptureBar::mouseDrag(const juce::MouseEvent& e) {
     repaint();
 }
 
-void CaptureBar::mouseUp(const juce::MouseEvent&) {
+void CaptureBar::mouseUp(const juce::MouseEvent& e) {
+    if (drag_ == Drag::Seek && tap::isTap(e)) seekTo(e.getMouseDownX());
     if (drag_ == Drag::Start || drag_ == Drag::End) saveRegion();
     drag_ = Drag::None;
 }

@@ -1,4 +1,5 @@
 #include "KitEditorView.h"
+#include "TapGuard.h"
 
 #include "KitUi.h"
 
@@ -593,7 +594,12 @@ void KitEditorView::paint(juce::Graphics& g) {
     button(g, bottomRight_, "+ Add sound", true);
 }
 
-void KitEditorView::mouseDown(const juce::MouseEvent& e) {
+// Taps act on release (G26): starting to scroll or drag presses nothing.
+void KitEditorView::mouseUp(const juce::MouseEvent& e) {
+    if (tap::isTap(e)) tap_(tap::atPress(e));
+}
+
+void KitEditorView::tap_(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
     if (back_.contains(pt)) {
         if (assigning_ >= 0) { cancelAssign_(); return; }

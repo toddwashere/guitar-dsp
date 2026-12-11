@@ -1,4 +1,5 @@
 #include "RecorderView.h"
+#include "TapGuard.h"
 
 #include "KitUi.h"
 
@@ -366,7 +367,12 @@ void RecorderView::paint(juce::Graphics& g) {
     }
 }
 
-void RecorderView::mouseDown(const juce::MouseEvent& e) {
+// Taps act on release (G26): starting to scroll or drag presses nothing.
+void RecorderView::mouseUp(const juce::MouseEvent& e) {
+    if (tap::isTap(e)) tap_(tap::atPress(e));
+}
+
+void RecorderView::tap_(const juce::MouseEvent& e) {
     const auto pt = e.getPosition();
     if (cancel_.contains(pt)) {
         if (stage_ == Stage::Recording && !matchPitch_) { finishRecording_(); return; }
