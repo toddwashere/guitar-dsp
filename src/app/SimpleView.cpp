@@ -992,9 +992,15 @@ public:
             g.setColour(on ? col : P::surface()); g.fillRoundedRectangle(r, r.getHeight() * 0.5f);
             g.setColour(on ? col : P::border2()); g.drawRoundedRectangle(r.reduced(0.5f), r.getHeight() * 0.5f, 1.0f);
             g.setColour(on ? P::bg() : P::text2()); g.setFont(font(14.0f, on));
-            if (i == 1) {
+            if (i == 1) {   // star + "Favs", laid out like the family chips
+                const auto name = chipName(1);
+                const float tw = juce::GlyphArrangement::getStringWidth(font(14.0f, on), name);
+                auto row = r.withSizeKeepingCentre(std::min(r.getWidth() - 8.0f, tw + 21.0f), 16.0f);
                 g.setColour(on ? P::bg() : P::star());
-                g.fillPath(starPath(chipRects_[i].toFloat().withSizeKeepingCentre(16.0f, 16.0f)));
+                g.fillPath(starPath(row.removeFromLeft(15.0f).withSizeKeepingCentre(15.0f, 15.0f)));
+                row.removeFromLeft(6.0f);
+                g.setColour(on ? P::bg() : P::text2());
+                g.drawFittedText(name, row.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
             } else if (const auto grp = chipGroup(static_cast<int>(i)); grp != SoundGroup::None) {
                 const auto name = chipName(static_cast<int>(i));
                 const float tw = juce::GlyphArrangement::getStringWidth(font(14.0f, on), name);
@@ -1149,7 +1155,7 @@ private:
     bool previewLoading_ = false;
 
     // Chips: 0 All, 1 favourites (star), 2 Instruments, 3 Voices, 4 Effects, 5 Mine.
-    static juce::String chipName(int i) { static const char* n[] = {"All", "", "Instruments", "Voices", "Effects", "Mine"}; return n[i]; }
+    static juce::String chipName(int i) { static const char* n[] = {"All", "Favs", "Instruments", "Voices", "Effects", "Mine"}; return n[i]; }
     static SoundGroup chipGroup(int i) {
         return i == 2 ? SoundGroup::Instruments : i == 3 ? SoundGroup::Voices : i == 4 ? SoundGroup::Effects : SoundGroup::None;
     }
