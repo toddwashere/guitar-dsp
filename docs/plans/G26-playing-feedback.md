@@ -28,6 +28,13 @@ Todd played the iPhone and Mac builds and listed what got in the way. This plan 
 | 5 | Consistent triggering (see below) | Built |
 | 4 | Recorder always at hand: iPhone pins recorder + Sensitivity to the screen bottom; a bundled demo riff loads when nothing is recorded | Built (demo riff is a placeholder) |
 | + | Tap a word on the Talk waveform (Type it / Ask the AI): the next pluck plays from that word | Built |
+| + | Keep the phone awake while the app is in front (Settings toggle, default on); background audio so a locked phone keeps playing | Built |
+| + | Theremin squeal on tapped strings: pitch-following kits ignore pitch above E6 + a bend, and big jumps that don't hold 25 ms | Built |
+| + | Drag the Talk waveform sideways to scroll it (tap still picks a word). The recorder waveform always shows the whole take, so it never needs to scroll | Built |
+| + | Pluck-to-sound delay in the card's status line ("Listening · 11 ms"), amber above 25 ms. Device in + out latency (+ I/O buffers on iOS) | Built |
+| + | Riff kits: each pluck plays the next note of the kit's riff, whatever you play. Built-in "Kalimba Riff" (original 16-note riff) | Built |
+| + | Distortion when several kit notes ring: a limiter on the kit player's output (stacked notes peaked at 1.86x full scale) | Built |
+| + | iPhone: the pinned recorder/sliders stepped over the kit editor and other overlays; they now step aside while one is open | Built |
 
 ## Triggering: what was wrong and what changed
 
@@ -62,3 +69,23 @@ What changed:
 - The Classic (full plugin) view still shows the safety banner as an overlay.
 - The Mac window has a fixed height, so a visible banner takes its height from the middle panel. Fine at the default size, but tight on a very short window.
 - Next/previous follows the current sound's family. It does not also follow the Sounds list's chip.
+
+## Ticket: pro riff speak kits (Todd, 2026-12-10, revisit soon)
+
+Pre-built speak kits whose riff is a real, advanced guitar recording, not single sampled notes.
+Any pluck plays the next phrase of the recorded riff, in time with how you play.
+
+- **Needs from Todd:** record the riffs raw (DI, dry, 48 kHz), one take per riff, plus a click/tempo note.
+- **Build:** slice each take at its note onsets (the Edit slices tool already does this for voices); each slice
+  becomes a riff step. The engine part exists: `KeyedPlayer::Map::riff` steps through notes. It needs to step
+  through *slices of one recording* instead, and keep the phrasing (slides, bends, vibrato) inside each slice.
+- **UI:** show the riff's position (`KeyedPlayer::riffStep()`) and a restart (`restartRiff()`), e.g. on the card.
+- **Content:** only riffs Todd writes or records himself, or clearly licensed ones.
+
+## Ideas: sound kits for famous songs (2026-12-10)
+
+Todd asked which timbres suit which well-known songs. The guitar plays the notes, and the kit supplies the instrument's flavour.
+The full list with sources is in the session notes. Candidates to build first:
+
+- **NES-style pulse lead** (12.5 / 25 / 50% pulse, no filter, fast attack) for 1980s console game themes. It can be synthesised in-house, so licensing is clean.
+- Music box / celesta, harpsichord, 1980s brass synth, theremin (have), pizzicato strings, steel drum, church organ, sitar, banjo, accordion, choir "aah" (have, as voice).
