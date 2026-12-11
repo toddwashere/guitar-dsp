@@ -50,7 +50,7 @@ mkdir -p "$AGENT/requests" "$AGENT/logs"
 cd "$REPO" || exit 1
 
 standalone_app() {
-    find "$REPO/build-mac" -path "*RelWithDebInfo/Standalone/*.app" -maxdepth 8 -type d 2>/dev/null | head -1
+    find "$REPO/build-mac" -path "*RelWithDebInfo/Standalone/Guitar Speech.app" -maxdepth 8 -type d 2>/dev/null | head -1
 }
 
 # Quit the Mac standalone by bundle id ("Guitar Speech" alone also matches the
@@ -78,7 +78,7 @@ run_task() {   # $1 = task name (already validated)
                              --target guitar_dsp_app_Standalone -- -quiet -allowProvisioningUpdates ;;
         app-log)       f=$(ls -t "$HOME/Library/Logs/Guitar Speech/"*.log 2>/dev/null | head -1)
                        [ -n "$f" ] && { echo "$f"; tail -n 200 "$f"; } || echo "No app log found" ;;
-        crash-log)     f=$(ls -t "$HOME/Library/Logs/DiagnosticReports/"Guitar*Speak*.ips 2>/dev/null | head -1)
+        crash-log)     f=$(ls -t "$HOME/Library/Logs/DiagnosticReports/"Guitar*Spe*.ips 2>/dev/null | head -1)
                        [ -n "$f" ] || { echo "No crash report found"; return 0; }
                        echo "$f"; ls -l "$f"
                        python3 - "$f" <<'PY'

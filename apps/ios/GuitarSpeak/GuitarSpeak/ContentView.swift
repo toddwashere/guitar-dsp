@@ -84,7 +84,7 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Guitar Speech · M0")
+            .navigationTitle("GS Lab · M0")
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.audio]) { result in
                 switch result {
                 case .success(let url):
@@ -143,7 +143,7 @@ struct ContentView: View {
         } header: {
             Text("Source")
         } footer: {
-            Text("Recordings are saved in Files → On My iPhone → GuitarSpeak → Recordings. Plug in the iRig before recording to use it; the Input line shows what's active.")
+            Text("Recordings are saved in Files → On My iPhone → GS Lab → Recordings. Plug in the iRig before recording to use it; the Input line shows what's active.")
         }
     }
 

@@ -40,7 +40,7 @@ Do each test once with the **built-in mic** and once with the **iRig Pro Duo I/O
 
 For each run, note **Analysis time** and **× real time**, then tap **Share text summary** and AirDrop it to the Mac (or paste it into the chat).
 
-Recordings are saved in **Files → On My iPhone → GuitarSpeak → Recordings**, so you can replay them or analyze them again.
+Recordings are saved in **Files → On My iPhone → GS Lab → Recordings**, so you can replay them or analyze them again.
 
 ## Layout
 
@@ -84,7 +84,7 @@ The project uses a **synchronized folder**: any `.swift` file added under `Guita
 
 ## Using the app
 - **Live:** tap *Start listening*. Tap the big chord (or a trail chip) for its diagram. The eraser clears the history (chords, timeline, key) to start a new song; the gear opens Settings (the M0 lab is in there).
-- **Songs:** tap *Record a take*, play, then *Stop & save take*. The take opens with Tab and Chart views and playback. Turn the phone sideways while recording for a full-screen tab. Swipe left on a take to delete it. On a take's page: play, scrub, *New take*, rename (pencil), and ⋯ → share audio or delete. Takes are also in Files → GuitarSpeak → Takes.
+- **Songs:** tap *Record a take*, play, then *Stop & save take*. The take opens with Tab and Chart views and playback. Turn the phone sideways while recording for a full-screen tab. Swipe left on a take to delete it. On a take's page: play, scrub, *New take*, rename (pencil), and ⋯ → share audio or delete. Takes are also in Files → GS Lab → Takes.
 - **Speak:** placeholder for the Guitar Speech voices.
 
 ## Next

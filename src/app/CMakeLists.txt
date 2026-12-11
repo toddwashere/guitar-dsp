@@ -69,13 +69,43 @@ juce_add_plugin(guitar_dsp_app
     BLUETOOTH_PERMISSION_TEXT "Guitar Speech needs Bluetooth access only if you want to connect a Bluetooth MIDI foot controller."
 )
 
-# D66 bundle IDs for the plugin bundles (JUCE would derive ".guitarspeechAUv3").
-if(TARGET guitar_dsp_app_AUv3)
-    set_target_properties(guitar_dsp_app_AUv3 PROPERTIES
-        XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER com.toddbfisher.guitarspeech.auv3)
-endif()
-if(TARGET guitar_dsp_app_AU)
-    set_target_properties(guitar_dsp_app_AU PROPERTIES JUCE_BUNDLE_ID com.toddbfisher.guitarspeech.component)
+# D66 bundle IDs for the plugin bundles. JUCE takes every format's ID from
+# guitar_dsp_app (the AU would share the app's ID; the AUv3 would get
+# ".guitarspeechAUv3"), so set the Xcode build setting and patch the Info.plist
+# that juceaide wrote at configure time (rewritten on every configure, so the
+# patch always applies). Logic finds the AU by its codes (D40), not this ID.
+function(gs_set_plugin_bundle_id target new_id)
+    if(NOT TARGET ${target})
+        return()
+    endif()
+    set_target_properties(${target} PROPERTIES XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER ${new_id})
+    get_target_property(gen guitar_dsp_app JUCE_GENERATED_SOURCES_DIRECTORY)
+    set(plist "${gen}/${target}/Info.plist")
+    if(NOT EXISTS "${plist}")
+        message(FATAL_ERROR "B03: no generated Info.plist at ${plist}")
+    endif()
+    file(READ "${plist}" body)
+    string(REGEX REPLACE "(<key>CFBundleIdentifier</key>[ \t\r\n]*<string>)[^<]*(</string>)"
+                         "\\1${new_id}\\2" patched "${body}")
+    if(NOT patched MATCHES "<string>${new_id}</string>")
+        message(FATAL_ERROR "B03: couldn't set CFBundleIdentifier in ${plist}")
+    endif()
+    if(NOT patched STREQUAL body)
+        file(WRITE "${plist}" "${patched}")
+    endif()
+endfunction()
+gs_set_plugin_bundle_id(guitar_dsp_app_AUv3 com.toddbfisher.guitarspeech.auv3)
+gs_set_plugin_bundle_id(guitar_dsp_app_AU   com.toddbfisher.guitarspeech.component)
+
+# Logic loads whichever component it finds first with our codes, so warn if an
+# older build is still installed under the earlier name (we don't delete
+# things outside the repo; remove it yourself).
+if(APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    file(GLOB gs_old_au "$ENV{HOME}/Library/Audio/Plug-Ins/Components/Guitar Spea[k].component")
+    if(gs_old_au)
+        message(WARNING "An older Guitar Speech AU is still installed at:\n  ${gs_old_au}\n"
+                        "Logic may load it instead. Remove it with:\n  rm -rf \"${gs_old_au}\"")
+    endif()
 endif()
 
 juce_generate_juce_header(guitar_dsp_app)
