@@ -1625,7 +1625,8 @@ void SimpleView::stepSound_(int dir) {
     std::vector<SoundGroup> groups;
     groups.reserve(sounds_.size());
     for (const auto& e : sounds_)
-        groups.push_back(e.key.isEmpty() || !e.pick ? SoundGroup::None : soundGroupOf(e.kind, e.badge, e.tileKind));
+        // Sounds only: the action rows (Type it, Ask the AI...) open a text box, not a sound.
+        groups.push_back(e.key.isEmpty() || !e.pick || e.kind.isEmpty() ? SoundGroup::None : soundGroupOf(e.kind, e.badge, e.tileKind));
     const auto cur = currentSoundKey_();
     int current = -1;
     for (std::size_t i = 0; i < sounds_.size(); ++i)
@@ -1636,7 +1637,6 @@ void SimpleView::stepSound_(int dir) {
     const int next = stepSound(groups, current, dir, fallback);
     if (next < 0) return;
     if (auto pick = sounds_[static_cast<std::size_t>(next)].pick) pick();
-    refreshSounds_();
     repaint();
 }
 
