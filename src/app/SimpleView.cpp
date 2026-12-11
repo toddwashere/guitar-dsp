@@ -1454,7 +1454,9 @@ void SimpleView::timerCallback() {
 // ---------------------------------------------------------------------------
 #if JUCE_IOS
 int SimpleView::preferredPhoneHeight(int width) const {
-    const int chrome = 24 + 44 + 12 + (width < 440 ? 112 : 52) + 12 + 40 + 12;
+    const int cw = juce::jlimit(0, 560, width - 32);
+    const int banner = safetyBanner_->isVisible() ? 12 + safetyBanner_->preferredHeight(cw) : 0;
+    const int chrome = 24 + 44 + banner + 12 + (width < 440 ? 112 : 52) + 12 + 40 + 12;
     const int footer = 70 + 12 + CaptureBar::kPreferredHeight + 12;
     switch (currentMode()) {
         case Mode::Sing: return chrome + 288 + footer;
@@ -1549,13 +1551,13 @@ void SimpleView::resized() {
         const int right = volumeBtn_->getRight();
         volumeDrop_->place({right - w, header_.getBottom() + 8, w, 64});
     }
-    // Feedback-safety banner: over the content just under the header, kept
-    // on screen when the phone view is scrolled (mockups A1-A4).
-    {
-        const int w = std::min(content_.getWidth() + 8, all.getWidth() - 24);
-        const int h = safetyBanner_->preferredHeight(w);
-        const int y = std::max(header_.getBottom() + 12, visible.getY() + 12);
-        safetyBanner_->setBounds(all.getCentreX() - w / 2, y, w, h);
+    // Feedback-safety banner: in the page flow under the header, so it pushes
+    // the content down and scrolls with it instead of covering controls.
+    if (safetyBanner_->isVisible()) {
+        r.removeFromTop(12);
+        safetyBanner_->setBounds(r.removeFromTop(safetyBanner_->preferredHeight(r.getWidth())));
+    } else {
+        safetyBanner_->setBounds({});
     }
     r.removeFromTop(12);
     modeSwitch_ = r.removeFromTop(cw < 408 ? 112 : 52);

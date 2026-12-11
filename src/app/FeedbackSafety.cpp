@@ -77,6 +77,19 @@ void FeedbackSafety::refreshNow() {
     const auto* device = devices_.getCurrentAudioDevice();
     const bool inputOpen = device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0;
     route_ = readAudioRoute(setup.outputDeviceName, setup.inputDeviceName, inputOpen);
+    // Developer check: GUITAR_SPEAK_FAKE_ROUTE=speaker|bluetooth|headphones shows
+    // a banner without changing the Mac's audio settings. "unplugged" starts on
+    // headphones and switches to the speaker after 3 s.
+    static const auto fake = juce::SystemStats::getEnvironmentVariable("GUITAR_SPEAK_FAKE_ROUTE", {});
+    if (fake.isNotEmpty()) {
+        using audio::OutputKind;
+        static const auto start = juce::Time::getMillisecondCounter();
+        const bool unplugLater = fake == "unplugged" && juce::Time::getMillisecondCounter() - start < 3000;
+        route_.input = audio::InputKind::BuiltInMic;
+        route_.output = fake == "bluetooth" ? OutputKind::Bluetooth
+                      : (fake == "headphones" || unplugLater) ? OutputKind::Headphones : OutputKind::BuiltInSpeaker;
+        route_.outputId = "fake-" + std::string(fake.toRawUTF8()) + (unplugLater ? "-hp" : "");
+    }
     apply_(rule_.onRoute(route_));
 }
 
