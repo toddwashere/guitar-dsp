@@ -133,4 +133,4 @@ G25b is item 6.
   a preview clip and "Try:" frets in all 41 bundled kits (`scripts/starter_kits/kit_previews.py`; re-run it after
   any kit generator). Preview phrases are original or public domain: no copyrighted themes, even for kits named
   after a genre.
-- Waiting on Todd: the trigger level, before the "(test)" entries go.
+- Todd picked −44 dB (2026-12-11) but wants the "(test)" entries kept for now; the default is unchanged.
