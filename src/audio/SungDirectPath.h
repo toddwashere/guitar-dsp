@@ -50,6 +50,7 @@ public:
         clipBank_.setEnabledKeysMask(mask);
     }
     // Forwards to the embedded ClipBankPlayer's onset detector.
+    void setOnsetAdaptive(bool on) noexcept { clipBank_.setOnsetAdaptive(on); }
     void setOnsetSensitivityDb(float dB) noexcept {
         clipBank_.setOnsetSensitivityDb(dB);
     }

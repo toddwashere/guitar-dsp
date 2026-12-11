@@ -21,6 +21,17 @@ void AudioGraph::setOnsetSensitivityDb(float dB) noexcept {
     triggerMonitor_.setRearmThreshold(std::pow(10.0f, (dB - 8.0f) * 0.05f));
 }
 
+void AudioGraph::setOnsetAdaptive(bool on) noexcept {
+    onsetAdaptive_.store(on, std::memory_order_relaxed);
+    clipBankPlayer_.setOnsetAdaptive(on);
+    noteSteppedPlayer_.setOnsetAdaptive(on);
+    phonemeSteppedPlayer_.setOnsetAdaptive(on);
+    sungDirectPath_.setOnsetAdaptive(on);
+    keyedPlayer_.setOnsetAdaptive(on);
+    carousel_.setOnsetAdaptive(on);
+    triggerMonitor_.setAdaptive(on);
+}
+
 void AudioGraph::prepare(double sampleRate, int blockSize) {
     inputStage_.prepare(sampleRate, blockSize);
     triggerMonitor_.prepare(sampleRate);

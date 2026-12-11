@@ -83,3 +83,61 @@ TEST_CASE("OnsetDetector: 80 ms default debounce blocks a second pulse at 60 ms"
         if (det.processSample(s)) ++onsetCount;
     REQUIRE(onsetCount == 1);
 }
+
+namespace {
+// Plucks on one ringing string: each has a loud attack that falls fast
+// (~40 ms) to a ring that lasts seconds, and plucks overlap the earlier ring.
+std::vector<float> ringingString(const std::vector<int>& startsMs, float amp, int totalMs, double sr) {
+    std::vector<float> buf(static_cast<std::size_t>(totalMs * sr / 1000.0), 0.0f);
+    for (int ms : startsMs) {
+        const auto s0 = static_cast<std::size_t>(ms * sr / 1000.0);
+        for (std::size_t i = s0; i < buf.size(); ++i) {
+            const float t = static_cast<float>(i - s0) / static_cast<float>(sr);
+            const float env = amp * (0.7f * std::exp(-t / 0.04f) + 0.3f * std::exp(-t / 1.5f));
+            buf[i] += env * std::sin(2.0f * 3.14159265f * 196.0f * t);
+        }
+    }
+    return buf;
+}
+}
+
+TEST_CASE("OnsetDetector: re-plucks on a ringing string each fire (G26)", "[audio][onset]") {
+    OnsetDetector d;
+    d.prepare(48000.0);
+    d.setAttackThreshold(std::pow(10.0f, -32.0f / 20.0f));
+    d.setRearmThreshold(std::pow(10.0f, -40.0f / 20.0f));
+    // Four plucks 300 ms apart; the ring never drops below -40 dB in between.
+    const auto buf = ringingString({0, 300, 600, 900}, 0.15f, 1400, 48000.0);
+    REQUIRE(countOnsets(d, buf) == 4);
+}
+
+TEST_CASE("OnsetDetector: a ringing note that only decays fires once (G26)", "[audio][onset]") {
+    OnsetDetector d;
+    d.prepare(48000.0);
+    const auto buf = ringingString({0}, 0.5f, 3000, 48000.0);
+    REQUIRE(countOnsets(d, buf) == 1);
+}
+
+TEST_CASE("OnsetDetector: adaptive threshold catches soft playing, never below its floor (G26)",
+          "[audio][onset]") {
+    std::vector<float> soft;
+    for (int k = 0; k < 4; ++k) pluck(soft, 4000, 8000, 0.012f, 48000.0);   // about -38 dBFS
+    OnsetDetector fixed;
+    fixed.prepare(48000.0);   // default -32 dB: misses these
+    REQUIRE(countOnsets(fixed, soft) == 0);
+
+    OnsetDetector adaptive;
+    adaptive.prepare(48000.0);
+    adaptive.setAdaptive(true, 20.0f, -54.0f);
+    std::vector<float> warm;
+    pluck(warm, 4000, 8000, 0.05f, 48000.0);   // one firmer pluck sets the recent level (-26 dB)
+    warm.insert(warm.end(), soft.begin(), soft.end());
+    REQUIRE(countOnsets(adaptive, warm) == 5);
+
+    OnsetDetector noise;
+    noise.prepare(48000.0);
+    noise.setAdaptive(true, 20.0f, -54.0f);
+    std::vector<float> hiss;
+    for (int k = 0; k < 4; ++k) pluck(hiss, 4000, 8000, 0.001f, 48000.0);   // -60 dB: under the floor
+    REQUIRE(countOnsets(noise, hiss) == 0);
+}

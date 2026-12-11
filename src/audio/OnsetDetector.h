@@ -15,6 +15,11 @@ public:
     void setRearmThreshold(float linear) noexcept  { rearmThresh_ = linear; }
     void setDebounceMs(float ms) noexcept;
 
+    // Adaptive (G26): the attack threshold also drops to `belowPeakDb` under
+    // the loudest recent pluck (remembered for a few seconds), never below
+    // `floorDb`. Soft players then trigger like loud ones. Off by default.
+    void setAdaptive(bool on, float belowPeakDb = 20.0f, float floorDb = -54.0f) noexcept;
+
     bool processSample(float x) noexcept;
 
 private:
@@ -29,6 +34,17 @@ private:
     float  attackThresh_ = 0.025f;
     float  rearmThresh_  = 0.010f;
     bool   armed_        = true;
+    // Re-pluck on a ringing string (G26): re-arm once the level has fallen to
+    // half the pluck's peak, then fire only on a real rise (>= 2x the lowest
+    // level since re-arming). The plain hysteresis above still works as before.
+    float  peakSinceOnset_ = 0.0f;
+    float  trough_         = 0.0f;
+    // Adaptive threshold state.
+    bool   adaptive_       = false;
+    float  adaptRatio_     = 0.1f;
+    float  adaptFloor_     = 0.002f;
+    float  recentPeak_     = 0.0f;
+    float  recentCoef_     = 0.0f;
     int    debounceSamples_ = 0;
     int    sinceOnset_      = 0;
 };

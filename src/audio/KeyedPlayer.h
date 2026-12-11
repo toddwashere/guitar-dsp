@@ -70,6 +70,7 @@ public:
     std::shared_ptr<const Map> map() const;      // message thread copy for the UI
 
     void setOnsetSensitivityDb(float dB) noexcept;
+    void setOnsetAdaptive(bool on) noexcept { onset_.setAdaptive(on); }   // G26
 
     // Audio thread. detectedMidi < 0 = no pitch yet.
     // detectedHz (optional) is the tracker's exact frequency, used for glide.

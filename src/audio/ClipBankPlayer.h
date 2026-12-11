@@ -97,6 +97,7 @@ public:
     // below to provide hysteresis against double-triggers. Forwarded to the
     // embedded OnsetDetector.
     void setOnsetSensitivityDb(float dB) noexcept;
+    void setOnsetAdaptive(bool on) noexcept { onset_.setAdaptive(on); }   // G26
 
 private:
     OnsetDetector onset_;

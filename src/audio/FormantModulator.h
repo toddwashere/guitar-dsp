@@ -35,6 +35,7 @@ public:
     // Message thread. Onset detector attack threshold in dBFS — softer plucks
     // register when this is lower (more negative). Re-arm sits 8 dB below.
     void setOnsetSensitivityDb(float dB) noexcept;
+    void setOnsetAdaptive(bool on) noexcept { onset_.setAdaptive(on); }   // G26
 
 private:
     Mode  mode_              = Mode::Static;

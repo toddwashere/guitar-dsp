@@ -41,6 +41,7 @@ public:
 
     // Forwards to the embedded FormantModulator (only relevant in Envelope
     // mode — Static / Lfo ignore the onset detector entirely).
+    void setOnsetAdaptive(bool on) noexcept { formantMod_.setOnsetAdaptive(on); }
     void setOnsetSensitivityDb(float dB) noexcept {
         formantMod_.setOnsetSensitivityDb(dB);
     }
