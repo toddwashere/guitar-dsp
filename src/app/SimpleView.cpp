@@ -157,19 +157,57 @@ public:
         }
     }
     void setLookAndFeelFor(juce::LookAndFeel* l) { slider_.setLookAndFeel(l); }
+    // Live level under the slider, in the slider's own units (Sensitivity:
+    // dBFS, so the handle is the trigger point), a peak tick, and a light
+    // beside the label: solid on a trigger, faint on a near miss (G26).
+    void setMeter(float level, float hold, float led, bool solid) {
+        if (!meterOn_ || std::abs(level - meterLevel_) > 0.2f || std::abs(hold - meterHold_) > 0.2f
+            || std::abs(led - led_) > 0.02f || solid != ledSolid_) {
+            meterOn_ = true; meterLevel_ = level; meterHold_ = hold; led_ = led; ledSolid_ = solid;
+            repaint();
+        }
+    }
     void paint(juce::Graphics& g) override {
         auto r = getLocalBounds().removeFromTop(18);
         g.setFont(font(13.0f));
         g.setColour(P::text2());
         g.drawText(label_, r, juce::Justification::centredLeft);
+        if (meterOn_) {   // trigger light right after the label
+            const float lw = juce::GlyphArrangement::getStringWidth(font(13.0f), label_);
+            const auto dot = juce::Rectangle<float>(static_cast<float>(r.getX()) + lw + 8.0f,
+                                                    static_cast<float>(r.getCentreY()) - 4.5f, 9.0f, 9.0f);
+            g.setColour(P::border2()); g.drawEllipse(dot, 1.0f);
+            if (led_ > 0.01f) {
+                g.setColour(P::meter().withAlpha(juce::jlimit(0.0f, 1.0f, ledSolid_ ? led_ : 0.35f * led_)));
+                g.fillEllipse(dot.reduced(0.5f));
+            }
+        }
         g.setColour(P::muted());
         g.drawText(fmt_(slider_.getValue()), r, juce::Justification::centredRight);
+    }
+    void paintOverChildren(juce::Graphics& g) override {
+        if (!meterOn_) return;
+        const auto sb = slider_.getBounds();
+        const float lo = static_cast<float>(slider_.getMinimum()), hi = static_cast<float>(slider_.getMaximum());
+        auto xOf = [&](float v) {
+            return static_cast<float>(sb.getX()) + static_cast<float>(slider_.getPositionOfValue(juce::jlimit(lo, hi, v)));
+        };
+        const float x0 = xOf(lo), y = static_cast<float>(sb.getBottom()) - 3.0f;
+        g.setColour(juce::Colour(0xff2a2e37)); g.fillRoundedRectangle(x0, y - 1.5f, xOf(hi) - x0, 3.0f, 1.5f);
+        if (meterLevel_ > lo) {
+            const bool over = meterLevel_ >= static_cast<float>(slider_.getValue());
+            g.setColour((over ? P::meter() : P::meter().withAlpha(0.45f)));
+            g.fillRoundedRectangle(x0, y - 1.5f, xOf(meterLevel_) - x0, 3.0f, 1.5f);
+        }
+        if (meterHold_ > lo) { g.setColour(juce::Colour(0xffc9f3d6)); g.fillRect(xOf(meterHold_) - 1.0f, y - 3.0f, 2.0f, 6.0f); }
     }
     void resized() override { slider_.setBounds(getLocalBounds().withTrimmedTop(18)); }
     std::function<void(double)> onChange;
     std::function<void()> onRelease;
     juce::Slider slider_;
 private:
+    bool meterOn_ = false, ledSolid_ = false;
+    float meterLevel_ = -100.0f, meterHold_ = -100.0f, led_ = 0.0f;
     juce::String label_;
     std::function<juce::String(double)> fmt_;
 };
@@ -1462,6 +1500,19 @@ void SimpleView::timerCallback() {
     if (midi >= 0) lastNoteMidi_ = midi;
 
     sensitivity_->setValueQuietly(processor_.sensitivityDbParam());
+    {   // Trigger meter + light on Sensitivity (G26).
+        const auto now = juce::Time::getMillisecondCounter();
+        const float peakDb = juce::Decibels::gainToDecibels(processor_.graph().takeTriggerPeak(), -100.0f);
+        const auto count = processor_.graph().triggerCount();
+        const float thr = processor_.sensitivityDbParam();
+        if (count != triggerSeen_) { triggerSeen_ = count; triggerHitAt_ = now; }
+        else if (peakDb > thr - 6.0f && peakDb < thr) nearMissAt_ = now;
+        trigLevelDb_ = peakDb > trigLevelDb_ ? peakDb : std::max(peakDb, trigLevelDb_ - 1.5f);
+        if (peakDb >= trigHoldDb_ || now - trigHoldAt_ > 1500) { trigHoldDb_ = peakDb; trigHoldAt_ = now; }
+        auto fade = [now](juce::uint32 at) { return at == 0 ? 0.0f : juce::jmax(0.0f, 1.0f - static_cast<float>(now - at) / 450.0f); };
+        const float hit = fade(triggerHitAt_), near = fade(nearMissAt_);
+        sensitivity_->setMeter(trigLevelDb_, trigHoldDb_, hit > 0.0f ? hit : near, hit > 0.0f);
+    }
     if (kitScene()) {
         kitTone_->setValueQuietly(kit_.tone); kitWah_->setValueQuietly(kit_.wah);
         glideButton_.setToggleState(kit_.glide, juce::dontSendNotification);

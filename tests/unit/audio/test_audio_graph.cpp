@@ -509,3 +509,30 @@ TEST_CASE("AudioGraph: rewindSpoken resets the phoneme-stepped player when v2 is
     REQUIRE(php.currentSyllableIndex() == -1);
 }
 
+
+TEST_CASE("AudioGraph: trigger monitor counts plucks and reports the peak", "[audio][trigger_monitor]") {
+    guitar_dsp::audio::AudioGraph g;
+    constexpr double sr = 48000.0;
+    constexpr int block = 512;
+    g.prepare(sr, block);
+    g.setOnsetSensitivityDb(-32.0f);
+    std::vector<float> in(block), out(block);
+    auto run = [&](float amp, int blocks) {
+        for (int b = 0; b < blocks; ++b) {
+            for (int i = 0; i < block; ++i)
+                in[static_cast<std::size_t>(i)] = (b == 0 ? amp : 0.0f) * std::sin(0.05f * static_cast<float>(i));
+            g.process(in.data(), out.data(), static_cast<std::size_t>(block));
+        }
+    };
+    run(0.0f, 20);
+    const auto before = g.triggerCount();
+    g.takeTriggerPeak();
+    run(0.5f, 20);    // loud pluck, then silence long enough to re-arm
+    run(0.5f, 20);
+    CHECK(g.triggerCount() - before == 2);
+    CHECK(g.takeTriggerPeak() > 0.0f);
+    CHECK(g.takeTriggerPeak() == 0.0f);   // reset by the read
+    const auto mid = g.triggerCount();
+    run(0.005f, 20);  // -46 dBFS: below the -32 dB trigger
+    CHECK(g.triggerCount() == mid);
+}

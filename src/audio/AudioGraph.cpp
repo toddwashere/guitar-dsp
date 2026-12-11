@@ -17,10 +17,14 @@ void AudioGraph::setOnsetSensitivityDb(float dB) noexcept {
     sungDirectPath_.setOnsetSensitivityDb(dB);
     keyedPlayer_.setOnsetSensitivityDb(dB);
     carousel_.setOnsetSensitivityDb(dB);
+    triggerMonitor_.setAttackThreshold(std::pow(10.0f, dB * 0.05f));
+    triggerMonitor_.setRearmThreshold(std::pow(10.0f, (dB - 8.0f) * 0.05f));
 }
 
 void AudioGraph::prepare(double sampleRate, int blockSize) {
     inputStage_.prepare(sampleRate, blockSize);
+    triggerMonitor_.prepare(sampleRate);
+    setOnsetSensitivityDb(onsetSensitivityDb_.load(std::memory_order_relaxed));
     mixer_.prepare(sampleRate, blockSize);
     ttsClipPlayer_.prepare(sampleRate, blockSize);
     noteSteppedPlayer_.prepare(sampleRate, blockSize);
@@ -99,6 +103,19 @@ void AudioGraph::process(const float* in, float* out, std::size_t numSamples) {
     numSamples = std::min(numSamples, postInputBuffer_.size());
 
     inputStage_.process(in, postInputBuffer_.data(), numSamples);
+
+    {   // Trigger monitor for the UI (G26): peak + onset count, no allocation.
+        float peak = 0.0f;
+        unsigned onsets = 0;
+        for (std::size_t i = 0; i < numSamples; ++i) {
+            const float x = postInputBuffer_[i];
+            peak = std::max(peak, std::fabs(x));
+            if (triggerMonitor_.processSample(x)) ++onsets;
+        }
+        float cur = triggerPeak_.load(std::memory_order_relaxed);
+        while (peak > cur && !triggerPeak_.compare_exchange_weak(cur, peak, std::memory_order_relaxed)) {}
+        if (onsets > 0) triggerCount_.fetch_add(onsets, std::memory_order_relaxed);
+    }
 
     // Pitch tracking ALWAYS runs, regardless of wet source. The UI
     // readout, ClipBankPlayer anchor selection, and SungDirectPath ratio

@@ -187,6 +187,10 @@ private:
     std::unique_ptr<VolumeDrop> volumeDrop_;
     std::unique_ptr<class SafetyBanner> safetyBanner_;
     std::unique_ptr<NavButton> prevSound_, nextSound_;
+    // Trigger meter state (G26).
+    unsigned triggerSeen_ = 0;
+    juce::uint32 triggerHitAt_ = 0, nearMissAt_ = 0, trigHoldAt_ = 0;
+    float trigLevelDb_ = -100.0f, trigHoldDb_ = -100.0f;
     std::unique_ptr<KitBrowser> kitBrowser_;
     std::unique_ptr<class KitPreview> kitPreview_;   // ▶︎ in the Sounds list
     std::unique_ptr<LabeledSlider> sensitivity_, mix_;

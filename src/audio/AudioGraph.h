@@ -1,5 +1,7 @@
 #pragma once
 
+#include "OnsetDetector.h"
+
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
@@ -214,6 +216,13 @@ public:
     // Latest detected pitch published from the audio thread for the UI. -1
     // midiNote / 0 Hz when unvoiced AND hold-decay has expired.
     int   detectedNoteMidi() const noexcept { return detectedNoteMidi_.load(std::memory_order_relaxed); }
+
+    // Trigger monitor (G26): the signal every onset-driven player listens to,
+    // for the UI. takeTriggerPeak() returns the loudest sample since the last
+    // call (and resets it); triggerCount() goes up by one per detected
+    // onset, using the same thresholds as the players.
+    float    takeTriggerPeak() noexcept { return triggerPeak_.exchange(0.0f, std::memory_order_relaxed); }
+    unsigned triggerCount() const noexcept { return triggerCount_.load(std::memory_order_relaxed); }
     float detectedCents()    const noexcept { return detectedCents_.load(std::memory_order_relaxed); }
     float detectedHz()       const noexcept { return detectedHz_.load(std::memory_order_relaxed); }
 
@@ -267,6 +276,9 @@ private:
     PitchTrackedCarrier pitchCarrier_;
     std::atomic<bool>   pitchSinging_      {false};
     std::atomic<int>    detectedNoteMidi_  {-1};
+    OnsetDetector         triggerMonitor_;
+    std::atomic<float>    triggerPeak_  {0.0f};
+    std::atomic<unsigned> triggerCount_ {0};
     std::atomic<float>  detectedCents_     {0.0f};
     std::atomic<float>  detectedHz_        {0.0f};
     std::vector<float>  pitchCarrierBuffer_;
