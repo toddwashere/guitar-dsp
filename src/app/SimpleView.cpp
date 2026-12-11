@@ -609,7 +609,8 @@ public:
     SettingsOverlay(PluginProcessor& p, std::function<void()> openClassic, std::function<void()> close)
         : p_(p), openClassic_(std::move(openClassic)), close_(std::move(close)) {
         setWantsKeyboardFocus(true);
-        content_.addAndMakeVisible(welcomeBtn_);
+        content_.addChildComponent(welcomeBtn_);   // the cards are for the standalone app
+        welcomeBtn_.setVisible(p_.wrapperType == juce::AudioProcessor::wrapperType_Standalone);
         welcomeBtn_.onClick = [this] { if (onShowWelcome) onShowWelcome(); };
         addToggle(limiter_, "Ear-safe limiter", p_.limiterEnabled(),
                   [this](bool on) { p_.setLimiterEnabled(on); });
@@ -729,9 +730,11 @@ public:
         export_.setBounds(r.removeFromTop(44).removeFromLeft(200).reduced(0, 4));
         ratingsNote_ = r.removeFromTop(20);
         r.removeFromTop(18);
-        helpLabel_ = r.removeFromTop(20);
-        welcomeBtn_.setBounds(r.removeFromTop(44).removeFromLeft(240).reduced(0, 4));
-        r.removeFromTop(18);
+        if (welcomeBtn_.isVisible()) {
+            helpLabel_ = r.removeFromTop(20);
+            welcomeBtn_.setBounds(r.removeFromTop(44).removeFromLeft(240).reduced(0, 4));
+            r.removeFromTop(18);
+        } else helpLabel_ = {};
         sectionLabel_ = r.removeFromTop(20);
         limiter_.setBounds(r.removeFromTop(44));
         midi_.setBounds(r.removeFromTop(44));
@@ -1108,7 +1111,7 @@ public:
         r.removeFromTop(14);
         static const char* titles[3] = {"Headphones in", "Plug in your guitar", "Pluck a string"};
         juce::String title = titles[card_], line;
-        if (card_ == 0) line = "So the mic doesn't hear the speaker.";
+        if (card_ == 0) line = "Or the speaker will howl.";
         else if (card_ == 1) line = "Through an audio interface or adapter.";
         else line = heard_ ? juce::String("You're set.") : juce::String("Watch the meter move.");
         if (card_ == 2 && heard_) title = "Got it";
@@ -1136,7 +1139,7 @@ public:
     }
 private:
     juce::Rectangle<int> panel_() const {
-        const int w = std::min(340, getWidth() - 32), h = std::min(380, getHeight() - 32);
+        const int w = std::max(0, std::min(340, getWidth() - 32)), h = std::max(0, std::min(380, getHeight() - 32));
         return getLocalBounds().withSizeKeepingCentre(w, h);
     }
     std::pair<juce::Rectangle<int>, juce::Rectangle<int>> buttons_() const {
@@ -2199,6 +2202,7 @@ void SimpleView::refreshSafety_() {
     safetyBanner_->show(banner, mac);
     resized();
     if (banner != audio::Banner::None) safetyBanner_->toFront(false);
+        if (welcome_ != nullptr && welcome_->isVisible()) welcome_->toFront(false);   // the cards stay on top
     volumeBtn_->repaint();
 }
 
