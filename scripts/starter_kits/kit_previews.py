@@ -9,12 +9,17 @@
 # .gspeak as preview.mp3 (manifest "preview"), which the ▶ in the Sounds list
 # plays. Pitched kits also get "try": the phrase as frets on one string.
 #
-# Phrases are original, or public-domain melodies (Grieg, Bach,
-# Rimsky-Korsakov, Joplin, the folk song Korobeiniki). Effect kits play each
-# of their sounds once.
+# Phrases are original, or public-domain melodies (Grieg, Bach / Petzold,
+# Rimsky-Korsakov, Joplin, the folk song Korobeiniki). Kit names may nod to a
+# film or game genre, but no phrase follows a copyrighted theme: keep it that
+# way when adding one. Effect kits play each of their sounds once.
+#
+# The kit generators (song_kits.py, sampled_kits.py, demogorgon.py) rewrite
+# kits from scratch: run this script again afterwards.
 import io, json, math, os, struct, subprocess, sys, tempfile, time, wave, zipfile
 
 SR = 44100
+FIXED_TIME = (2026, 12, 11, 0, 0, 0)   # zip entry times: re-runs don't change unchanged kits
 MAX_S = 20.0
 
 # Phrases: (tempo bpm, [(midi, beats), ...]); midi None = rest. These are the
@@ -35,16 +40,15 @@ PHRASES = {
                                        (64, 1), (62, .5), (60, .5), (59, 1.5)]),
     "Ragtime Honky-Tonk Piano": (100, [(62, .25), (63, .25), (64, .25), (72, .5), (64, .25), (72, .5), (64, .25), (72, 1.25),
                                        (72, .25), (74, .25), (75, .25), (76, .25), (72, .25), (74, .25), (76, .5), (71, .25), (74, .5), (72, 1)]),
-    "Shark Cellos":            (90,  [(40, 1), (41, 1), (None, 1), (40, 1), (41, 1), (None, .5),
-                                      (40, .5), (41, .5), (40, .5), (41, .5), (40, .5), (41, .5), (40, .5), (41, 1)]),
+    "Shark Cellos":            (100, [(40, .5), (43, .5), (40, .5), (46, 1), (45, .5), (43, .5), (40, 1.5)]),
     "Spooky Analog Arp":       (140, [(45, .25), (52, .25), (57, .25), (60, .25), (64, .25), (60, .25), (57, .25), (52, .25),
                                       (45, .25), (52, .25), (57, .25), (60, .25), (64, .25), (60, .25), (57, .25), (52, .25), (45, 1)]),
     "Polysynth Lead '85":      (130, [(64, .5), (64, .5), (66, .5), (69, 1), (71, .5), (69, .5), (66, 1), (64, 1.5)]),
     "Synth Brass '84":         (120, [(52, .75), (52, .25), (None, .5), (55, .5), (57, 1), (None, .5), (52, .5), (59, 1.5)]),
-    "Western Whistle":         (90,  [(57, .5), (62, .5), (57, .5), (62, .5), (57, 2), (53, .5), (55, .5), (50, 2)]),
-    "Ocarina":                 (100, [(64, .5), (67, .5), (69, 1), (64, .5), (67, .5), (69, 1), (64, .5), (67, .5), (69, .5), (74, .5), (72, 1.5)]),
-    "Sneaky Tenor Sax":        (110, [(52, .5), (None, .25), (54, .25), (55, .75), (None, .25), (52, .5), (54, .5), (55, 1), (58, .5), (59, 1.5)]),
-    "Heroic French Horn":      (90,  [(45, .5), (50, .5), (57, 1.5), (55, .25), (54, .25), (52, .25), (57, 1), (50, 2)]),
+    "Western Whistle":         (80,  [(57, 1), (60, .5), (62, .5), (64, 2), (62, .5), (60, .5), (57, 2)]),
+    "Ocarina":                 (100, [(64, .5), (62, .5), (60, 1), (62, .5), (64, .5), (67, 1), (64, .5), (62, .5), (60, 2)]),
+    "Sneaky Tenor Sax":        (100, [(52, .5), (55, .5), (57, .5), (58, .25), (57, .25), (55, .5), (52, 1), (50, .5), (52, 1.5)]),
+    "Heroic French Horn":      (90,  [(45, .5), (49, .5), (52, 1), (52, .5), (54, .5), (56, 1), (57, 2)]),
     "1-Up Pulse":              (150, [(59, .25), (62, .25), (67, .25), (71, .5), (67, .25), (62, .25), (71, 1)]),
     "Steel Drum":              (120, [(60, .5), (64, .5), (67, .5), (64, .25), (62, .25), (60, .5), (67, .5), (64, 1)]),
     "Calliope":                (150, [(67, .75), (66, .25), (67, .5), (64, .5), (60, 1), (62, .5), (64, .5), (62, .5), (60, 1.5)]),
@@ -92,7 +96,7 @@ def render_note(sound, y, sr, midi, dur):
     rate = (2 ** ((midi - sound["root"]) / 12) if sound.get("followPitch") else 1.0) * sr / SR
     ls, le = sound.get("loopStart"), sound.get("loopEnd")
     looped = ls is not None and le is not None and le > ls
-    tail = 0.15 if looped else 1.6
+    tail = 0.15 if looped else 1.4
     n = int((dur + tail) * SR)
     out, pos = [], 0.0
     g = float(sound.get("gain", 1.0))
@@ -106,6 +110,9 @@ def render_note(sound, y, sr, midi, dur):
     if looped:
         rel = int(0.12 * SR)
         for i in range(hold, len(out)): out[i] *= max(0.0, 1 - (i - hold) / rel)
+    else:   # one-shots: fade the last 0.3 s instead of cutting (long stingers)
+        f = min(len(out), int(0.3 * SR))
+        for i in range(f): out[len(out) - 1 - i] *= i / f
     return out
 
 
@@ -121,7 +128,7 @@ def build_events(pack, sounds):
     pitched = pack.get("kitType") == "melodic" or all(s.get("followPitch") for s in sounds)
     if "riff" in pack:            # riff kits play their riff whatever you pluck
         notes = [(m, .5) for m in pack["riff"][:16]]
-        tempo, hint = 160, "pluck any note, any string: it plays the riff"
+        tempo, hint = 160, "each pluck plays the next riff note"
         evs, t = [], 0.0
         for m, b in notes:
             d = b * 60 / tempo; evs.append((t, m, d)); t += d
@@ -140,8 +147,9 @@ def build_events(pack, sounds):
         return evs, tab(notes)
     # Effect kits: every sound once, low to high, at its own note.
     evs, t = [], 0.0
-    for s in sorted(sounds, key=lambda s: s["lo"])[:14]:
-        evs.append((t, s["lo"], 0.6)); t += 0.75
+    for s in sorted(sounds, key=lambda s: s["lo"]):
+        if t > MAX_S - 2.5: break
+        evs.append((t, s["lo"], 0.6)); t += 0.8
     return evs, None   # effect kits: the fret chart on screen already shows where each sound is
 
 
@@ -162,12 +170,15 @@ def render(path):
         for i, v in enumerate(note):
             if o + i >= len(mix): break
             mix[o + i] += v
-    # Fade the end, normalise to -3 dBFS peak with a soft knee (like the app's limiter).
+    # Fade the end; normalise so peaks land near -4 dBFS, with a soft knee above half scale.
     f = int(0.3 * SR)
     for i in range(min(f, len(mix))): mix[len(mix) - 1 - i] *= i / f
     pk = max(abs(v) for v in mix) or 1.0
     k = 0.7 / pk
-    mix = [math.tanh(v * k * 1.2) / math.tanh(1.2) * 0.8 if abs(v * k) > 0.5 else v * k for v in mix]
+    def knee(x):   # continuous: straight up to 0.5, then a tanh curve
+        a = abs(x)
+        return x if a <= 0.5 else math.copysign(0.5 + 0.3 * math.tanh((a - 0.5) / 0.3), x)
+    mix = [knee(v * k) for v in mix]
     return mix, len(mix) / SR, hint, m
 
 
@@ -184,17 +195,18 @@ def encode_mp3(mix):
 def add_preview(path):
     mix, secs, hint, m = render(path)
     data = encode_mp3(mix)
-    pack = m.setdefault("pack", m)
+    if "pack" not in m: raise ValueError(f"{path}: no pack in manifest")
+    pack = m["pack"]
     pack["preview"] = {"file": "preview.mp3", "seconds": round(secs, 1), "format": "mp3"}
     if hint: pack["try"] = hint
     else: pack.pop("try", None)
     tmp = path + ".tmp"
     with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-        zout.writestr("manifest.json", json.dumps(m, indent=2))
+        zout.writestr(zipfile.ZipInfo("manifest.json", date_time=FIXED_TIME), json.dumps(m, indent=2), compress_type=zipfile.ZIP_DEFLATED)
         for item in zin.infolist():
             if item.filename in ("manifest.json", "preview.mp3"): continue
             zout.writestr(item, zin.read(item.filename))
-        zout.writestr(zipfile.ZipInfo("preview.mp3", date_time=time.localtime()[:6]), data, compress_type=zipfile.ZIP_STORED)
+        zout.writestr(zipfile.ZipInfo("preview.mp3", date_time=FIXED_TIME), data, compress_type=zipfile.ZIP_STORED)
     os.replace(tmp, path)
     return secs, len(data), hint
 

@@ -126,3 +126,11 @@ Agreed with Todd; in this order:
 
 Still open, not in this batch: B03 (rename to Guitar Speech, Fabrica card gds-008) is not done; G25a is done,
 G25b is item 6.
+
+### Batch 5 progress (2026-12-11)
+
+- Done: Mac mic permission (wait window, async ask, stable signing option), hearts + ratings phase 1 with export,
+  a preview clip and "Try:" frets in all 41 bundled kits (`scripts/starter_kits/kit_previews.py`; re-run it after
+  any kit generator). Preview phrases are original or public domain: no copyrighted themes, even for kits named
+  after a genre.
+- Waiting on Todd: the trigger level, before the "(test)" entries go.

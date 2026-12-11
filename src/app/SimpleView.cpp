@@ -2391,7 +2391,7 @@ void SimpleView::paintCard(juce::Graphics& g) {
                        lbl, juce::Justification::centredLeft);
         else if (kitScene()) {
             // The kit's "Try:" hint (frets to play) when it has one, else how many sounds.
-            const auto hint = currentPack().extra.getProperty("try", {}).toString();
+            const auto hint = kitHintMatches_(kit_) ? kit_.extra.getProperty("try", {}).toString() : juce::String();
             const auto t = hint.isNotEmpty() ? "Try: " + hint : juce::String(static_cast<int>(kit_.sounds.size())) + " sounds";
             g.setColour(hint.isNotEmpty() ? P::text2() : P::muted());
             g.drawFittedText(t, lbl.withRight(editSlicesBtn_.getX() - 8), juce::Justification::centredLeft, 1, 0.8f);
@@ -3132,9 +3132,23 @@ Pack SimpleView::stateAsPack() const {
         }
         case Pack::Mode::Talk:  p.text = sayText_.getText().trim().toStdString(); break;
         case Pack::Mode::Synth: p.synth = processor_.synthSettingsFromParams(); break;
-        case Pack::Mode::Kit:   p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; p.glide = kit_.glide; p.glideMs = kit_.glideMs; p.legato = kit_.legato; p.followLevel = kit_.followLevel; p.letRing = kit_.letRing; break;
+        case Pack::Mode::Kit: {
+            p.sounds = kit_.sounds; p.unmapped = kit_.unmapped; p.tone = kit_.tone; p.wah = kit_.wah; p.glide = kit_.glide; p.glideMs = kit_.glideMs; p.legato = kit_.legato; p.followLevel = kit_.followLevel; p.letRing = kit_.letRing;
+            // Keep what the kit carries beyond its sounds (riff, kitType, play, licence notes),
+            // but not the "Try:" frets once the sounds or mapping were edited.
+            p.extra = kit_.extra.getDynamicObject() != nullptr ? kit_.extra.clone() : juce::var();
+            if (auto* x = p.extra.getDynamicObject(); x != nullptr && !kitHintMatches_(p)) x->removeProperty("try");
+            break;
+        }
     }
     return p;
+}
+
+// The kit's "Try:" frets were written for its shipped sounds; true while the
+// playing kit still has those (same sounds and mapping as the loaded pack).
+bool SimpleView::kitHintMatches_(const Pack& k) const {
+    const auto& slot = current_[static_cast<std::size_t>(Pack::Mode::Kit)];
+    return slot.has_value() && slot->soundsFingerprint() == k.soundsFingerprint();
 }
 
 Pack& SimpleView::currentPack() {

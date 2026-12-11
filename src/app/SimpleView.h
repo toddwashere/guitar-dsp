@@ -132,6 +132,7 @@ private:
     juce::StringArray favouriteKeys_(const std::vector<SoundEntry>& entries) const;
     bool toggleFavourite_(const juce::String& key);
     juce::String currentSoundKey_();
+    bool kitHintMatches_(const Pack& k) const;   // the Try: frets still fit the playing kit
     void paintFavourites_(juce::Graphics& g);
     std::vector<SoundEntry> sounds_, favTiles_;
     std::array<juce::Rectangle<int>, 4> favTileRects_;
