@@ -272,6 +272,23 @@ def poly_lead(m):   # bright 1980s polysynth lead: saw plus a hollow square an o
     return sustained(f0, lambda k: (1 / k) * (1.0 if k * f0 < 6000 else 6000 / (k * f0))
                      + (0.5 / k if k % 4 == 2 else 0.0), attack_s=0.008, body_s=1.6)
 
+def bhills(m):   # punchy 1980s funk-synth lead: two detuned pulse waves, a filter that blips shut
+    f = hz(m)
+    n = int(1.2 * SR)
+    pa = pulse_amps(0.42)
+    ya = render_table(table_for(f * 1.0035, pa), f * 1.0035, n)
+    yb = render_table(table_for(f / 1.0035, pa), f / 1.0035, n, start_phase=0.37)
+    out, s1, s2 = [0.0] * n, 0.0, 0.0
+    for i in range(n):
+        t = i / SR
+        fc = 1100 + 5200 * math.exp(-t / 0.07)            # the "blip"
+        a = math.exp(-2 * math.pi * min(fc, f * 14 + 600) / SR)
+        x = 0.5 * (ya[i] + yb[i])
+        s1 = (1 - a) * x + a * s1; s2 = (1 - a) * s1 + a * s2
+        env = (0.65 + 0.35 * math.exp(-t / 0.12)) * math.exp(-t / 1.4)
+        out[i] = s2 * env * min(1.0, i / (0.002 * SR))
+    return out, None, None
+
 def whistle(m):   # a person whistling: almost a pure tone, a breath of air; an octave above the guitar
     f0 = hz(m + 12)
     return sustained(f0, lambda k: {1: 1.0, 2: 0.04, 3: 0.015}.get(k, 0.0), attack_s=0.04, body_s=1.6, breath=0.02)
@@ -292,6 +309,7 @@ KITS = [
     ("Cozy Felt Piano", felt_piano, "Soft felt piano, gentle and muffled. Try calm game and film themes.", 300, 1.0),
     ("Spooky Analog Arp", analog_arp, "Analog synth pluck with a snapping filter. Play quick repeating arpeggios for 1980s sci-fi horror.", 150, 1.0),
     ("Polysynth Lead '85", poly_lead, "Bright 1980s synth-pop lead. Try the big synth hooks of the era.", 150, 0.9),
+    ("Beverly Hills Synth", bhills, "Punchy 1980s funk-synth lead: detuned pulse waves with a filter blip. Play short, choppy notes with gaps between them.", 90, 1.0),
     ("Western Whistle", whistle, "A lone whistler, an octave above the guitar. Try spaghetti-western themes.", 150, 1.0),
 ]
 
@@ -315,7 +333,7 @@ def build(out_dir, only=None):
         sustained_kit = any("loopStart" in s for s in sounds)
         pack = {"id": "gs_" + "".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(16)),
                 "name": name, "mode": "kit", "mix": 1.0, "sensitivityDb": -32.0,
-                "author": "Guitar Speak (synthesised)", "licence": "guitar-speech-content-1", "version": 1,
+                "author": "Guitar Speech (synthesised)", "licence": "guitar-speech-content-1", "version": 1,
                 "sounds": sounds, "unmapped": 1, "tone": tone, "wah": 0.0, "glide": False, "glideMs": 12.0,
                 "legato": False, "followLevel": False, "letRing": not sustained_kit, "sourceUrl": "",
                 "sourceLicence": "CC0", "kitType": "melodic", "category": "Instruments", "description": desc,

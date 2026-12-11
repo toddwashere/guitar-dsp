@@ -35,7 +35,7 @@ name + 12) and `tools/kit_builder` (writes the .gspeak through PackStore).
 Synthesised from scratch by `scripts/starter_kits/song_kits.py` (no samples; ours, CC0 in spirit): 1-Up Pulse,
 Korobeiniki Pocket Pulse, Toccata Pipe Organ, Bach Harpsichord, Mountain King Pizzicato, Steel Drum, Sitar, Banjo,
 Accordion, Calliope, Synth Brass '84, Cozy Felt Piano, and (2026-12-11) Spooky Analog Arp, Polysynth Lead '85,
-Western Whistle. Names that mention a piece refer only to public-domain
+Western Whistle, Beverly Hills Synth. Names that mention a piece refer only to public-domain
 works (Bach, Grieg, the folk song Korobeiniki); no melodies are included.
 
 ## Sampled song-flavour kits (G26, 2026-12-11)
