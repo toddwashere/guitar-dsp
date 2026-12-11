@@ -73,6 +73,7 @@ void GuitarSynth::reset() {
     vowelSmooth_ = mouthVowel_.load(std::memory_order_relaxed);
     openSmooth_ = mouthOpen_.load(std::memory_order_relaxed);
     mouthLp_ = 0.0f;
+    mouthCoefVowel_ = mouthCoefOpen_ = -1.0f;   // recompute on the next sample
     cutoffSmooth_ = 800.0f;
     for (auto& c : combs_) { std::fill(c.buf.begin(), c.buf.end(), 0.0f); c.idx = 0; c.store = 0.0f; }
     for (auto& a : allpasses_) { std::fill(a.buf.begin(), a.buf.end(), 0.0f); a.idx = 0; }
@@ -123,7 +124,7 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
         case Sound::Vocal:  shapeK = 2.5f; asym = 0.20f; mixA = 0.60f; mixB = 0.35f;
                             talk = std::max(talk, 0.6f); break;
         case Sound::TalkBox: shapeK = 1.6f; asym = 0.10f; mixA = 1.0f; mixB = 0.0f;
-                             talk = std::max(talk, 0.85f); break;
+                             talk = 0.6f + 0.4f * talk; break;   // always a mouth; the slider sets how much
     }
     const bool talkBox = s.sound == Sound::TalkBox;
     const bool manual  = mouthManual_.load(std::memory_order_relaxed);
@@ -228,15 +229,21 @@ void GuitarSynth::process(const float* in, float detectedHz, float* out,
             const float ot = manual ? openTarget : 0.25f + 0.75f * envNorm;
             vowelSmooth_ = mouthA * vowelSmooth_ + (1.0f - mouthA) * vt;
             openSmooth_  = mouthA * openSmooth_  + (1.0f - mouthA) * ot;
-            const Vowel3 v = vowelAt(vowelSmooth_);
+            // Filter coefficients only when the mouth has moved (they cost logs/tans).
+            if (std::fabs(vowelSmooth_ - mouthCoefVowel_) > 1e-4f || std::fabs(openSmooth_ - mouthCoefOpen_) > 1e-4f) {
+                mouthCoefVowel_ = vowelSmooth_; mouthCoefOpen_ = openSmooth_;
+                const Vowel3 v = vowelAt(vowelSmooth_);
+                mouthG_[0] = gFor(v.f1); mouthG_[1] = gFor(v.f2); mouthG_[2] = gFor(v.f3);
+                // A closing mouth muffles ("mm"): low-pass 250 Hz .. 8 kHz.
+                const float lpHz = 250.0f * std::pow(2.0f, openSmooth_ * 5.0f);
+                mouthLpA_ = 1.0f - std::exp(-2.0f * kPi * lpHz / sr);
+            }
             float bp1 = 0.0f, bp2 = 0.0f, bp3 = 0.0f;
-            formants_[0].process(y, gFor(v.f1), 0.14f, &bp1);
-            formants_[1].process(y, gFor(v.f2), 0.12f, &bp2);
-            formants_[2].process(y, gFor(v.f3), 0.10f, &bp3);
+            formants_[0].process(y, mouthG_[0], 0.14f, &bp1);
+            formants_[1].process(y, mouthG_[1], 0.12f, &bp2);
+            formants_[2].process(y, mouthG_[2], 0.10f, &bp3);
             float f = (bp1 + 0.6f * bp2 + 0.35f * bp3) * 1.6f;
-            // A closing mouth muffles ("mm"): low-pass 250 Hz .. 8 kHz, and quieter.
-            const float lpHz = 250.0f * std::pow(2.0f, openSmooth_ * 5.0f);
-            mouthLp_ += (1.0f - std::exp(-2.0f * kPi * lpHz / sr)) * (f - mouthLp_);
+            mouthLp_ += mouthLpA_ * (f - mouthLp_);
             f = mouthLp_ * (0.3f + 0.7f * openSmooth_);
             y = (1.0f - talk) * y * openSmooth_ + talk * f;
         } else if (talk > 0.001f) {

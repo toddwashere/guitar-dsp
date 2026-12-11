@@ -1043,12 +1043,13 @@ public:
     }
     void mouseDown(const juce::MouseEvent& e) override {
         onChip_ = autoChip_().expanded(4.0f).contains(e.position);
-        if (!onChip_) move_(e.position);
+        if (!onChip_) { p_.beginTalkMouthGesture(); move_(e.position); }
     }
     void mouseDrag(const juce::MouseEvent& e) override { if (!onChip_) move_(e.position); }
     void mouseUp(const juce::MouseEvent& e) override {
         if (onChip_ && tap::isTap(e) && autoChip_().expanded(4.0f).contains(e.position))
             p_.setTalkMouth(p_.talkVowelNow(), p_.talkOpenNow(), false);
+        else if (!onChip_) p_.endTalkMouthGesture();
         onChip_ = false;
         repaint();
     }
@@ -1056,6 +1057,8 @@ private:
     juce::Rectangle<float> padArea_() const { return getLocalBounds().toFloat().reduced(14.0f, 10.0f).withTrimmedBottom(14.0f); }
     juce::Rectangle<float> autoChip_() const {
         const auto b = getLocalBounds().toFloat();
+        if (getHeight() < 100)   // short pad: the chip sits on the label row, clear of the drag area
+            return { b.getRight() - 96.0f, b.getBottom() - 22.0f, 88.0f, 18.0f };
         return { b.getRight() - 118.0f, b.getY() + 8.0f, 110.0f, 24.0f };
     }
     void move_(juce::Point<float> pt) {
@@ -2155,7 +2158,7 @@ void SimpleView::resized() {
     if (m == Mode::Sing)  cardH += 36 + 6 + 56 + 6 + 40;
     if (m == Mode::Talk)  cardH += 36 + 6 + (kitScene() ? kitH : 74);
     // The talk box pad wants room for a finger, but never pushes the synth
-    // controls (sound row + 4 slider rows) under the recorder when the window can't grow.
+    // controls (sound row + 3 slider rows: Glide and Sub hide) under the recorder when the window can't grow.
     const int synthWaveH = talkBoxShown_()
         ? juce::jlimit(56, 160, r.getHeight() - (16 + 10 + 64 + 10 + 36 + 6 + 28) - 12 - (44 + 10 + 3 * 48))
         : 56;

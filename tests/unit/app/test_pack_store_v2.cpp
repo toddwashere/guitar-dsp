@@ -98,6 +98,20 @@ void requireSameV2(const Pack& a, const Pack& b) {
 }
 } // namespace
 
+TEST_CASE("Every synth sound, the talk box too, survives save -> read", "[packstore][synth][talkbox]") {
+    for (int i = 0; i < guitar_dsp::audio::GuitarSynth::kSoundCount; ++i) {
+        Pack p;
+        p.mode = Pack::Mode::Synth;
+        p.name = "Synth " + std::to_string(i);
+        p.synth.sound = static_cast<guitar_dsp::audio::GuitarSynth::Sound>(i);
+        p.synth.talk = 0.4f;
+        auto back = Pack::fromVar(p.toVar());
+        REQUIRE(back);
+        CHECK(static_cast<int>(back->synth.sound) == i);
+        CHECK(std::abs(back->synth.talk - 0.4f) < 1e-4f);
+    }
+}
+
 TEST_CASE("Gspeak manifest licence field round-trips and remains optional", "[packstore][manifest][licence]") {
     Pack original;
     original.mode = Pack::Mode::Kit;

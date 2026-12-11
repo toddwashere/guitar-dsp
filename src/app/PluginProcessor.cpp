@@ -578,11 +578,27 @@ void PluginProcessor::setSynthSettings(const audio::GuitarSynth::Settings& s) {
     graph_.guitarSynth().setSettings(s);
 }
 
+void PluginProcessor::beginTalkMouthGesture() {
+    if (talkVowelParam_ == nullptr || talkGesture_) return;
+    talkGesture_ = true;
+    talkVowelParam_->beginChangeGesture(); talkMouthParam_->beginChangeGesture();
+}
+
+void PluginProcessor::endTalkMouthGesture() {
+    if (talkVowelParam_ == nullptr || !talkGesture_) return;
+    talkGesture_ = false;
+    talkVowelParam_->endChangeGesture(); talkMouthParam_->endChangeGesture();
+}
+
 void PluginProcessor::setTalkMouth(float vowel, float open, bool manual) {
     if (talkVowelParam_ == nullptr) return;
     talkVowelParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, vowel));
     talkMouthParam_->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, open));
-    talkManualParam_->setValueNotifyingHost(manual ? 1.0f : 0.0f);
+    if (talkManualParam_->get() != manual) {   // a change, not every drag step
+        talkManualParam_->beginChangeGesture();
+        talkManualParam_->setValueNotifyingHost(manual ? 1.0f : 0.0f);
+        talkManualParam_->endChangeGesture();
+    }
     graph_.guitarSynth().setMouth(vowel, open);
     graph_.guitarSynth().setMouthManual(manual);
 }
@@ -732,6 +748,7 @@ PluginProcessor::PluginProcessor()
                     graph_.setPitchSinging(!graph_.pitchSinging());
                 }
                 else if (cmd->type == midi::SceneCommandType::SetWetDry
+                         && sceneEngine_.getActiveSceneId() == kSceneSynth
                          && synthSettingsFromParams().sound == audio::GuitarSynth::Sound::TalkBox) {
                     // Pedal A works the talk box mouth: heel = closed "oo", toe = open "ah".
                     const float t = juce::jlimit(0, 127, cmd->payload) / 127.0f;

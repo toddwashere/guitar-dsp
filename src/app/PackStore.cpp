@@ -145,8 +145,8 @@ juce::var Pack::toVar() const {
         o->setProperty("sourceUrl", juce::String(sourceUrl));
     } else {
         auto* sy = new juce::DynamicObject();
-        static const char* sounds[4] = {"saw", "square", "soft", "vocal"};
-        sy->setProperty("sound", sounds[static_cast<int>(synth.sound) & 3]);
+        static const char* sounds[audio::GuitarSynth::kSoundCount] = {"saw", "square", "soft", "vocal", "talkbox"};
+        sy->setProperty("sound", sounds[juce::jlimit(0, audio::GuitarSynth::kSoundCount - 1, static_cast<int>(synth.sound))]);
         sy->setProperty("tone", synth.tone);   sy->setProperty("drive", synth.drive);
         sy->setProperty("glide", synth.glide); sy->setProperty("space", synth.space);
         sy->setProperty("wah", synth.wah);     sy->setProperty("talk", synth.talk);
@@ -328,6 +328,7 @@ std::optional<Pack> Pack::fromVar(const juce::var& v) {
         p.synth.sound = snd == "square" ? audio::GuitarSynth::Sound::Square
                       : snd == "soft"   ? audio::GuitarSynth::Sound::Soft
                       : snd == "vocal"  ? audio::GuitarSynth::Sound::Vocal
+                      : snd == "talkbox" ? audio::GuitarSynth::Sound::TalkBox
                                         : audio::GuitarSynth::Sound::Saw;
         auto f = [sy](const char* k, float def) {
             return sy->hasProperty(k) ? juce::jlimit(0.0f, 1.0f, static_cast<float>(static_cast<double>(sy->getProperty(k)))) : def;

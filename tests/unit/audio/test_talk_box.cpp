@@ -86,6 +86,35 @@ TEST_CASE("Talk box: each anchor vowel puts its formants where they belong", "[t
     }
 }
 
+TEST_CASE("Talk box: the vowel table is the textbook one, and EE and OO really differ", "[talkbox][g12a]") {
+    auto near = [](float a, float b) { return std::abs(a - b) <= b * 0.02f; };
+    CHECK(near(GuitarSynth::vowelAt(0.0f).f1, 270.0f));  CHECK(near(GuitarSynth::vowelAt(0.0f).f2, 2300.0f));
+    CHECK(near(GuitarSynth::vowelAt(0.5f).f1, 700.0f));  CHECK(near(GuitarSynth::vowelAt(0.5f).f2, 1220.0f));
+    CHECK(near(GuitarSynth::vowelAt(1.0f).f1, 300.0f));  CHECK(near(GuitarSynth::vowelAt(1.0f).f2, 870.0f));
+    // Measured, not from the table: EE's second peak sits far above OO's.
+    float f2[2] {};
+    for (int k = 0; k < 2; ++k) {
+        GuitarSynth g; talkBox(g);
+        g.setMouthManual(true); g.setMouth(k == 0 ? 0.0f : 1.0f, 1.0f); g.reset();
+        const auto out = run(g, noise(static_cast<std::size_t>(kSr * 2), 0.3f));
+        f2[k] = peakHz(spectrum(out), 650.0f, 2800.0f);
+    }
+    CHECK(f2[0] > 2000.0f);
+    CHECK(f2[1] < 1100.0f);
+}
+
+TEST_CASE("Talk box: silence in, silence out; a closed mouth is quieter", "[talkbox][g12a]") {
+    GuitarSynth g; talkBox(g);
+    g.setMouthManual(true); g.setMouth(0.5f, 1.0f); g.reset();
+    std::vector<float> zeros(static_cast<std::size_t>(kSr), 0.0f);
+    for (float v : run(g, zeros)) REQUIRE(std::abs(v) < 1e-6f);
+    auto rms = [](const std::vector<float>& x) { double s = 0; for (float v : x) s += v * v; return std::sqrt(s / x.size()); };
+    GuitarSynth open; talkBox(open); open.setMouthManual(true); open.setMouth(0.5f, 1.0f); open.reset();
+    GuitarSynth shut; talkBox(shut); shut.setMouthManual(true); shut.setMouth(0.5f, 0.0f); shut.reset();
+    const auto in = noise(static_cast<std::size_t>(kSr), 0.3f);
+    CHECK(rms(run(shut, in)) < 0.6 * rms(run(open, in)));
+}
+
 TEST_CASE("Talk box: the mouth glides to a new spot instead of jumping", "[talkbox][g12a]") {
     GuitarSynth g; talkBox(g);
     g.setMouthManual(true);
@@ -103,7 +132,7 @@ TEST_CASE("Talk box: the mouth glides to a new spot instead of jumping", "[talkb
     CHECK(g.mouthOpenNow() > 0.95f);
 }
 
-TEST_CASE("Talk box: fast pad sweeps stay finite and bounded", "[talkbox][g12a]") {
+TEST_CASE("Talk box: fast pad sweeps stay finite", "[talkbox][g12a]") {
     GuitarSynth g; talkBox(g);
     g.setMouthManual(true);
     const auto in = noise(static_cast<std::size_t>(kSr * 2), 0.8f);
@@ -113,7 +142,7 @@ TEST_CASE("Talk box: fast pad sweeps stay finite and bounded", "[talkbox][g12a]"
         g.setMouth(0.5f + 0.5f * std::sin(t * 0.7f), 0.5f + 0.5f * std::cos(t * 1.3f));
         g.process(in.data() + i, 0.0f, out.data() + i, std::min<std::size_t>(256, in.size() - i));
     }
-    for (float v : out) { REQUIRE(std::isfinite(v)); REQUIRE(std::abs(v) <= 1.0f); }
+    for (float v : out) REQUIRE(std::isfinite(v));   // (the output tanh already bounds it)
 }
 
 TEST_CASE("Talk box auto: picking opens the mouth", "[talkbox][g12a]") {

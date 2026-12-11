@@ -589,6 +589,8 @@ public:
     audio::GuitarSynth::Settings synthSettingsFromParams() const;
     // Talk box mouth (G12a). Message thread; also host-automatable.
     void setTalkMouth(float vowel, float open, bool manual);
+    void beginTalkMouthGesture();   // pad press .. release, so Logic's Touch/Latch record cleanly
+    void endTalkMouthGesture();
     bool talkMouthManual() const noexcept { return talkManualParam_ != nullptr && talkManualParam_->get(); }
     float talkVowelNow() const noexcept { return graph_.guitarSynth().mouthVowelNow(); }
     float talkOpenNow() const noexcept { return graph_.guitarSynth().mouthOpenNow(); }
@@ -772,6 +774,7 @@ private:
     juce::AudioParameterFloat* talkVowelParam_  = nullptr;   // talk box (G12a): 0 EE .. 1 OO
     juce::AudioParameterFloat* talkMouthParam_  = nullptr;   // 0 closed .. 1 open
     juce::AudioParameterBool*  talkManualParam_ = nullptr;   // pad / pedal drive the mouth (else picking)
+    bool talkGesture_ = false;                               // message thread
     float lastVolumeGain_ = 1.0f;
     std::vector<float> rawScratch_;   // input before the graph, for bypass
     float bypassMix_ = 0.0f;          // 0 processed .. 1 raw input (audio thread)

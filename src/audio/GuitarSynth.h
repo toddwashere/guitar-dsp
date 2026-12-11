@@ -149,6 +149,8 @@ private:
     std::atomic<bool>  mouthManual_ {false};
     std::atomic<float> vowelNow_ {0.5f}, openNow_ {1.0f};
     float vowelSmooth_ = 0.5f, openSmooth_ = 1.0f, mouthLp_ = 0.0f;
+    float mouthCoefVowel_ = -1.0f, mouthCoefOpen_ = -1.0f;   // where mouthG_/mouthLpA_ were computed
+    float mouthG_[3] {0.0f, 0.0f, 0.0f}, mouthLpA_ = 1.0f;
 
     // Filters.
     Svf main_;
