@@ -109,7 +109,7 @@ PluginStateData PluginState::fromJson(const juce::String& json) {
                 if (!kv.value.isDouble() && !kv.value.isInt() && !kv.value.isInt64()) continue;
                 const auto v = static_cast<float>((double) kv.value);
                 if (!std::isfinite(v)) continue;
-                d.hostParams[kv.name.toString().toStdString()] = juce::jlimit(0.0f, 1.0f, v);
+                d.hostParams[kv.name.toString().toStdString()] = v;   // the processor clamps to each range
             }
         }
         // activeVoiceIndexByScene sub-object

@@ -194,16 +194,16 @@ TEST_CASE("PluginState: host parameters (synth sound, knobs) survive a relaunch"
     using guitar_dsp::app::PluginState;
     using guitar_dsp::app::PluginStateData;
     PluginStateData out;
-    out.hostParams["synthSound"] = 0.75f;   // Talk Box of 5
+    out.hostParams["synthSound"] = 4.0f;    // Talk Box (an index, not normalised)
     out.hostParams["synthWah"]   = 0.4f;
     const auto in = PluginState::fromJson(PluginState::toJson(out));
     REQUIRE(in.hostParams.size() == 2);
-    CHECK(in.hostParams.at("synthSound") == Catch::Approx(0.75f));
+    CHECK(in.hostParams.at("synthSound") == Catch::Approx(4.0f));
     CHECK(in.hostParams.at("synthWah")   == Catch::Approx(0.4f));
 
-    // Old states have none; bad values are clamped or dropped.
+    // Old states have none; non-numbers are dropped (ranges are clamped by the processor).
     CHECK(PluginState::fromJson("{\"sceneId\": 3}").hostParams.empty());
-    const auto bad = PluginState::fromJson("{\"hostParams\": {\"mix\": 7, \"tone\": \"x\"}}");
+    const auto bad = PluginState::fromJson("{\"hostParams\": {\"synthWah\": 7, \"synthTone\": \"x\"}}");
     REQUIRE(bad.hostParams.size() == 1);
-    CHECK(bad.hostParams.at("mix") == Catch::Approx(1.0f));
+    CHECK(bad.hostParams.at("synthWah") == Catch::Approx(7.0f));
 }

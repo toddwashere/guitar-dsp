@@ -60,10 +60,9 @@ struct PluginStateData {
     bool                                              limiterEnabled{false};
     float                                             limiterThresholdDb{-10.0f};
 
-    // Host parameters (synth sound and knobs, talk box mouth, volume, mix),
-    // by parameter ID, as normalised 0..1 values. Scene, voice, bypass and
-    // sensitivity are left out: they have their own fields or shouldn't
-    // survive a relaunch. Empty in states saved before 2026-12-11.
+    // Host parameters by ID, as plain values (synthSound = the sound's index,
+    // the synth knobs 0..1). PluginProcessor::persistsHostParam_ picks which.
+    // Empty in states saved before 2026-12-11.
     std::map<std::string, float>                      hostParams{};
 };
 

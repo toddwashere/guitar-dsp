@@ -572,6 +572,7 @@ audio::GuitarSynth::Settings PluginProcessor::synthSettingsFromParams() const {
 
 void PluginProcessor::setSynthSettings(const audio::GuitarSynth::Settings& s) {
     if (synthSoundParam_ == nullptr) return;
+    synthChosen_ = true;
     synthSoundParam_->setValueNotifyingHost(synthSoundParam_->convertTo0to1((float) static_cast<int>(s.sound)));
     const float v[7] = {s.tone, s.drive, s.glide, s.space, s.wah, s.talk, s.sub};
     for (std::size_t i = 0; i < 7; ++i) synthParams_[i]->setValueNotifyingHost(v[i]);
@@ -1740,7 +1741,7 @@ void PluginProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiB
                 graph_.setRaveDryWet(scene.raveConfig.dryWet);
             }
 
-            if (scene.synth.enabled) {
+            if (scene.synth.enabled && !synthChosen_) {
                 for (const auto& p : audio::GuitarSynth::presets())
                     if (scene.synth.preset == p.name) { setSynthSettings(p.settings); break; }
             }
@@ -2389,8 +2390,12 @@ void PluginProcessor::getStateInformation(juce::MemoryBlock& dest) {
     d.limiterThresholdDb       = limiterThresholdDb();
     for (auto* p : getParameters())
         if (auto* wid = dynamic_cast<juce::AudioProcessorParameterWithID*>(p))
-            if (persistsHostParam_(wid->paramID))
-                d.hostParams[wid->paramID.toStdString()] = p->getValue();
+            if (persistsHostParam_(wid->paramID)) {
+                // Plain values (the sound's index, knob 0..1), so adding a sound
+                // or changing a range later can't shift what was saved.
+                auto* r = dynamic_cast<juce::RangedAudioParameter*>(p);
+                d.hostParams[wid->paramID.toStdString()] = r != nullptr ? r->convertFrom0to1(p->getValue()) : p->getValue();
+            }
 
     // Snapshot only custom prompts that differ from defaults.
     static constexpr ai::PersonaId kAllPersonas[] = {
@@ -2427,8 +2432,11 @@ void PluginProcessor::setStateInformation(const void* data, int sizeInBytes) {
     for (auto* p : getParameters())
         if (auto* wid = dynamic_cast<juce::AudioProcessorParameterWithID*>(p))
             if (persistsHostParam_(wid->paramID))
-                if (auto it = d.hostParams.find(wid->paramID.toStdString()); it != d.hostParams.end())
-                    p->setValueNotifyingHost(it->second);
+                if (auto it = d.hostParams.find(wid->paramID.toStdString()); it != d.hostParams.end()) {
+                    auto* r = dynamic_cast<juce::RangedAudioParameter*>(p);
+                    p->setValueNotifyingHost(r != nullptr ? r->convertTo0to1(it->second) : juce::jlimit(0.0f, 1.0f, it->second));
+                    synthChosen_ = true;
+                }
     graph_.guitarSynth().setSettings(synthSettingsFromParams());   // heard now, not on the next sync tick
     log::info("scene -> " + juce::String(d.sceneId) + " (setStateInformation)");
     sceneEngine_.activateScene(d.sceneId);

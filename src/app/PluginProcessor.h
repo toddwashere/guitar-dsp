@@ -427,9 +427,12 @@ public:
 
     // Master limiter controls (sits at the very end of the audio chain).
     void  setLimiterEnabled(bool on) noexcept       { graph_.limiter().setEnabled(on); }
-    // Host parameters saved with the state (see PluginStateData::hostParams).
+    // Host parameters saved with the state (see PluginStateData::hostParams):
+    // the synth sound and its knobs only. Mix and the sung vowels follow the
+    // scene, volume and the talk-box mouth are live gestures (a show must not
+    // reopen silent or with the mouth frozen where the pedal left it).
     static bool persistsHostParam_(const juce::String& id) {
-        return id != "scene" && id != "voice" && id != "bypass" && id != "sensitivity";
+        return id.startsWith("synth");
     }
     bool  limiterEnabled() const noexcept           { return graph_.limiter().enabled(); }
     void  setLimiterThresholdDb(float db) noexcept  { graph_.limiter().setThresholdDb(db); }
@@ -838,6 +841,10 @@ private:
     std::uint32_t appliedVowelMask_   = 0x1F;
     float         appliedSensitivity_ = 0.0f;
     void createHostParameters_();
+    // True once a synth sound was restored or picked (message thread only):
+    // from then on entering the Synth scene keeps it instead of loading the
+    // scene's default preset.
+    bool synthChosen_ = false;
     void syncHostParameters_();
     class ParameterSync;
     std::unique_ptr<ParameterSync> parameterSync_;
