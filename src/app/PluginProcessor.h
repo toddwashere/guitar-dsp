@@ -427,6 +427,10 @@ public:
 
     // Master limiter controls (sits at the very end of the audio chain).
     void  setLimiterEnabled(bool on) noexcept       { graph_.limiter().setEnabled(on); }
+    // Host parameters saved with the state (see PluginStateData::hostParams).
+    static bool persistsHostParam_(const juce::String& id) {
+        return id != "scene" && id != "voice" && id != "bypass" && id != "sensitivity";
+    }
     bool  limiterEnabled() const noexcept           { return graph_.limiter().enabled(); }
     void  setLimiterThresholdDb(float db) noexcept  { graph_.limiter().setThresholdDb(db); }
     float limiterThresholdDb() const noexcept       { return graph_.limiter().thresholdDb(); }

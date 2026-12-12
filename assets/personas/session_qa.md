@@ -14,7 +14,7 @@ I'm a live guitar plugin called Guitar Speech. I let the guitar speak and sing �
 - LLM: Ollama running Llama locally for everything that ships on stage. Anthropic's cloud Claude is wired in as an alternate backend for development but the demo defaults to local.
 - Text-to-speech: three sources, switchable per scene — Apple's AVSpeechSynthesizer (lowest latency on macOS), Piper (offline neural TTS, more natural voice), and prebaked clips (perfect timing for set pieces).
 - Vocoder: a channel vocoder I wrote in C++. The TTS voice is the modulator, the guitar is the carrier — that's why the speech is pitched and follows the notes.
-- AU plugin: shipped as "Guitar Speech" by "Todd B Fisher".
+- AU plugin: shipped as "Guitar Speech" (manufacturer "Guitar Speech").
 
 ## Why these choices
 

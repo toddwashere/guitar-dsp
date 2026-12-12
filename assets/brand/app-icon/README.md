@@ -1,7 +1,7 @@
 # Guitar Speech app icon
 
 Chosen 2026-12-10: **H1 Big Talker**. The Talking Pick (teal pick, cartoon eyes, open smile, orange tongue)
-tilted −8° and filling 100% of the icon's height, with two voice arcs (blue inner, orange outer) on the Stage
+tilted −8° and filling 100% of the icon's height on the Mac (95% on iPhone, 2026-12-11), with two voice arcs (blue inner, orange outer) on the Stage
 Black gradient. Both arcs are parts of circles centred on the middle of the mouth (pick-local point 60, 74;
 radii 28.75 and 37.75 in the pick's 120-unit box), so the sound reads as coming out of the mouth. The mark is
 nudged 3.5% left so the arcs clear the right edge.

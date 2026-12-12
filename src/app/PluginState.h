@@ -59,6 +59,12 @@ struct PluginStateData {
     // hot scenes still hit the master output much louder than quiet ones).
     bool                                              limiterEnabled{false};
     float                                             limiterThresholdDb{-10.0f};
+
+    // Host parameters (synth sound and knobs, talk box mouth, volume, mix),
+    // by parameter ID, as normalised 0..1 values. Scene, voice, bypass and
+    // sensitivity are left out: they have their own fields or shouldn't
+    // survive a relaunch. Empty in states saved before 2026-12-11.
+    std::map<std::string, float>                      hostParams{};
 };
 
 // Minimal, forward-compatible JSON (de)serialization of the persisted plugin

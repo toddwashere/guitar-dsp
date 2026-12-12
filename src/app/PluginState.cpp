@@ -1,4 +1,5 @@
 #include "PluginState.h"
+#include <cmath>
 
 namespace guitar_dsp::app {
 
@@ -36,6 +37,11 @@ juce::String PluginState::toJson(const PluginStateData& d) {
     o->setProperty("sungVowelMask",      static_cast<int>(d.sungVowelMask));
     o->setProperty("limiterEnabled",     d.limiterEnabled);
     o->setProperty("limiterThresholdDb", d.limiterThresholdDb);
+    if (!d.hostParams.empty()) {
+        auto* po = new juce::DynamicObject();
+        for (const auto& [id, v] : d.hostParams) po->setProperty(juce::Identifier(juce::String(id)), v);
+        o->setProperty("hostParams", juce::var(po));
+    }
     // activeVoiceIndexByScene — omit if empty
     if (!d.activeVoiceIndexByScene.empty()) {
         auto* voicesObj = new juce::DynamicObject();
@@ -98,6 +104,14 @@ PluginStateData PluginState::fromJson(const juce::String& json) {
         if (o->hasProperty("limiterThresholdDb"))
             d.limiterThresholdDb =
                 static_cast<float>((double) o->getProperty("limiterThresholdDb"));
+        if (auto* po = o->getProperty("hostParams").getDynamicObject()) {
+            for (const auto& kv : po->getProperties()) {
+                if (!kv.value.isDouble() && !kv.value.isInt() && !kv.value.isInt64()) continue;
+                const auto v = static_cast<float>((double) kv.value);
+                if (!std::isfinite(v)) continue;
+                d.hostParams[kv.name.toString().toStdString()] = juce::jlimit(0.0f, 1.0f, v);
+            }
+        }
         // activeVoiceIndexByScene sub-object
         if (o->hasProperty("activeVoiceIndexByScene")) {
             if (auto* vo = o->getProperty("activeVoiceIndexByScene").getDynamicObject()) {

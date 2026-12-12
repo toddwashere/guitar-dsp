@@ -86,7 +86,7 @@ commands, the real-time audio rules and the definition of done.
 
 `cmake --build build` also builds the AUv2 plugin and installs
 `Guitar Speech.component` into `~/Library/Audio/Plug-Ins/Components/`. In Logic it
-is a MIDI-capable Music Effect under **Todd B Fisher > Guitar Speech**; insert it
+is a MIDI-capable Music Effect under **Guitar Speech > Guitar Speech**; insert it
 on a guitar track. Program Change *n* from the FCB1010 selects scene *n*.
 
 Validate without Logic: `auval -v aumf GtSp TdBF`. Logic caches the plugin, so

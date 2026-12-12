@@ -509,7 +509,7 @@ target makes AU export almost-free.
 - Identity: product **Guitar Speech**, company **Todd B Fisher**, bundle
   `com.toddbfisher.guitarspeak`, AU type `aumf` (Music Effect — because it
   takes MIDI), subtype `GtSp`, manufacturer code `TdBF`. In Logic it appears
-  under **Audio Units → Todd B Fisher → Guitar Speech**.
+  under **Audio Units → Guitar Speech → Guitar Speech**.
 
 **Why AUv2, not AUv3.**
 

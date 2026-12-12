@@ -38,7 +38,7 @@ endif()
 
 juce_add_plugin(guitar_dsp_app
     PRODUCT_NAME "${GUITAR_DSP_PRODUCT_NAME}"
-    COMPANY_NAME "Todd B Fisher"
+    COMPANY_NAME "Guitar Speech"   # Logic: Audio Units > Guitar Speech > Guitar Speech
     BUNDLE_ID ${GUITAR_DSP_BUNDLE_ID}
     PLUGIN_MANUFACTURER_CODE TdBF
     PLUGIN_CODE GtSp

@@ -23,7 +23,7 @@ Per-project, one-time setup to enable the AI feature in Logic Pro.
 1. **Create a mic input track.**
    - Audio track, input = your mic channel on your interface (e.g. Scarlett input 4).
    - **Monitor OFF** — you don't want to hear the mic in the room.
-2. **On your guitar track,** insert *Audio Units → Todd B Fisher → Guitar Speech*
+2. **On your guitar track,** insert *Audio Units → Guitar Speech → Guitar Speech*
    (if not already inserted).
 3. **Route the mic to the plugin's sidechain.**
    - In the Guitar Speech plugin window header, click the **Side Chain**

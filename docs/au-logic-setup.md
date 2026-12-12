@@ -19,7 +19,7 @@ This is a guide for using the **Guitar Speech** AU plugin (`com.toddbfisher.guit
 ## Insert on a guitar track
 
 - Create or open an audio track that takes your guitar interface input.
-- *Audio Units → Todd B Fisher → Guitar Speech* — insert the plugin.
+- *Audio Units → Guitar Speech → Guitar Speech* — insert the plugin.
 - Play — the existing scene system (PC-message-mapped FCB1010 pedals) drives speaking/vocoder modes the same as the standalone app.
 
 ## Conversational-AI setup (sidechain mic routing)
@@ -32,7 +32,7 @@ Per-project, one-time:
    - Audio track, input = the mic channel on your interface (e.g. Scarlett input 4).
    - **Monitor OFF** — you don't want to hear the mic in the room.
 
-2. **On your guitar track**, insert *Audio Units → Todd B Fisher → Guitar Speech* (if not already).
+2. **On your guitar track**, insert *Audio Units → Guitar Speech → Guitar Speech* (if not already).
 
 3. **Route the mic to the plugin's sidechain.**
    - In the Guitar Speech plugin window header, click the **Side Chain** dropdown → pick your mic input track. Logic shows "Audio 1" (or whatever you named the track).

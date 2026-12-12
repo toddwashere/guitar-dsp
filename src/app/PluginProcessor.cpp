@@ -2387,6 +2387,10 @@ void PluginProcessor::getStateInformation(juce::MemoryBlock& dest) {
     d.sungVowelMask            = sungVowelMask();
     d.limiterEnabled           = limiterEnabled();
     d.limiterThresholdDb       = limiterThresholdDb();
+    for (auto* p : getParameters())
+        if (auto* wid = dynamic_cast<juce::AudioProcessorParameterWithID*>(p))
+            if (persistsHostParam_(wid->paramID))
+                d.hostParams[wid->paramID.toStdString()] = p->getValue();
 
     // Snapshot only custom prompts that differ from defaults.
     static constexpr ai::PersonaId kAllPersonas[] = {
@@ -2420,6 +2424,12 @@ void PluginProcessor::setStateInformation(const void* data, int sizeInBytes) {
     setSungVowelMask(d.sungVowelMask);
     setLimiterEnabled(d.limiterEnabled);
     setLimiterThresholdDb(d.limiterThresholdDb);
+    for (auto* p : getParameters())
+        if (auto* wid = dynamic_cast<juce::AudioProcessorParameterWithID*>(p))
+            if (persistsHostParam_(wid->paramID))
+                if (auto it = d.hostParams.find(wid->paramID.toStdString()); it != d.hostParams.end())
+                    p->setValueNotifyingHost(it->second);
+    graph_.guitarSynth().setSettings(synthSettingsFromParams());   // heard now, not on the next sync tick
     log::info("scene -> " + juce::String(d.sceneId) + " (setStateInformation)");
     sceneEngine_.activateScene(d.sceneId);
 
