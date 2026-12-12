@@ -207,3 +207,17 @@ TEST_CASE("PluginState: host parameters (synth sound, knobs) survive a relaunch"
     REQUIRE(bad.hostParams.size() == 1);
     CHECK(bad.hostParams.at("synthWah") == Catch::Approx(7.0f));
 }
+
+TEST_CASE("PluginState: Ear-safe limiter is on by default; old 'off' states get the new default once",
+          "[plugin-state][persistence][limiter]") {
+    using guitar_dsp::app::PluginState;
+    using guitar_dsp::app::PluginStateData;
+    CHECK(PluginStateData{}.limiterEnabled);
+    // States saved before 2026-12-11 stored the old default (off) under "limiterEnabled".
+    CHECK(PluginState::fromJson("{\"limiterEnabled\": false}").limiterEnabled);
+    // A choice made since then is kept, both ways.
+    PluginStateData off; off.limiterEnabled = false;
+    CHECK_FALSE(PluginState::fromJson(PluginState::toJson(off)).limiterEnabled);
+    PluginStateData on;
+    CHECK(PluginState::fromJson(PluginState::toJson(on)).limiterEnabled);
+}

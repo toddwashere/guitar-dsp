@@ -54,10 +54,11 @@ struct PluginStateData {
     std::uint32_t                                     sungVowelMask{0x1Fu};
 
     // Master limiter — applied at the very end of AudioGraph::process.
-    // Default off; threshold −10 dBFS gives sensible loudness balancing
+    // Default on since 2026-12-11 (saved as "limiterOn"; the old
+    // "limiterEnabled" key, which was off for everyone, is ignored). Threshold −10 dBFS gives sensible loudness balancing
     // across scenes for live use (the original −3 dB was too lenient —
     // hot scenes still hit the master output much louder than quiet ones).
-    bool                                              limiterEnabled{false};
+    bool                                              limiterEnabled{true};
     float                                             limiterThresholdDb{-10.0f};
 
     // Host parameters by ID, as plain values (synthSound = the sound's index,

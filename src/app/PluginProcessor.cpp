@@ -795,6 +795,12 @@ PluginProcessor::PluginProcessor()
     if (juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone)
         setSafetyMuted(true);
     createHostParameters_();
+    // Ear-safe limiter starts on (2026-12-11); a saved state can turn it off.
+    {
+        const app::PluginStateData defaults;
+        setLimiterEnabled(defaults.limiterEnabled);
+        setLimiterThresholdDb(defaults.limiterThresholdDb);
+    }
     appliedScene_ = sceneParam_->get();
     appliedVoice_ = voiceParam_->get();
     appliedSensitivity_ = sensitivityParam_->get();
